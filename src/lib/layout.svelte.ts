@@ -23,6 +23,7 @@ let fileTree = true
 let threads = true
 let threadsWidth = 320
 let treeWidth = 230
+let editorTreeWidth = 220
 let widths: Record<string, number> = { unified: 680, split: 1120, editor: 780, terminal: 680, subagents: 680, artifacts: 680, panel: 760 }
 let full: Record<string, boolean> = {}
 let panels: Record<string, PanelKind> = {}
@@ -49,6 +50,7 @@ try {
   threads = localStorage.getItem('squadron.diff-threads') !== 'off'
   threadsWidth = Number(localStorage.getItem('squadron.diff-threads-width')) || 320
   treeWidth = Number(localStorage.getItem('squadron.diff-tree-width')) || 230
+  editorTreeWidth = Number(localStorage.getItem('squadron.editor-tree-width')) || 220
   widths = { ...widths, ...read('squadron.diff-widths'), ...read('squadron.widths') }
   full = { diff: localStorage.getItem('squadron.diff-full') === '1', ...read('squadron.full') }
   panels = read('squadron.panels')
@@ -66,6 +68,7 @@ export const layout = $state({
   threads,
   threadsWidth,
   treeWidth,
+  editorTreeWidth,
   widths,
   full,
   panels,
@@ -133,6 +136,11 @@ export function setThreadsWidth(width: number) {
 export function setTreeWidth(width: number) {
   layout.treeWidth = Math.round(Math.min(560, Math.max(180, width)))
   keep('squadron.diff-tree-width', String(layout.treeWidth))
+}
+
+export function setEditorTreeWidth(width: number) {
+  layout.editorTreeWidth = Math.round(Math.min(560, Math.max(180, width)))
+  keep('squadron.editor-tree-width', String(layout.editorTreeWidth))
 }
 
 export function setFileTree(on: boolean) {

@@ -12,6 +12,7 @@
   import { changedFiles, rows, type Changes, type Hunk, type Proposal } from './diff'
   import DiffView, { type Line } from './DiffView.svelte'
   import ChangedFiles, { type Note } from './ChangedFiles.svelte'
+  import { drag } from './resize'
   import Avatar from './Avatar.svelte'
   import Icon from './Icon.svelte'
   import { layout, setFileTree, setSplit, setThreads, setThreadsWidth, setTreeWidth } from './layout.svelte'
@@ -189,17 +190,6 @@
     if (!el) return th.root.path && scrollToFile(th.root.path)
     el.closest('details')?.setAttribute('open', '')
     within(el, 'start')
-  }
-
-  function drag(event: PointerEvent, set: (width: number) => void, side: 1 | -1) {
-    const handle = event.currentTarget as HTMLElement
-    const from = event.clientX
-    const width = handle.parentElement!.offsetWidth
-    handle.setPointerCapture(event.pointerId)
-    const move = (e: PointerEvent) => (e.buttons ? set(width + side * (e.clientX - from)) : up())
-    const up = () => (handle.removeEventListener('pointermove', move), handle.removeEventListener('pointerup', up))
-    handle.addEventListener('pointermove', move)
-    handle.addEventListener('pointerup', up)
   }
 
   const goToDraft = (c: Comment) => goTo(c)
@@ -1013,7 +1003,7 @@
           aria-valuemax={560}
           tabindex="0"
           title={t('review.dragToResizeTree')}
-          onpointerdown={(e) => drag(e, setTreeWidth, 1)}
+          onpointerdown={(e) => drag(e, (e.currentTarget as HTMLElement).parentElement!.offsetWidth, setTreeWidth, 1)}
           onkeydown={(e) => (e.key === 'ArrowRight' ? setTreeWidth(layout.treeWidth + 20) : e.key === 'ArrowLeft' && setTreeWidth(layout.treeWidth - 20))}
           ondblclick={() => setTreeWidth(230)}
         ></div>
@@ -1203,7 +1193,7 @@
           aria-valuemax={640}
           tabindex="0"
           title={t('review.dragToResizeThreads')}
-          onpointerdown={(e) => drag(e, setThreadsWidth, -1)}
+          onpointerdown={(e) => drag(e, (e.currentTarget as HTMLElement).parentElement!.offsetWidth, setThreadsWidth, -1)}
           onkeydown={(e) => (e.key === 'ArrowLeft' ? setThreadsWidth(layout.threadsWidth + 20) : e.key === 'ArrowRight' && setThreadsWidth(layout.threadsWidth - 20))}
           ondblclick={() => setThreadsWidth(320)}
         ></div>

@@ -231,6 +231,7 @@ export default {
   filesUncommitted: 'Fichiers du projet · les couleurs montrent ce qui n’est pas encore commité',
   filesChangedByAgents: 'Fichiers du projet · les couleurs montrent ce que les agents ont modifié',
   projectFiles: 'Fichiers du projet',
+  resizeFiles: 'Redimensionner la liste des fichiers',
   openFiles: 'Fichiers ouverts',
   unsaved: 'non enregistré',
   changedBy: 'Modifié par {names}. Vos modifications sont enregistrées dans le fichier sur le disque : l’agent repart de votre version la prochaine fois qu’il le lit.',

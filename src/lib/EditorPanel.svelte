@@ -8,7 +8,9 @@
   import { openFile, remember, workspace, type OpenFile } from './editor.svelte'
   import FileTree, { type Change } from './FileTree.svelte'
   import Markdown from './Markdown.svelte'
+  import { layout, setEditorTreeWidth } from './layout.svelte'
   import { projects } from './projects.svelte'
+  import { drag } from './resize'
   import { hint, shortcut } from './settings.svelte'
   import OpenWith from './OpenWith.svelte'
   import QuickOpen from './QuickOpen.svelte'
@@ -28,6 +30,7 @@
   let cursor = $state({ line: 1, col: 1 })
   let notice = $state('')
   let quick = $state(false)
+  let tree = $state<HTMLElement>()
   let pending = $state<{ path: string; goto: Goto } | null>(null)
 
   const touched = $derived.by(() => {
@@ -168,7 +171,7 @@
     <OpenWith {project} path={active?.path ?? ''} />
   {/snippet}
   <div class="body" style:--project={root?.color}>
-    <nav aria-label={t('shell.projectFiles')}>
+    <nav aria-label={t('shell.projectFiles')} bind:this={tree} style:width="min({layout.editorTreeWidth}px, 60%)">
       <ul>
         <li class="root">▾ {root?.name}</li>
         <FileTree
@@ -184,6 +187,22 @@
         />
       </ul>
     </nav>
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+    <div
+      class="resizer"
+      style:left="calc(min({layout.editorTreeWidth}px, 60%) - 4px)"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={t('shell.resizeFiles')}
+      aria-valuenow={layout.editorTreeWidth}
+      aria-valuemin={180}
+      aria-valuemax={560}
+      tabindex="0"
+      title={t('review.dragToResizeTree')}
+      onpointerdown={(e) => drag(e, tree!.offsetWidth, setEditorTreeWidth, 1)}
+      onkeydown={(e) => (e.key === 'ArrowRight' ? setEditorTreeWidth(layout.editorTreeWidth + 20) : e.key === 'ArrowLeft' && setEditorTreeWidth(layout.editorTreeWidth - 20))}
+      ondblclick={() => setEditorTreeWidth(220)}
+    ></div>
 
     <div class="main">
       {#if ws.files.length}
@@ -263,13 +282,28 @@
   }
 
   nav {
-    width: 220px;
     flex: none;
     overflow: auto;
     padding: 10px 6px;
     border-right: 1px solid var(--border);
     background: var(--bg-sidebar);
     font-size: 12.5px;
+  }
+
+  .resizer {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 2;
+    width: 6px;
+    cursor: col-resize;
+  }
+
+  .resizer:hover,
+  .resizer:focus-visible,
+  .resizer:active {
+    background: var(--border-strong);
+    outline: none;
   }
 
   nav > ul {
