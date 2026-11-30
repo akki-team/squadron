@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.71.1 · 2026-11-30
+
+### Updates
+- Versions 0.70 and 0.71 now reach every platform: the Windows build that held them back is fixed.
+
 ## 0.71.0 · 2026-11-30
 
 ### Extensions
