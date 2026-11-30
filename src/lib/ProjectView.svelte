@@ -25,7 +25,7 @@
   import ItemIcon from './ItemIcon.svelte'
   import ExtensionPanel from './ExtensionPanel.svelte'
   import { badgeOf, extensionItem, extensionPanel, runItem } from './extensions.svelte'
-  import { detailOf, labelOf, shown } from './layout-slots.svelte'
+  import { detailOf, labelOf, place, shown, sortable } from './layout-slots.svelte'
   import { shown as runsShown } from './pipelines.svelte'
   import Runs from './Runs.svelte'
   import { needsYou } from './pulls.svelte'
@@ -64,6 +64,7 @@
 
   let headerHeight = $state(0)
   const ran = $derived(runsShown(project).length > 0)
+  const tools = $derived(shown('agent.tools').filter((id) => (id !== 'runs' || ran) && id !== 'browser'))
 
   $effect(() => {
     if (agent || !project.exists) return
@@ -183,47 +184,49 @@
               <span>{t('shell.noAgentYet')}</span>
             </span>
           </div>
-          <div class="tools" role="group" aria-label={t('shell.openTool')}>
-            {#each shown('agent.tools').filter((id) => id !== 'runs' || ran) as id (id)}
-              {#if extensionItem('agent.tools', id)}
-                {@const item = extensionItem('agent.tools', id)!}
-                <button
-                  class="btn btn-ghost"
-                  title={detailOf('agent.tools', id) || null}
-                  aria-pressed={'panel.open' in item.action ? panel === `extension:${item.extension}.${item.action['panel.open']}` : undefined}
-                  onclick={() => runItem(item, { project })}
-                >
-                  <ItemIcon icon={item.icon} extension={item.extension} />
-                  {labelOf('agent.tools', id)}
-                  {#if badgeOf(id)}<span class="count">{badgeOf(id)}</span>{/if}
-                </button>
-              {:else if id === 'editor'}
-                <button class="btn btn-ghost" aria-pressed={panel === 'editor'} title={t('shell.editorTitle', { key: hint('editor') })} onclick={() => toggle('editor')}>
-                  <Icon name="editor" />{t('shell.editor')}
-                </button>
-              {:else if id === 'terminal'}
-                <button class="btn btn-ghost" aria-pressed={panel === 'terminal'} title={t('shell.terminalTitle', { key: hint('terminal') })} onclick={() => toggle('terminal')}>
-                  <Icon name="terminal" />{t('shell.terminal')}
-                </button>
-              {:else if id === 'diff'}
-                <button class="btn btn-ghost" aria-pressed={panel === 'diff'} title={t('shell.diffTitle', { key: hint('diff') })} onclick={() => toggle('diff')}>
-                  <Icon name="diff" />{t('shell.diff')}
-                  {#if totals.add || totals.del}
-                    <span class="mono"><span class="add">+{totals.add}</span>{#if totals.del}&nbsp;<span class="del">−{totals.del}</span>{/if}</span>
-                  {/if}
-                </button>
-              {:else if id === 'pulls'}
-                <button class="btn btn-ghost" aria-pressed={projects.pulls} title={t('shell.pullsTitle')} onclick={togglePulls}>
-                  <Icon name="pull" />{t('shell.pullRequests')}
-                  {#if needsYou(project.path)}<span class="count">{needsYou(project.path)}</span>{/if}
-                </button>
-              {:else if id === 'kanban'}
-                <button class="btn btn-ghost" aria-pressed={projects.board} title={t('shell.kanbanTitle', { key: hint('kanban') })} onclick={toggleBoard}>
-                  <Icon name="kanban" />{t('shell.kanban')}
-                </button>
-              {:else if id === 'runs'}
-                <Runs {project} />
-              {/if}
+          <div class="tools" role="group" aria-label={t('shell.openTool')} use:sortable={{ enabled: true, onplace: (id, index) => place('agent.tools', id, index, tools) }}>
+            {#each tools as id (id)}
+              <span class="item" data-item={id}>
+                {#if extensionItem('agent.tools', id)}
+                  {@const item = extensionItem('agent.tools', id)!}
+                  <button
+                    class="btn btn-ghost"
+                    title={detailOf('agent.tools', id) || null}
+                    aria-pressed={'panel.open' in item.action ? panel === `extension:${item.extension}.${item.action['panel.open']}` : undefined}
+                    onclick={() => runItem(item, { project })}
+                  >
+                    <ItemIcon icon={item.icon} extension={item.extension} />
+                    {labelOf('agent.tools', id)}
+                    {#if badgeOf(id)}<span class="count">{badgeOf(id)}</span>{/if}
+                  </button>
+                {:else if id === 'editor'}
+                  <button class="btn btn-ghost" aria-pressed={panel === 'editor'} title={t('shell.editorTitle', { key: hint('editor') })} onclick={() => toggle('editor')}>
+                    <Icon name="editor" />{t('shell.editor')}
+                  </button>
+                {:else if id === 'terminal'}
+                  <button class="btn btn-ghost" aria-pressed={panel === 'terminal'} title={t('shell.terminalTitle', { key: hint('terminal') })} onclick={() => toggle('terminal')}>
+                    <Icon name="terminal" />{t('shell.terminal')}
+                  </button>
+                {:else if id === 'diff'}
+                  <button class="btn btn-ghost" aria-pressed={panel === 'diff'} title={t('shell.diffTitle', { key: hint('diff') })} onclick={() => toggle('diff')}>
+                    <Icon name="diff" />{t('shell.diff')}
+                    {#if totals.add || totals.del}
+                      <span class="mono"><span class="add">+{totals.add}</span>{#if totals.del}&nbsp;<span class="del">−{totals.del}</span>{/if}</span>
+                    {/if}
+                  </button>
+                {:else if id === 'pulls'}
+                  <button class="btn btn-ghost" aria-pressed={projects.pulls} title={t('shell.pullsTitle')} onclick={togglePulls}>
+                    <Icon name="pull" />{t('shell.pullRequests')}
+                    {#if needsYou(project.path)}<span class="count">{needsYou(project.path)}</span>{/if}
+                  </button>
+                {:else if id === 'kanban'}
+                  <button class="btn btn-ghost" aria-pressed={projects.board} title={t('shell.kanbanTitle', { key: hint('kanban') })} onclick={toggleBoard}>
+                    <Icon name="kanban" />{t('shell.kanban')}
+                  </button>
+                {:else if id === 'runs'}
+                  <Runs {project} />
+                {/if}
+              </span>
             {/each}
           </div>
         </div>
@@ -499,6 +502,10 @@
     display: flex;
     flex-wrap: wrap;
     gap: 4px;
+  }
+
+  .item {
+    display: flex;
   }
 
   .tools .btn-ghost[aria-pressed='true'] {
