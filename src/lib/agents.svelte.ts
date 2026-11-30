@@ -815,7 +815,7 @@ export function plan(agent: Agent, ask: Ask, choice: 'auto' | 'edits' | 'ask' | 
   return approved
 }
 
-async function arm(agent: Agent) {
+export async function arm(agent: Agent) {
   if (agent.goal?.state !== 'planned') return
   agent.goal.state = 'sent'
   agent.goal.turn = agent.turns
@@ -837,6 +837,12 @@ export function reply(agent: Agent, text: string) {
   return true
 }
 
+export async function startCard(path: string, card: string, name: string, options: Options, text: string, goal: string, worktree: string | null, files: string[]) {
+  const id = await create(path, name, options, text, { goal, worktree, files })
+  const cards = projects.list.find((p) => p.path === path)?.cards ?? []
+  setCards(path, cards.map((c) => (c.id === card ? { ...c, agent: id, column: 'progress' } : c)))
+}
+
 type Launch = { from?: { by: string; id?: string }; goal?: string; worktree?: string | null; dir?: string; files?: string[]; link?: Chip; review?: Agent['review'] }
 
 export async function create(project: string, name: string, options: Options, text: string, { from, goal = '', worktree = null, dir, files = [], link, review }: Launch = {}) {
@@ -850,7 +856,7 @@ export async function create(project: string, name: string, options: Options, te
   if (worktree) flaggedWorktree.add(agent.id)
   if (from) agent.entries.push({ kind: 'launched', at: Date.now(), by: from.by })
   if (from?.id) agent.startedBy = from.id
-  else agents.current[project] = agent.id
+  if (!from?.id || find(from.id)?.project !== project) agents.current[project] = agent.id
   if (text.trim() || files.length) userMessage(agent, text, [], files)
   else {
     agent.status = 'done'
@@ -886,7 +892,7 @@ function entitle(agent: Agent, text: string) {
 
 export const FOR_INFO = 'This is for your information: wait for the user before you change, commit or push anything about it.'
 
-export async function send(id: string, text: string, comments: Comment[] = [], files: string[] = [], from = '', hint = '') {
+export async function send(id: string, text: string, comments: Comment[] = [], files: string[] = [], from = '', hint = '', before = '') {
   const agent = find(id)
   if (!agent) return
   if (onDisk.has(id)) await ensureLoaded(agent)
@@ -897,7 +903,7 @@ export async function send(id: string, text: string, comments: Comment[] = [], f
   if (hint && entry.kind === 'user') entry.squadron = true
   agent.guess = ''
   persist(agent)
-  const said = [take(agent), from ? `Message from the agent “${from}”, sent with the user's approval:\n\n${prompt(text, comments)}` : prompt(text, comments), hint]
+  const said = [take(agent), before, from ? `Message from the agent “${from}”, sent with the user's approval:\n\n${prompt(text, comments)}` : prompt(text, comments), hint]
     .filter(Boolean)
     .join('\n\n')
   try {
@@ -1132,8 +1138,8 @@ export function keepDraft(id: string, draft: Draft) {
 }
 
 export function forkPoint(agent: Agent, upTo: number) {
-  const before = agent.entries.slice(0, upTo).findLast((e) => e.kind === 'agent' || e.kind === 'cleared')
-  if (!before || before.kind === 'cleared') return { at: undefined }
+  const before = agent.entries.slice(0, upTo).findLast((e) => e.kind === 'agent' || e.kind === 'cleared' || e.kind === 'fresh')
+  if (!before || before.kind === 'cleared' || before.kind === 'fresh') return { at: undefined }
   return before.kind === 'agent' && before.uuid && agent.sessionId ? { at: before.uuid } : null
 }
 

@@ -9,6 +9,7 @@ import { askSecret, askValues, branchOf, create, enableTools, ensureLoaded, find
 import { loadServers } from './ondemand.svelte'
 import { missing, OPTIONAL_TOOLS } from './lean'
 import { moveCard, type Card, type Column } from './board'
+import { loadDossier } from './dossier.svelte'
 import { all, arrangeSlot, hidden, labelOf } from './layout-slots.svelte'
 import { defaultsFor, editProject, inspect, projects, set, setCards, type Project } from './projects.svelte'
 import { saveSettings, settings } from './settings.svelte'
@@ -83,7 +84,7 @@ const tools: Record<string, (caller: Agent, args: Record<string, any>) => unknow
         tasks: a.tasks.length ? `${a.tasks.filter((t) => t.status === 'completed').length}/${a.tasks.length}` : undefined,
         goal: goalOf(a),
       })),
-      cards: p.cards.map((c) => ({ id: c.id, title: c.title, prompt: c.prompt || undefined, goal: c.goal || undefined, column: c.column, agent: c.agent ?? undefined })),
+      cards: p.cards.map((c) => ({ id: c.id, title: c.title, prompt: c.prompt || undefined, goal: c.goal || undefined, column: c.column, agent: c.agent ?? undefined, parent: c.parent ?? undefined })),
     })),
 
   read_agent: async (caller, args) => {
@@ -91,6 +92,23 @@ const tools: Record<string, (caller: Agent, args: Record<string, any>) => unknow
     if (!agent || !visible(caller).some((p) => p.path === agent.project)) throw new Error(`No agent with id ${args.agent} in the projects you can see. Call overview to list them.`)
     await ensureLoaded(agent)
     return { name: agent.name, status: agent.status, waiting_for_user: waitingOf(agent), goal: goalOf(agent), messages: text(agent, Math.min(Number(args.last) || 10, 100)) }
+  },
+
+  read_card: async (caller, args) => {
+    const project = visible(caller).find((p) => p.cards.some((c) => c.id === args.card))
+    const card = project?.cards.find((c) => c.id === args.card)
+    if (!project || !card) throw new Error(`No card ${args.card} in the projects you can see. Call overview to list them.`)
+    const dossier = await loadDossier(card.id)
+    return {
+      title: card.title,
+      prompt: card.prompt || undefined,
+      done_when: card.goal || undefined,
+      column: card.column,
+      agent: card.agent ?? undefined,
+      parent: card.parent ?? undefined,
+      subtasks: project.cards.filter((c) => c.parent === card.id).map((c) => ({ id: c.id, title: c.title, column: c.column, agent: c.agent ?? undefined })),
+      dossier: dossier && { summary: dossier.summary, state: dossier.state, decisions: dossier.decisions, files: dossier.files, next: dossier.next, written: new Date(dossier.written).toISOString() },
+    }
   },
 
   start_agent: async (caller, args) => {
@@ -145,6 +163,8 @@ const tools: Record<string, (caller: Agent, args: Record<string, any>) => unknow
   create_card: async (caller, args) => {
     if (!String(args.title ?? '').trim()) throw new Error('The title is empty.')
     const project = projectFor(caller, args.project)
+    const parent = String(args.parent ?? '').trim()
+    if (parent && !project.cards.some((c) => c.id === parent)) throw new Error(`No card ${parent} in ${project.name}: the parent must be a card of the same project.`)
     const card: Card = {
       id: crypto.randomUUID(),
       key: '',
@@ -153,6 +173,7 @@ const tools: Record<string, (caller: Agent, args: Record<string, any>) => unknow
       goal: String(args.done_when ?? '').trim(),
       column: 'todo',
       agent: null,
+      ...(parent ? { parent } : {}),
     }
     await setCards(project.path, [...project.cards, card])
     return `Card ${card.id} added to the To do column of ${project.name}.`

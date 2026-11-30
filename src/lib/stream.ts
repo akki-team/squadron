@@ -78,7 +78,7 @@ export type BackgroundTask = { id: string; toolUseId: string; name: string; star
 
 export const INTERNAL = ['TaskCreate', 'TaskUpdate', 'TaskList', 'TaskGet', 'ToolSearch']
 
-export const READ_ONLY = ['overview', 'read_agent', 'get_layout', 'set_worktree', 'add_review_comment', 'judge_review_thread', 'set_progress', 'set_pinned', 'set_title', 'set_info_panel', 'publish_artifact', 'ask_values', 'get_review_prompt', 'read_pull_comments', 'use_mcp', 'enable_tools', 'wait_pull', 'run_sudo', 'add_ssh_key'].map((tool) => `mcp__squadron-pilot__${tool}`).concat(['look', 'shot'].map((tool) => `mcp__squadron-browser__${tool}`))
+export const READ_ONLY = ['overview', 'read_agent', 'read_card', 'get_layout', 'set_worktree', 'add_review_comment', 'judge_review_thread', 'set_progress', 'set_pinned', 'set_title', 'set_info_panel', 'publish_artifact', 'ask_values', 'get_review_prompt', 'read_pull_comments', 'use_mcp', 'enable_tools', 'wait_pull', 'run_sudo', 'add_ssh_key'].map((tool) => `mcp__squadron-pilot__${tool}`).concat(['look', 'shot'].map((tool) => `mcp__squadron-browser__${tool}`))
 
 export type PageNote = { url: string; title: string; tab: string; n: number; what: string; selector: string; ref: string; html: string; shot?: string }
 
@@ -128,6 +128,7 @@ export type Entry =
   | { kind: 'launched'; at: number; by: string }
   | { kind: 'compacted'; at: number; before: number; after: number }
   | { kind: 'cleared'; at: number }
+  | { kind: 'fresh'; at: number; tokens: number; card: string }
   | { kind: 'note'; at: number; command: string; text: string }
   | { kind: 'shell'; at: number; command: string; output: string; state: 'running' | 'done' | 'stopped'; code?: number | null; ms?: number; sent?: boolean; pty?: number; sudo?: number | true }
   | { kind: 'error'; at: number; message: string; login: boolean; missing: boolean }

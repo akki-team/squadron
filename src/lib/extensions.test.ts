@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { active, argsOf, catalogOf, categoriesOf, categoryOf, fits, grantsOf, itemsOf, load, needsAgent, newer, OFFICIAL, overlayOf, ownerOf, panelOpening, panelsOf, shownOf, skillsOf, spotlightOf, updatesOf, themeOf, themesOf, toolsOf, validate } from './extensions'
+import { active, argsOf, catalogOf, categoriesOf, categoryOf, fits, grantsOf, itemsOf, keyedItem, keysOk, load, needsAgent, newer, OFFICIAL, overlayOf, ownerOf, panelOpening, panelsOf, promptOf, shownOf, skillsOf, spotlightOf, updatesOf, themeOf, themesOf, toolsOf, validate } from './extensions'
 
 const lando = {
   id: 'lando',
@@ -144,6 +144,23 @@ describe('extensions', () => {
     expect(items.map(needsAgent)).toEqual([true, false])
   })
 
+  it('takes keys written as Squadron shows its shortcuts, with a modifier or a function key', () => {
+    for (const ok of ['Ctrl+G', 'Ctrl+Shift+Space', 'Alt+Shift+F', 'Meta+K', 'F9', 'Shift+F12', 'Ctrl+Alt+Shift+Meta+ArrowUp', 'Ctrl+1']) expect(keysOk(ok), ok).toBe(true)
+    for (const bad of ['G', 'Shift+G', 'Space', 'Ctrl+g', 'Shift+Ctrl+G', 'Ctrl+Ctrl+G', 'Ctrl+', 'Control+G', 'F25', 'Ctrl+Shift', 'Escape', 7]) expect(keysOk(bad), String(bad)).toBe(false)
+    const keyed = { ...lando, contributes: { items: [{ ...lando.contributes.items[0], keys: 'Ctrl+Shift+L' }, { ...lando.contributes.items[1], keys: 'F9' }] } }
+    expect(keys(keyed)).toEqual([])
+    expect(keys({ ...lando, contributes: { items: [{ ...lando.contributes.items[0], keys: 'L' }] } })).toEqual(['extensions.badKeys'])
+    const list = load([{ dir: '/m/lando', linked: false, manifest: keyed, error: null }], [], {})
+    expect(keyedItem(list, 'Ctrl+Shift+L')?.key).toBe('lando.logs')
+    expect(keyedItem(list, 'F9')?.key).toBe('lando.docs')
+    expect(keyedItem(list, '')).toBeUndefined()
+    expect(keyedItem(load([{ dir: '/m/lando', linked: false, manifest: keyed, error: null }], ['lando'], {}), 'F9')).toBeUndefined()
+  })
+
+  it('fills the agent id and folder into an inserted prompt', () => {
+    expect(promptOf('Review {agent.id} in {agent.dir}, then {agent.id}', { id: 'a1', dir: '/w' })).toBe('Review a1 in /w, then a1')
+  })
+
   it('checks the tools offered to agents', () => {
     const tool = (extra: object) => keys({ ...lando, contributes: { tools: [{ name: 'logs', description: 'Logs', command: 'lando logs', ...extra }] } })
     expect(tool({})).toEqual([])
@@ -180,6 +197,8 @@ describe('extensions', () => {
     expect(keys({ ...hello, wasm: undefined })).toEqual(['extensions.needsWasm', 'extensions.toolNeedsWasm'])
     expect(keys({ ...hello, wasm: '../other/x.wasm' })).toEqual(['extensions.badWasm'])
     expect(keys({ ...hello, permissions: { exec: ['/bin/rm'] } })).toEqual(['extensions.badExec'])
+    expect(keys({ ...hello, permissions: { exec: ['./bin/review.sh', { program: './tool', secrets: true }] } })).toEqual([])
+    for (const program of ['./', './bin/../../x', './bin//x', '././x', 'bin/x']) expect(keys({ ...hello, permissions: { exec: [program] } })).toEqual(['extensions.badExec'])
     expect(keys({ ...hello, contributes: { tools: [{ name: 'x', description: 'X', input: { type: 'string' } }] } })).toEqual(['extensions.badToolInput'])
     const found = [{ dir: '/m/hello', linked: false, manifest: hello, error: null }]
     const waiting = load(found, [], {})[0]

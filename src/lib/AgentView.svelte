@@ -16,6 +16,7 @@
   import { usage } from './plugins.svelte'
   import { bottomShare, layout, openPanel, setPanel, sideSpan, type PanelKind } from './layout.svelte'
   import { home, projects, toggleBoard, togglePulls } from './projects.svelte'
+  import { failed as dossierFailed, resumeFromTask } from './dossier.svelte'
   import { ui } from './actions.svelte'
   import { composing } from './drafts.svelte'
   import { scripted } from './demo.svelte'
@@ -37,7 +38,8 @@
   import { pointed, refresh as refreshArtifacts, shelf } from './artifacts.svelte'
   import TerminalPanel from './TerminalPanel.svelte'
   import { type as typeInTerminal } from './terminals.svelte'
-  import { badgeOf, extensionItem, extensionPanel, runItem } from './extensions.svelte'
+  import { badgeOf, extensionItem, extensionPanel, runItem, vignetteOf } from './extensions.svelte'
+  import ExtensionVignette from './ExtensionVignette.svelte'
   import ExtensionPanel from './ExtensionPanel.svelte'
   import { run } from './shells.svelte'
   import CommentChip from './CommentChip.svelte'
@@ -49,7 +51,7 @@
   import DictationHint from './DictationHint.svelte'
   import FixWord from './FixWord.svelte'
   import { cancel as cancelDictation, dictation, learn, start as startDictation, stop as stopDictation, wordsFor } from './dictation.svelte'
-  import { promptFor } from './dictation'
+  import { corrected, promptFor } from './dictation'
   import { binding, combo } from './shortcuts'
   import { Mention } from './mention.svelte'
   import { open as chooseFiles } from '@tauri-apps/plugin-dialog'
@@ -102,11 +104,11 @@
   const openDiff = (path: string) => ((diffFile = path), setPanel(agent.project, 'diff'))
   const WINDOW = 20
   const users = $derived(agent.entries.flatMap((e, i) => (e.kind === 'user' ? [{ entry: i, text: prompt(e.text, e.comments), at: e.at }] : [])))
-  const floor = $derived(agent.entries.findLastIndex((e) => e.kind === 'compacted'))
+  const floor = $derived(agent.entries.findLastIndex((e) => e.kind === 'compacted' || e.kind === 'fresh'))
   const foldedCount = $derived(floor > 0 ? agent.entries.slice(0, floor).filter((e) => e.kind === 'user' || e.kind === 'agent').length : 0)
   let unfolded = $state(false)
   let start = $state(
-    untrack(() => Math.max(users.length > WINDOW ? users[users.length - WINDOW].entry : 0, agent.entries.findLastIndex((e) => e.kind === 'compacted'))),
+    untrack(() => Math.max(users.length > WINDOW ? users[users.length - WINDOW].entry : 0, agent.entries.findLastIndex((e) => e.kind === 'compacted' || e.kind === 'fresh'))),
   )
   const folded = $derived(!unfolded && floor > 0 && start <= floor)
   let offsets = $state<number[]>([])
@@ -165,7 +167,9 @@
 
   function dictate() {
     if (dictation.phase === 'rec') return finishDictation()
-    if (dictation.phase === 'idle' || dictation.phase === 'need') startDictation()
+    if (dictation.phase !== 'idle' && dictation.phase !== 'need') return
+    const words = wordsFor(agent.project)
+    startDictation({ show: (done, partial) => composer.hear(corrected(done, words), corrected(partial, words)), drop: () => composer.unhear() })
   }
 
   function finishDictation() {
@@ -722,6 +726,25 @@
 
   let chilly = $state('')
   let focus = $state('')
+  let resuming = $state(false)
+  const taskCard = $derived(projects.list.find((p) => p.path === agent.project)?.cards.find((c) => c.agent === agent.id))
+
+  async function resumeTask() {
+    if (!taskCard || resuming) return
+    resuming = true
+    const message = text.trim()
+    const attached = $state.snapshot(comments)
+    const joined = $state.snapshot(attachments)
+    const done = await resumeFromTask(agent, $state.snapshot(taskCard), agent.project, message, attached, joined).catch(() => false)
+    resuming = false
+    if (!done) return
+    chilly = ''
+    text = ''
+    recall = -1
+    stuck = true
+    comments = []
+    attachments = []
+  }
 
   async function compactThenSend() {
     await send(agent.id, `/compact ${focus.trim()}`.trim())
@@ -985,7 +1008,7 @@
               >
                 <ItemIcon icon={item.icon} extension={item.extension} />
                 {labelOf('agent.tools', id)}
-                {#if badgeOf(id)}<span class="count">{badgeOf(id)}</span>{/if}
+                {#if vignetteOf(id)}<ExtensionVignette {...vignetteOf(id)!} />{:else if badgeOf(id)}<span class="count">{badgeOf(id)}</span>{/if}
               </button>
             {:else}
               {@render (id === 'editor' ? editorTool : id === 'terminal' ? terminalTool : id === 'diff' ? diffTool : id === 'pulls' ? pullsTool : id === 'runs' ? runsTool : id === 'browser' ? browserTool : kanbanTool)()}
@@ -1243,7 +1266,7 @@
               {#if folded}
                 {@const mark = agent.entries[floor]}
                 <button class="earlier folded" onclick={() => ((unfolded = true), showEarlier())}>
-                  {t('agent.beforeCompaction', { count: foldedCount, when: mark.kind === 'compacted' ? new Date(mark.at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '' })}
+                  {t(mark.kind === 'fresh' ? 'agent.beforeFresh' : 'agent.beforeCompaction', { count: foldedCount, when: mark.kind === 'compacted' || mark.kind === 'fresh' ? new Date(mark.at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '' })}
                   <span>{t('agent.showThem')}</span>
                 </button>
               {:else if start > 0}
@@ -1276,10 +1299,15 @@
         <form class="composer" onsubmit={submit}>
           {#if chilly === agent.id}
             <div class="chilly" role="alert">
-              <p><strong>{t('agent.coldTitle', { tokens: tokens(agent.tokens), idle: ago(agent.since, Date.now()) })}</strong> {t('agent.coldDetail')}</p>
+              <p><strong>{t('agent.coldTitle', { tokens: tokens(agent.tokens), idle: ago(agent.since, Date.now()) })}</strong> {t('agent.coldDetail')}{#if taskCard && dossierFailed[taskCard.id] && !resuming}<span class="cold-error">{dossierFailed[taskCard.id]}</span>{/if}</p>
               <input class="focus" bind:value={focus} placeholder={t('agent.compactFocus')} aria-label={t('agent.compactFocus')} onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), compactThenSend())} />
               <div class="actions">
-                <button type="button" class="btn btn-primary" onclick={compactThenSend}>{t('agent.compactThenSend')}</button>
+                {#if taskCard}
+                  <button type="button" class="btn btn-primary" disabled={resuming} title={t('agent.resumeFromTaskHint')} onclick={resumeTask}
+                    >{resuming ? t('agent.resumingFromTask') : t('agent.resumeFromTask')}</button
+                  >
+                {/if}
+                <button type="button" class="btn {taskCard ? 'btn-secondary' : 'btn-primary'}" disabled={resuming} onclick={compactThenSend}>{t('agent.compactThenSend')}</button>
                 <button type="button" class="btn btn-secondary" onclick={() => submit(undefined, true)}>{t('agent.sendAnyway')}</button>
                 <button type="button" class="close" aria-label={t('common.cancel')} title={t('common.cancel')} onclick={() => (chilly = '')}>×</button>
               </div>
@@ -2777,6 +2805,12 @@
 
   .chilly strong {
     color: var(--wait-text);
+  }
+
+  .cold-error {
+    display: block;
+    margin-top: 4px;
+    color: var(--err-text);
   }
 
   .chilly .focus {

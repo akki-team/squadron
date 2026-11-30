@@ -279,6 +279,8 @@ pub struct Card {
     pub agent: Option<String>,
     #[serde(default)]
     pub auto: Option<Column>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -540,6 +542,7 @@ mod tests {
                 column: Column::Review,
                 agent: Some("a1".into()),
                 auto: Some(Column::Review),
+                parent: Some("c0".into()),
             }],
             color: "#A78BFA".into(),
             pinned: true,

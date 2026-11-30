@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.70.0 · 2026-11-30
+
+### Composer
+- Dictate your message with a speech model that runs on your machine: hold Ctrl Shift Space or click the mic. Words appear while you speak, and a word you correct once stays corrected.
+
+### Kanban
+- A task can have a parent task: pick it in the task form. Cards show it, and the task dialog lists the subtasks with a filter.
+- Each task keeps a dossier written by Haiku from its agent's session. Read it in the task dialog; agents read it with read_card.
+- When an agent's cache has expired, it can start a fresh session from its task dossier. The old conversation stays visible but is no longer sent.
+
+### Agents
+- When an agent starts another agent, Squadron asks you to confirm, whatever its mode.
+
+### Extensions
+- Extensions are listed in sections by category, with a chip per category.
+- Install an extension from a .zip or .tar.gz archive. The add buttons are now a single "From a repository" button.
+- Extensions can tell you what waits for you: it shows at the top of the Overview, in the count of the Overview tab, and on a project's tab when it belongs to that project.
+- Extension buttons can have a keyboard shortcut, and can show a small picture drawn by the extension in place of their badge.
+- Extensions can open a file in the editor at a line, in the agent's worktree when it has one, insert the agent's id and folder into a prompt, and run programs they ship with.
+- Theme extensions can draw behind the header's buttons and tabs.
+
+### Artifacts
+- Links in html artifacts open in your default browser.
+
 ## 0.69.0 · 2026-11-30
 
 ### Editor
