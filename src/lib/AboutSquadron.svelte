@@ -4,25 +4,20 @@
   import { ui } from './actions.svelte'
   import Icon from './Icon.svelte'
   import Markdown from './Markdown.svelte'
-  import { checkNow, install, update } from './update.svelte'
+  import { checkNow, install, releasesIn, update, UPDATED_FROM } from './update.svelte'
+  import { newer } from './extensions'
   import { locale, t } from './i18n/index.svelte'
 
   let version = $state('')
   getVersion().then((v) => (version = v)).catch(() => {})
 
   const files = import.meta.glob<string>('../../CHANGELOG*.md', { query: '?raw', import: 'default', eager: true })
-  const releases = $derived(
-    (files[`../../CHANGELOG.${locale()}.md`] ?? files['../../CHANGELOG.md'])
-      .split(/^## /m)
-      .slice(1)
-      .map((block) => {
-        const [head, ...body] = block.split('\n')
-        const [name, date] = head.split(' · ')
-        return { name, date, text: body.join('\n').trim() }
-      }),
-  )
+  const releases = $derived(releasesIn(files[`../../CHANGELOG.${locale()}.md`] ?? files['../../CHANGELOG.md']))
+  const from = localStorage.getItem(UPDATED_FROM)
+  const fresh = (name: string) => !!from && !!version && newer(name, from) && !newer(name, version)
+
   let toggled = $state<Record<string, boolean>>({})
-  const opened = (name: string, first: boolean) => toggled[name] ?? first
+  const opened = (name: string, first: boolean) => toggled[name] ?? (from ? fresh(name) : first)
 
   let news = $state<HTMLElement>()
   onMount(async () => {
@@ -56,12 +51,15 @@
   <div class="block">
     {#each releases as release, i (release.name)}
       {@const open = opened(release.name, i === 0)}
-      <div class="release">
+      <div class="release" class:fresh={fresh(release.name)}>
         <button class="row" aria-expanded={open} onclick={() => (toggled[release.name] = !open)}>
           <span class="chevron" class:down={open}><Icon name="chevron" size={12} /></span>
           <strong>{release.name}</strong>
           <small>{release.date}</small>
-          {#if release.name === version}<small class="current">{t('settings.currentVersion')}</small>{/if}
+          <span class="right">
+            {#if fresh(release.name)}<span class="pill">{t('settings.newRelease')}</span>{/if}
+            {#if release.name === version}<small>{t('settings.currentVersion')}</small>{/if}
+          </span>
         </button>
         {#if open}
           <div class="notes"><Markdown text={release.text} /></div>
@@ -168,8 +166,28 @@
     font-size: 12px;
   }
 
-  .current {
+  .right {
     margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    height: 20px;
+    padding: 0 8px;
+    border-radius: 4px;
+    background: var(--ok-bg);
+    box-shadow: inset 0 0 0 1px var(--ok-line);
+    color: var(--ok);
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .release.fresh {
+    box-shadow: inset 3px 0 0 var(--ok-line);
   }
 
   .chevron {

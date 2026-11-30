@@ -1,5 +1,6 @@
 <script lang="ts">
   import { getVersion } from '@tauri-apps/api/app'
+  import { invoke } from '@tauri-apps/api/core'
   import { untrack } from 'svelte'
   import Dialog from './Dialog.svelte'
   import ExtensionLogo from './ExtensionLogo.svelte'
@@ -7,10 +8,10 @@
   import Markdown from './Markdown.svelte'
   import { ui } from './actions.svelte'
   import { errorText, list, locale, number, t } from './i18n/index.svelte'
-  import { ownerOf, releasesOf, updatesOf, type CatalogEntry, type Extension } from './extensions'
+  import { newer, ownerOf, releasesOf, updatesOf, type CatalogEntry, type Extension } from './extensions'
   import { asks, catalog, commandLine, extensions, install } from './extensions.svelte'
   import { fromOf, nameOf } from './extension-pages.svelte'
-  import { install as installSquadron, update } from './update.svelte'
+  import { install as installSquadron, releasesIn, update, type Release } from './update.svelte'
 
   let { onclose }: { onclose: () => void } = $props()
 
@@ -26,8 +27,6 @@
     }),
   )
 
-  const SQUADRON = ''
-
   let steps = $state<Record<string, Step>>({})
   let open = $state<string | null>(null)
   let version = $state('')
@@ -37,6 +36,15 @@
     .catch(() => {})
 
   const squadron = $derived(update.found)
+  let since = $state<Release[]>([])
+
+  $effect(() => {
+    const found = squadron
+    if (!found) return
+    invoke<string>('squadron_changelog', { version: found.version, locale: locale() })
+      .then((text) => (since = releasesIn(text).filter((r) => newer(r.name, found.currentVersion) && !newer(r.name, found.version))))
+      .catch(() => {})
+  })
   const installed = $derived(extensions.list.filter((e) => e.manifest && !e.linked))
   const done = $derived(!rows.length && !squadron && !catalog.error)
   const known = $derived(!import.meta.env.DEV && !!version)
@@ -71,6 +79,11 @@
     ui.settings = 'discover'
   }
 </script>
+
+{#snippet withVersion(text: string, version: string)}
+  {@const [before, after] = text.split(version)}
+  {before}<span class="mono">{version}</span>{after}
+{/snippet}
 
 {#snippet tick()}<span class="tick"><Icon name="check" size={9} /></span>{/snippet}
 
@@ -113,7 +126,7 @@
     <div class="list">
       {#if squadron}
         {#if rows.length}<span class="group">Squadron</span>{/if}
-        <div class="row" class:joined={open === SQUADRON}>
+        <div class="row">
           <span class="brand" aria-hidden="true"><span class="triangle"></span></span>
           <span class="what">
             <span class="l1">
@@ -123,12 +136,15 @@
             {#if update.error}
               <small class="bad">{update.error}</small>
             {:else}
-              <small>{t('extensions.squadronRestarts')}</small>
+              <small>
+                {#if since.length > 1}
+                  {@render withVersion(t('extensions.squadronRestartsSince', { count: since.length, version: squadron.currentVersion }), squadron.currentVersion)}
+                {:else}
+                  {t('extensions.squadronRestarts')}
+                {/if}
+              </small>
             {/if}
           </span>
-          {#if squadron.body}
-            <button class="log" aria-expanded={open === SQUADRON} onclick={() => (open = open === SQUADRON ? null : SQUADRON)}>{t('extensions.whatsNew')}</button>
-          {/if}
           {#if update.progress !== null}
             <span class="act busy"><span class="spin" aria-hidden="true"></span>{number(update.progress, { style: 'percent', maximumFractionDigits: 0 })}</span>
           {:else if update.error}
@@ -137,8 +153,18 @@
             <button class="act go" disabled={busy} onclick={installSquadron}>{t('extensions.updateNow')}</button>
           {/if}
         </div>
-        {#if open === SQUADRON && squadron.body}
-          <div class="notes"><Markdown text={squadron.body} /></div>
+        {#if since.length || squadron.body}
+          <span class="group">{@render withVersion(t('extensions.squadronSince', { version: squadron.currentVersion }), squadron.currentVersion)}</span>
+          <div class="since">
+            {#each since as release (release.name)}
+              <div class="release">
+                <div class="head"><span class="mono">{release.name}</span><span class="date">{release.date}</span></div>
+                <Markdown text={release.text} />
+              </div>
+            {:else}
+              <Markdown text={squadron.body ?? ''} />
+            {/each}
+          </div>
         {/if}
         {#if rows.length}<span class="group">{t('settings.tabExtensions')}</span>{/if}
       {/if}
@@ -409,6 +435,48 @@
 
   .release + .release {
     margin-top: 10px;
+  }
+
+  .group .mono,
+  .what small .mono {
+    text-transform: none;
+    letter-spacing: 0;
+    font-weight: 400;
+    color: var(--text-2);
+  }
+
+  .since {
+    max-height: 360px;
+    overflow-y: auto;
+    padding: 12px 14px 4px;
+    border-radius: 6px;
+    background: var(--surface-1);
+    box-shadow: inset 0 0 0 1px var(--border);
+    font-size: 12.5px;
+  }
+
+  .since .release + .release {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+
+  .since :global(h3) {
+    margin: 8px 0 2px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-dim);
+  }
+
+  .since :global(ul) {
+    margin: 2px 0 8px;
+    padding-left: 16px;
+    color: var(--text-muted);
+  }
+
+  .since :global(li) {
+    margin: 0 0 3px;
+    line-height: 1.5;
   }
 
   .release .head {

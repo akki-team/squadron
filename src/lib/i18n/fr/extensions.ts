@@ -203,6 +203,8 @@ export default {
   upToDate: 'Vous êtes à jour',
   allUpToDate: { zero: 'Squadron {version} · vérifié à l’instant', one: 'Squadron {version} et {count} extension · vérifié à l’instant', other: 'Squadron {version} et {count} extensions · vérifié à l’instant' },
   squadronRestarts: 'Squadron redémarre pour l’installer.',
+  squadronRestartsSince: '{count} versions depuis la {version} · redémarre pour l’installer',
+  squadronSince: 'Nouveautés depuis la {version}',
   noUpdates: { zero: 'Vérifié à l’instant', one: '{count} extension · vérifiée à l’instant', other: '{count} extensions · vérifiées à l’instant' },
   whatsNew: 'Nouveautés',
   updated: 'À jour',
