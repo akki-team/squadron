@@ -6,15 +6,17 @@
   import ExtensionLogo from './ExtensionLogo.svelte'
   import ExtensionSettingsFrame from './ExtensionSettingsFrame.svelte'
   import Icon from './Icon.svelte'
+  import Markdown from './Markdown.svelte'
   import StatusIcon from './StatusIcon.svelte'
   import { ui } from './actions.svelte'
   import { ask } from './asking.svelte'
   import { keepLabel } from './cleanup.svelte'
-  import { errorText, t } from './i18n/index.svelte'
+  import { errorText, locale, t } from './i18n/index.svelte'
   import type { Account, Extension, ExtensionOption, OptionValue, Text } from './extensions'
+  import { newer } from './extensions'
   import { accountForms, answerAccountForm, approve, checkAccount, checkAccounts, checks, checksAccounts, commandLine, extensions, install, keepCheck, removeAccount, saveAccount, setOption, testAccount, uninstall, type AccountCheck } from './extensions.svelte'
   import { ago } from './format'
-  import { attempt, fromOf, named, nameOf, originOf, pendingOf, problemOf, updateOf, work } from './extension-pages.svelte'
+  import { attempt, changelogOf, fromOf, named, nameOf, originOf, pendingOf, problemOf, updateOf, work } from './extension-pages.svelte'
   import { home } from './projects.svelte'
   import { saveSettings, settings } from './settings.svelte'
 
@@ -29,6 +31,11 @@
   const page = $derived(contributes?.settings?.page)
   const values = $derived(extensions.options[id] ?? {})
   const empty = $derived(!contributes?.secrets?.length && !contributes?.accounts && cleanup === undefined && !options.length && !page)
+
+  const releases = $derived(e ? changelogOf(e) : [])
+  let unfolded = $state<Record<string, boolean>>({})
+  let older = $state(false)
+  const lines = (notes: Record<string, string[]>) => (notes[locale()] ?? notes.en).map((l) => `- ${l}`).join('\n')
 
   const change = (o: ExtensionOption, value: OptionValue) => (typeof value === 'number' && Number.isNaN(value) ? undefined : attempt(() => setOption(id, o.id, value)))
 
@@ -51,6 +58,8 @@
   $effect(() => {
     void target
     about = false
+    unfolded = {}
+    older = false
     draft = null
     typed = {}
     work.error = ''
@@ -390,6 +399,35 @@
       <div class="notice"><span>{t('extensions.nothingToSet')}</span></div>
     {/if}
   </div>
+
+  {#if releases.length}
+    <section class="news">
+      <h3>{t('extensions.whatsNew')}</h3>
+      <div class="block">
+        {#each older ? releases : releases.slice(0, 5) as release, i (release.version)}
+          {@const open = unfolded[release.version] ?? i === 0}
+          <div class="release">
+            <button class="row" aria-expanded={open} onclick={() => (unfolded[release.version] = !open)}>
+              <span class="chevron" class:down={open}><Icon name="chevron" size={12} /></span>
+              <strong>{release.version}</strong>
+              <small>{release.date}</small>
+              {#if release.version === e.manifest?.version}
+                <small class="tag">{t('settings.currentVersion')}</small>
+              {:else if e.manifest && newer(release.version, e.manifest.version)}
+                <small class="tag">{t('extensions.notInstalled')}</small>
+              {/if}
+            </button>
+            {#if open}
+              <div class="notes"><Markdown text={lines(release.notes)} /></div>
+            {/if}
+          </div>
+        {/each}
+        {#if !older && releases.length > 5}
+          <button class="more" onclick={() => (older = true)}>{t('extensions.olderVersions', { count: releases.length - 5 })}</button>
+        {/if}
+      </div>
+    </section>
+  {/if}
 
   {#if about}
     <Dialog title={nameOf(e)} width={560} onclose={() => ((about = false), (work.error = ''))}>
@@ -1104,5 +1142,85 @@
   footer .btn {
     height: 38px;
     padding: 0 16px;
+  }
+
+  .news .block {
+    background: var(--surface-1);
+    border-radius: 6px;
+    box-shadow: inset 0 0 0 1px var(--border);
+    overflow: hidden;
+  }
+
+  .news .release + .release,
+  .news .more {
+    border-top: 1px solid var(--border);
+  }
+
+  .news .row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 14px;
+    text-align: left;
+    color: var(--text);
+  }
+
+  .news .row:hover,
+  .news .more:hover {
+    background: var(--surface-2);
+  }
+
+  .news .row strong {
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .news .row small {
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+
+  .news .tag {
+    margin-left: auto;
+  }
+
+  .news .chevron {
+    display: grid;
+    color: var(--text-dim);
+    transform: rotate(-90deg);
+  }
+
+  .news .chevron.down {
+    transform: none;
+  }
+
+  .news .notes {
+    padding: 14px;
+    border-top: 1px solid var(--border);
+    color: var(--text-muted);
+  }
+
+  .news .notes :global(ul) {
+    margin: 0;
+    padding-left: 18px;
+  }
+
+  .news .notes :global(li) {
+    margin: 0 0 4px;
+    line-height: 1.55;
+  }
+
+  .news .more {
+    display: block;
+    width: 100%;
+    height: 36px;
+    font-size: 12.5px;
+    color: var(--text-dim);
+  }
+
+  .news .more:hover {
+    color: var(--text-2);
   }
 </style>

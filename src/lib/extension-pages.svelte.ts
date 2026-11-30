@@ -28,6 +28,9 @@ export function fromOf(e: Extension): From {
 
 export const updateOf = (e: Extension) => (e.linked ? undefined : updatesOf([e], catalog.entries ?? [], extensions.origins)[0])
 
+export const changelogOf = (e: Extension) =>
+  e.linked ? [] : (catalog.entries?.find((c) => c.id === e.id && c.source === (extensions.origins[e.id] ?? OFFICIAL))?.changelog ?? [])
+
 export const waitingOf = (e: Extension) => e.enabled && !!e.manifest && e.pending.length > 0
 
 export const problemOf = (e: Extension) =>
