@@ -32,7 +32,6 @@
   let notice = $state('')
   let quick = $state(false)
   let tree = $state<HTMLElement>()
-  let pending = $state<{ path: string; goto: Goto } | null>(null)
   let body = $state<HTMLElement>()
   let revision = $state(0)
   let editing = $state<Editing | null>(null)
@@ -93,7 +92,7 @@
 
   function pick(path: string, goto: Goto | null) {
     quick = false
-    pending = goto && { path, goto }
+    ws.goto = goto && { path, goto }
     open(path)
   }
 
@@ -448,8 +447,8 @@
           onchange={change}
           onsave={save}
           oncursor={(line, col) => (cursor = { line, col })}
-          goto={pending?.path === active.path ? pending.goto : null}
-          ongoto={() => (pending = null)}
+          goto={ws.goto?.path === active.path ? ws.goto.goto : null}
+          ongoto={() => (ws.goto = null)}
         />
       {/if}
 

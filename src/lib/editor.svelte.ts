@@ -1,10 +1,11 @@
 import { invoke } from '@tauri-apps/api/core'
 import { errorText } from './i18n/index.svelte'
 import { setPanel } from './layout.svelte'
+import type { Goto } from './CodeEditor.svelte'
 
 export type OpenFile = { path: string; saved: string; dirty: boolean; error: string; base: string | null | undefined; ready: boolean; doc?: string }
 
-type Workspace = { files: OpenFile[]; active: string; expanded: string[]; restore: string[]; preview: string[] }
+type Workspace = { files: OpenFile[]; active: string; expanded: string[]; restore: string[]; preview: string[]; goto: { path: string; goto: Goto } | null }
 
 const KEY = 'squadron.editor'
 
@@ -17,7 +18,7 @@ export const workspaces = $state<Record<string, Workspace>>({})
 
 export function workspace(project: string) {
   const saved = stored[project]
-  workspaces[project] ??= { files: [], active: saved?.active ?? '', expanded: saved?.expanded ?? [], restore: saved?.files ?? [], preview: saved?.preview ?? [] }
+  workspaces[project] ??= { files: [], active: saved?.active ?? '', expanded: saved?.expanded ?? [], restore: saved?.files ?? [], preview: saved?.preview ?? [], goto: null }
   return workspaces[project]
 }
 
@@ -35,8 +36,9 @@ export function openFile(project: string, path: string, activate = true) {
   remember(project)
 }
 
-export function revealFile(project: string, path: string) {
+export function revealFile(project: string, path: string, line?: number) {
   const ws = workspace(project)
+  ws.goto = line ? { path, goto: { line } } : null
   const dirs = path.split('/').slice(0, -1).map((_, i, parts) => parts.slice(0, i + 1).join('/'))
   ws.expanded = [...new Set([...ws.expanded, ...dirs])]
   openFile(project, path)

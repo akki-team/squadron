@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { agents, calling, clock, ofProject, show, waitingAgents, waitingDetail } from './agents.svelte'
+  import { agents, calling, clock, ofProject, selected, show, waitingAgents, waitingDetail } from './agents.svelte'
   import { ago, effortLabel, modelLabel } from './format'
   import { ui } from './actions.svelte'
   import { home, projects } from './projects.svelte'
@@ -10,6 +10,8 @@
   import { activity, blank, type Agent } from './stream'
   import { t } from './i18n/index.svelte'
   import Trans from './Trans.svelte'
+  import { extensionWaits, runItem, waitCount } from './extensions.svelte'
+  import { labelOf } from './layout-slots.svelte'
 
   let finished = $state(true)
 
@@ -28,6 +30,7 @@
       .sort((a, b) => Number(b.all.some((x) => x.attention)) - Number(a.all.some((x) => x.attention))),
   )
   const pending = $derived(waitingAgents().length)
+  const fromExtensions = $derived(waitCount())
 
   function label(agent: Agent) {
     if (look(agent) === 'waiting' && agent.status !== 'waiting') return t('shell.waitingForYou')
@@ -70,13 +73,29 @@
       <h1>{t('shell.overview')}</h1>
       <span>
         {t('shell.acrossProjects')}{#if pending}&nbsp;· <strong>{t('shell.waitingCount', { count: pending })}</strong>{/if}{#if pullsWaiting}&nbsp;·
-          <strong>{t('shell.pullsForYou', { count: pullsWaiting })}</strong>{/if}
+          <strong>{t('shell.pullsForYou', { count: pullsWaiting })}</strong>{/if}{#if fromExtensions}&nbsp;·
+          <strong>{t('shell.fromExtensions', { count: fromExtensions })}</strong>{/if}
       </span>
     </div>
     <label><input type="checkbox" bind:checked={finished} /> {t('shell.showFinished')}</label>
   </div>
 
   <div class="scroll">
+    {#if extensionWaits().length}
+      <ul class="waits">
+        {#each extensionWaits() as wait (wait.item.key)}
+          {@const project = projects.list.find((p) => p.path === wait.project)}
+          <li>
+            <span class="badge">{wait.count}</span>
+            <span class="what"
+              ><strong>{labelOf(wait.item.slot, wait.item.key)}</strong>{#if wait.detail}<span>&nbsp;· {wait.detail}</span>{/if}</span
+            >
+            {#if project}<span class="name meta"><span class="square" aria-hidden="true" style:background={project.color}></span>{project.name}</span>{/if}
+            <button class="action" onclick={() => (project && open(project.path), runItem(wait.item, { project: project ?? projects.list.find((p) => p.path === projects.current), agent: project && selected(project.path) }))}>{t('common.open')}</button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
     <table>
       <thead>
         <tr>
@@ -417,5 +436,55 @@
 
   .empty {
     color: var(--text-dim);
+  }
+
+  .waits {
+    margin: 0 0 18px;
+    padding: 0;
+    list-style: none;
+    border-radius: 6px;
+    box-shadow: inset 0 0 0 1px var(--wait-border);
+  }
+
+  .waits li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+  }
+
+  .waits li + li {
+    border-top: 1px solid var(--border);
+  }
+
+  .waits .badge {
+    height: 20px;
+    min-width: 20px;
+    padding: 0 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-size: 11.5px;
+    font-weight: 700;
+  }
+
+  .waits .what {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .waits .what strong {
+    font-weight: 600;
+  }
+
+  .waits .what span {
+    color: var(--text-dim);
+  }
+
+  .waits .name {
+    font-weight: 400;
   }
 </style>

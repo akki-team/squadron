@@ -94,6 +94,7 @@ export default {
   error: 'Erreur',
   acrossProjects: 'Les agents de tous vos projets',
   pullsForYou: { one: '{count} pull request pour vous', other: '{count} pull requests pour vous' },
+  fromExtensions: { one: '{count} d’une extension', other: '{count} des extensions' },
   pullCount: { one: '{count} pull request', other: '{count} pull requests' },
   showFinished: 'Afficher les agents terminés',
   columnState: 'État',

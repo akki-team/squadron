@@ -1,7 +1,7 @@
 <script lang="ts">
   import { getCurrentWindow } from '@tauri-apps/api/window'
   import { flip } from 'svelte/animate'
-  import { calling, clock, ofProject, retire, unread, waiting, waitingAgents } from './agents.svelte'
+  import { calling, clock, ofProject, retire, unread, waiting as agentsWaiting, waitingAgents } from './agents.svelte'
   import { needsYou, pullWait } from './pulls.svelte'
   import { inBar, tabClosed } from './groups'
     import { getVersion } from '@tauri-apps/api/app'
@@ -9,7 +9,7 @@
   import { chime } from './chime'
   import { lastSettingsTab, ui, type SettingsTab } from './actions.svelte'
   import { detailOf, labelOf, shown, sortable } from './layout-slots.svelte'
-  import { badgeOf, extensionItem, runItem } from './extensions.svelte'
+  import { badgeOf, extensionItem, extensionWaits, runItem, waitCount } from './extensions.svelte'
   import { hint, saveSettings, settings } from './settings.svelte'
   import { editProject, ordered, orderProjects, projects, toggleUsage } from './projects.svelte'
   import { showPulls } from './linked.svelte'
@@ -28,6 +28,15 @@
     const asks = waitingAgents().map((a) => `${a.id}:${a.asks[0]?.id}`)
     if (settings.tab_ring === 'sound' && asks.some((ask) => !heard.has(ask))) chime()
     heard = new Set(asks)
+  })
+
+  const waiting = (path: string) => agentsWaiting(path) + waitCount(path)
+
+  let counted: Record<string, number> = {}
+  $effect(() => {
+    const counts = Object.fromEntries(extensionWaits().map((w) => [w.item.key, w.count]))
+    if (settings.tab_ring === 'sound' && Object.entries(counts).some(([key, n]) => n > (counted[key] ?? 0))) chime()
+    counted = counts
   })
 
 
@@ -231,7 +240,7 @@
         ><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg
       >
       {t('shell.overview')}
-      {#if waitingAgents().length}<span class="badge outline">{waitingAgents().length}</span>{/if}
+      {#if waitingAgents().length + waitCount()}<span class="badge outline">{waitingAgents().length + waitCount()}</span>{/if}
     </button>
     <span class="divider" aria-hidden="true"></span>
     {#each visible as project (project.path)}

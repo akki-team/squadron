@@ -3,11 +3,22 @@ use squadron_extension_api::{Account, Agent, Extension, Request, host, squadron_
 struct Hello;
 
 fn count() -> u32 {
-    host::state_get("count").and_then(|c| c.parse().ok()).unwrap_or(0)
+    host::state_get("count")
+        .and_then(|c| c.parse().ok())
+        .unwrap_or(0)
 }
 
 fn show(count: u32) {
-    host::set_badge("count", Some(&count.to_string()));
+    let filled = count % 10 * 4;
+    let _ = host::set_vignette(
+        "count",
+        &format!(
+            r#"<div style="display:flex;align-items:center;gap:5px;height:18px"><i style="width:40px;height:6px;border-radius:2px;background:linear-gradient(90deg,var(--accent) {filled}px,var(--surface-3) {filled}px)"></i><span style="font:500 11px var(--mono)">{count}</span></div>"#
+        ),
+        64,
+    );
+    let five = count > 0 && count % 5 == 0;
+    let _ = host::set_waiting("count", u32::from(five), Some(&format!("reached {count}")), None);
     host::panel_post("main", &format!(r#"{{"count":{count}}}"#));
 }
 
@@ -35,12 +46,26 @@ fn draft_of(data: &str) -> String {
 }
 
 fn brief(draft: &str, short: bool) {
-    let text = if short { "Say hello." } else { "Say hello, then list the files you would read first." };
-    host::update_new_agent(draft, &format!(r#"{{"text":"{text}","goal":"The agent said hello","status":{{"state":"done","text":"Written by Hello"}}}}"#));
+    let text = if short {
+        "Say hello."
+    } else {
+        "Say hello, then list the files you would read first."
+    };
+    host::update_new_agent(
+        draft,
+        &format!(
+            r#"{{"text":"{text}","goal":"The agent said hello","status":{{"state":"done","text":"Written by Hello"}}}}"#
+        ),
+    );
 }
 
 fn field(account: &Account, name: &str) -> String {
-    account.fields.iter().find(|(k, _)| k == name).map(|(_, v)| v.clone()).unwrap_or_default()
+    account
+        .fields
+        .iter()
+        .find(|(k, _)| k == name)
+        .map(|(_, v)| v.clone())
+        .unwrap_or_default()
 }
 
 fn quoted(text: &str) -> String {
@@ -70,11 +95,19 @@ impl Extension for Hello {
             ("panel.message", _) => show(count()),
             ("settings.message", _) if data.contains(r#""type":"reset""#) => reset(),
             ("settings.message", _) => host::settings_post(&format!(r#"{{"count":{}}}"#, count())),
-            ("agent.done", Some(agent)) => host::notify("Hello", &format!("{} finished its turn.", agent.name)),
+            ("agent.done", Some(agent)) => {
+                host::notify("Hello", &format!("{} finished its turn.", agent.name))
+            }
             ("new-agent.regenerate", _) => brief(&draft_of(&data), data.contains(r#""short""#)),
             ("new-agent.started", Some(agent)) => {
-                host::set_agent_chips(&agent.id, r#"[{"key":"Hello","title":"Started from the Hello draft","tone":"ok","logo":false}]"#);
-                host::notify("Hello", &format!("{} started from the Hello draft.", agent.name))
+                host::set_agent_chips(
+                    &agent.id,
+                    r#"[{"key":"Hello","title":"Started from the Hello draft","tone":"ok","logo":false}]"#,
+                );
+                host::notify(
+                    "Hello",
+                    &format!("{} started from the Hello draft.", agent.name),
+                )
             }
             _ => {}
         }
@@ -89,8 +122,15 @@ impl Extension for Hello {
             "greet" => {
                 let agent = agent.ok_or("No agent to greet.")?;
                 let greeting = option("greeting").unwrap_or_else(|| "Hello".into());
-                let end = if option("tone").as_deref() == Some("warm") { " 🙂" } else { "" };
-                host::insert_prompt(&agent.id, &format!("{greeting} {}, what are you working on?{end}", agent.name));
+                let end = if option("tone").as_deref() == Some("warm") {
+                    " 🙂"
+                } else {
+                    ""
+                };
+                host::insert_prompt(
+                    &agent.id,
+                    &format!("{greeting} {}, what are you working on?{end}", agent.name),
+                );
                 Ok(())
             }
             "draft" => {
@@ -114,7 +154,11 @@ impl Extension for Hello {
                 if out.code != 0 {
                     return Err(out.stderr);
                 }
-                Ok(if out.stdout.is_empty() { "No changed file.".into() } else { out.stdout })
+                Ok(if out.stdout.is_empty() {
+                    "No changed file.".into()
+                } else {
+                    out.stdout
+                })
             }
             "clicks" => Ok(format!("The Count button was clicked {} times.", count())),
             "options" => Ok(host::options()),
@@ -133,7 +177,10 @@ impl Extension for Hello {
                     body: None,
                 })?;
                 if answer.status != 200 {
-                    return Err(format!("GitHub answered {}: {}", answer.status, answer.body));
+                    return Err(format!(
+                        "GitHub answered {}: {}",
+                        answer.status, answer.body
+                    ));
                 }
                 Ok(answer.body)
             }
@@ -143,7 +190,11 @@ impl Extension for Hello {
 
     fn check_account(account: Account) -> Result<String, String> {
         let api = field(&account, "api");
-        let path = if api == "api.github.com" { "/user" } else { "/api/v3/user" };
+        let path = if api == "api.github.com" {
+            "/user"
+        } else {
+            "/api/v3/user"
+        };
         let answer = host::fetch(&Request {
             method: "GET".into(),
             url: format!("https://{api}{path}"),
