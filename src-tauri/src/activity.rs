@@ -8,6 +8,7 @@ pub const ACTIVITY: &str = "agents:activity";
 pub const SHOW_AGENTS: &str = "agents:show";
 pub const READ_PROJECTS: &str = "projects:read";
 pub const READ_USAGE: &str = "usage:read";
+pub const USAGE_STATS: &str = "usage:stats";
 
 const STATUSES: [&str; 5] = ["working", "waiting", "done", "interrupted", "error"];
 const WAITING: [&str; 2] = ["permission", "question"];

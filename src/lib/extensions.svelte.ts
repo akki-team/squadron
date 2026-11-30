@@ -75,7 +75,9 @@ export const commandLine = (key: string) =>
                   ? t('extensions.projectsRead')
                   : key === `${USAGE}read`
                     ? t('extensions.usageRead')
-                    : key
+                    : key === `${USAGE}stats`
+                      ? t('extensions.usageStats')
+                      : key
 
 const app = getVersion().catch(() => '')
 

@@ -68,9 +68,11 @@ export const AGENT_ACCESS = ['read', 'archive', 'activity', 'show'] as const
 
 export const READ_ACCESS = ['read'] as const
 
+export const USAGE_ACCESS = ['read', 'stats'] as const
+
 export type Exec = string | { program: string; secrets?: boolean }
 
-export type Permissions = { exec?: Exec[]; network?: string[]; agents?: (typeof AGENT_ACCESS)[number][]; projects?: (typeof READ_ACCESS)[number][]; usage?: (typeof READ_ACCESS)[number][] }
+export type Permissions = { exec?: Exec[]; network?: string[]; agents?: (typeof AGENT_ACCESS)[number][]; projects?: (typeof READ_ACCESS)[number][]; usage?: (typeof USAGE_ACCESS)[number][] }
 
 export type Manifest = {
   id: string
@@ -266,9 +268,9 @@ export function validate(raw: unknown, taken: string[] = []): { manifest?: Manif
   if (network !== undefined && (!Array.isArray(network) || !network.every((h) => typeof h === 'string' && /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(h)))) problems.push(['extensions.badNetwork'])
   const access = isObject(raw.permissions) ? raw.permissions.agents : undefined
   if (access !== undefined && (!Array.isArray(access) || !access.every((a) => (AGENT_ACCESS as readonly unknown[]).includes(a)))) problems.push(['extensions.badAgents'])
-  for (const [kind, problem] of [['projects', 'extensions.badProjects'], ['usage', 'extensions.badUsage']] as const) {
+  for (const [kind, problem, allowed] of [['projects', 'extensions.badProjects', READ_ACCESS], ['usage', 'extensions.badUsage', USAGE_ACCESS]] as const) {
     const read = isObject(raw.permissions) ? raw.permissions[kind] : undefined
-    if (read !== undefined && (!Array.isArray(read) || !read.every((a) => (READ_ACCESS as readonly unknown[]).includes(a)))) problems.push([problem])
+    if (read !== undefined && (!Array.isArray(read) || !read.every((a) => (allowed as readonly unknown[]).includes(a)))) problems.push([problem])
   }
   const contributes = raw.contributes ?? {}
   if (!isObject(contributes)) problems.push(['extensions.badContributes'])

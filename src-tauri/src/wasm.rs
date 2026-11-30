@@ -1,4 +1,4 @@
-use crate::activity::{self, ACTIVITY, Admitted, Fed, READ_PROJECTS, READ_USAGE, SHOW_AGENTS};
+use crate::activity::{self, ACTIVITY, Admitted, Fed, READ_PROJECTS, READ_USAGE, SHOW_AGENTS, USAGE_STATS};
 use crate::extension_tools;
 use crate::provider::{ForgeSpec, Provider};
 use serde::Deserialize;
@@ -36,6 +36,7 @@ const LATE: &str = "The call ran out of time before this request was sent.";
 const DOWNLOAD: Duration = Duration::from_secs(120);
 const MAX_DOWNLOAD: usize = 200 << 20;
 const WINDOW: Duration = Duration::from_secs(10);
+const STATS: Duration = Duration::from_secs(120);
 const MIN_TIMER: u32 = 10;
 const FLUSH: Duration = Duration::from_secs(1);
 const SHOW_EVERY: Duration = Duration::from_secs(1);
@@ -1002,6 +1003,12 @@ impl squadron::api::host::Host for Host {
             .and_then(activity::Usage::clean)
             .map(Into::into)
             .ok_or_else(|| "Squadron does not know Claude's usage yet.".to_string())
+    }
+
+    fn usage_stats(&mut self) -> Result<String, String> {
+        self.may(USAGE_STATS)?;
+        self.ask_within("usage-stats", json!({}), STATS)
+            .map(|v| v.to_string())
     }
 
     fn show_agent(&mut self, agent: String) -> Result<(), String> {
@@ -2722,6 +2729,7 @@ mod tests {
                 json!({"five_hour": {"utilization": 0.5, "resets_at": 10}, "seven_day": null, "api": "overloaded", "retries": 2, "since": 4}),
             ),
             "show-agent" => Ok(Value::Null),
+            "usage-stats" => Ok(json!({"hours": [], "sessions": [], "bigs": [], "plugins": []})),
             _ => Err("unknown".into()),
         };
 
@@ -2758,11 +2766,20 @@ mod tests {
         );
         assert!(
             denied
+                .usage_stats()
+                .unwrap_err()
+                .contains(r#""stats" in permissions.usage"#)
+        );
+        assert!(
+            denied
                 .show_agent("a1".into())
                 .unwrap_err()
                 .contains(r#""show" in permissions.agents"#)
         );
         assert!(told.lock().unwrap().is_empty());
+
+        let (mut stats, _) = host(&[USAGE_STATS], window);
+        assert!(stats.usage_stats().unwrap().contains(r#""plugins":[]"#));
 
         let (mut host, told) = host(&[READ_PROJECTS, ACTIVITY, READ_USAGE, SHOW_AGENTS], window);
         let projects = host.projects().unwrap();
@@ -2779,6 +2796,11 @@ mod tests {
         let usage = host.usage().unwrap();
         assert_eq!((usage.api.as_str(), usage.retries), ("overloaded", 2));
         assert_eq!(usage.five_hour.unwrap().resets_at, Some(10));
+        assert!(
+            host.usage_stats()
+                .unwrap_err()
+                .contains(r#""stats" in permissions.usage"#)
+        );
         assert!(
             host.show_agent("../a1".into())
                 .unwrap_err()

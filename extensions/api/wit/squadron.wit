@@ -1,4 +1,4 @@
-package squadron:api@1.20.0;
+package squadron:api@1.21.0;
 
 interface types {
   /// The agent a call is about.
@@ -211,6 +211,8 @@ interface host {
   unread-agents: func() -> result<list<string>, string>;
   /// Claude's 5-hour and weekly limits and the state of its API. Needs `usage: ["read"]` in `permissions`. Since 1.7.0.
   usage: func() -> result<claude-usage, string>;
+  /// Claude Code's statistics over the last 92 days, as JSON: `hours`, a list of `[hour, totals]` with the hour in seconds since 1970 and its tokens by kind, source, project folder, model, context size and call; `sessions`, with their project folder, title, tokens and dates; `bigs`, the large outputs Claude read again; `plugins`, the installed plugins with `enabled` and their number of `hooks`; and `compact_window`, the auto-compact threshold set in Squadron, 0 by default. The first call can take a minute while Squadron reads the transcripts. Needs `usage: ["stats"]` in `permissions`. Since 1.21.0.
+  usage-stats: func() -> result<string, string>;
   /// Brings an agent to the front in Squadron, an archived one in the archive of its project, read only. Only within 2 s of a message from one of the extension's panels, while that panel is on screen, holds the focus and has the pointer over it, once a second at most. It never acts on the agent. Needs `agents: ["show"]` in `permissions`. Since 1.7.0.
   show-agent: func(agent: string) -> result<_, string>;
   /// Like `fetch`, and on a 2xx response whose body is a JSON object, keeps the string at each top-level key of `fields` as the field of the `account` it names, a field of kind `captured` in `contributes.accounts`, in the system keyring. `fields` is a list of (key, field id), for example `[("refresh_token", "refresh-token")]`. The extension gets `[secret]` in place of those strings, and uses them later as `{{<account>.<field>}}`. A key missing from the response leaves the field as it was. An account with a `host` field captures only from that host. Since 1.16.0.

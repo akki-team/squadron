@@ -9,7 +9,9 @@ import { active, grantsOf, panelOpening, panelsOf } from './extensions'
 import { extensions, openPanel, panelHovered, panelSent } from './extensions.svelte'
 import { gestures, raiseMain } from './extensionWindows.svelte'
 import { layout } from './layout.svelte'
+import type { Details, Installed } from './plugins'
 import { projects } from './projects.svelte'
+import { settings } from './settings.svelte'
 
 const ACTIVITY = 'agents:activity'
 const PROJECTS = 'projects:read'
@@ -45,6 +47,14 @@ async function projectList() {
 }
 
 const usage = () => usageOf(limits, claudeApi)
+
+async function usageStats() {
+  const [stats, installed] = await Promise.all([invoke<Record<string, unknown>>('usage_stats'), invoke<Installed[]>('plugins_installed')])
+  const plugins = await Promise.all(
+    installed.map(async (p) => ({ id: p.id, name: p.name, enabled: p.enabled, hooks: p.enabled ? await invoke<Details>('plugin_details', { id: p.id }).then((d) => d.hooks, () => null) : null })),
+  )
+  return { ...stats, plugins, compact_window: settings.compact_window }
+}
 
 const GESTURE = 2000
 
@@ -125,6 +135,7 @@ const CALLS: Record<string, (extension: string, args: Record<string, unknown>) =
   groups: () => projects.groups.map(groupOf),
   'all-agents': () => everyone(),
   usage: () => usage(),
+  'usage-stats': () => usageStats(),
   'show-agent': (extension, args) => showAgent(extension, String(args.agent)).then(() => null),
   'panel-open': (extension, args) => openFromHost(extension, String(args.panel)).then(() => null),
 }
