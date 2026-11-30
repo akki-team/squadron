@@ -28,7 +28,7 @@ jobs:
         if: runner.os == 'Linux'
         timeout-minutes: 20
         run: |
-          packages='libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf'
+          packages='libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libasound2-dev'
           mkdir -p ~/apt-archives/partial
           printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\nDir::Cache::Archives "%s/";\n' ~/apt-archives | sudo tee /etc/apt/apt.conf.d/99ci
           if [ -f /etc/apt/apt-mirrors.txt ]; then
@@ -150,7 +150,7 @@ jobs:
         if: runner.os == 'Linux'
         timeout-minutes: 20
         run: |
-          packages='libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf'
+          packages='libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libasound2-dev'
           mkdir -p ~/apt-archives/partial
           printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\nDir::Cache::Archives "%s/";\n' ~/apt-archives | sudo tee /etc/apt/apt.conf.d/99ci
           if [ -f /etc/apt/apt-mirrors.txt ]; then

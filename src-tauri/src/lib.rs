@@ -6,11 +6,13 @@ pub mod askpass;
 pub mod attach;
 pub mod browser;
 pub mod browser_mcp;
+pub mod capture;
 pub mod claude;
 pub mod claude_flags;
 #[cfg(all(debug_assertions, target_os = "linux"))]
 mod debug;
 pub mod definitions;
+pub mod dictation;
 pub mod editors;
 pub mod extension_tools;
 pub mod extensions;
@@ -465,6 +467,7 @@ struct Config {
     usage: bool,
     background: bool,
     tour_offered: bool,
+    dictation: dictation::Config,
 }
 
 impl Default for Config {
@@ -530,6 +533,7 @@ impl Default for Config {
             usage: true,
             background: false,
             tour_offered: false,
+            dictation: Default::default(),
         }
     }
 }
@@ -640,6 +644,7 @@ impl Settings {
                 config.compact_window
             ));
         }
+        config.dictation.check()?;
         config.keys.retain(|_, value| !value.trim().is_empty());
         config.runs_hidden.retain(|name| !name.trim().is_empty());
         config
@@ -3215,9 +3220,23 @@ pub fn run() {
         .manage(Terminals::default())
         .manage(sudo::Sudo::default())
         .manage(system::Cpu::default())
+        .manage(dictation::Dictation::default())
         .invoke_handler({
             let commands: fn(tauri::ipc::Invoke) -> bool = tauri::generate_handler![
             agent_definition,
+            dictation::dictation_model,
+            dictation::dictation_folder,
+            dictation::dictation_download,
+            dictation::dictation_cancel_download,
+            dictation::dictation_remove,
+            dictation::dictation_inputs,
+            dictation::dictation_start,
+            dictation::dictation_cancel,
+            dictation::dictation_stop,
+            dictation::dictation_test,
+            dictation::dictation_has_key,
+            dictation::dictation_set_key,
+            dictation::dictation_monitor,
             plugins_installed,
             plugins_catalog,
             plugins_marketplaces,

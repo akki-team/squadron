@@ -22,7 +22,7 @@ ssh-encoding = "0.2"
 log = "0.4"
 portable-pty = "0.9.0"
 regex = "1"
-reqwest = { version = "0.13", default-features = false, features = ["json", "rustls-no-provider"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "multipart", "rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
 rmcp = { version = "3.6", features = ["server", "macros", "transport-streamable-http-server"] }
 schemars = "1"
@@ -44,6 +44,12 @@ uuid = { version = "1", features = ["v4"] }
 wasmtime = { version = "50", default-features = false, features = ["runtime", "component-model", "cranelift", "std"] }
 wasmtime-wasi = { version = "50", default-features = false }
 tauri-plugin-notification = "2"
+cpal = "0.18"
+
+[target.'cfg(not(all(target_os = "macos", target_arch = "x86_64")))'.dependencies]
+transcribe-rs = { version = "=0.3.12", features = ["onnx"] }
+# transcribe-rs 0.3.12 does not build against ort rc.15
+ort = "=2.0.0-rc.12"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.18"

@@ -255,6 +255,8 @@ export default {
   actionSearch: 'Rechercher un agent ou une conversation',
   actionProjects: 'Ouvrir le panneau des projets',
   actionQuit: 'Quitter Squadron',
+  actionDictate: 'Dicter',
+  actionDictateHint: 'Maintenez pour parler, relâchez pour insérer au curseur',
   keyShift: 'Maj',
   keyEscape: 'Échap',
   keySpace: 'Espace',

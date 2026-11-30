@@ -26,6 +26,7 @@ const TABS: [SettingsTab, Key][] = [
   ['projects', 'settings.projects'],
   ['agents', 'settings.agents'],
   ['claude', 'settings.tabClaude'],
+  ['dictation', 'dictation.tab'],
   ['hosting', 'settings.tabHosting'],
   ['preferences', 'settings.tabPreferences'],
   ['theme', 'settings.tabTheme'],

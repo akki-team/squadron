@@ -44,6 +44,13 @@
   import Attachment from './Attachment.svelte'
   import { imagePaste } from './paste'
   import Composer from './Composer.svelte'
+  import DictationMic from './DictationMic.svelte'
+  import DictationSetup from './DictationSetup.svelte'
+  import DictationHint from './DictationHint.svelte'
+  import FixWord from './FixWord.svelte'
+  import { cancel as cancelDictation, dictation, learn, start as startDictation, stop as stopDictation, wordsFor } from './dictation.svelte'
+  import { promptFor } from './dictation'
+  import { binding, combo } from './shortcuts'
   import { Mention } from './mention.svelte'
   import { open as chooseFiles } from '@tauri-apps/plugin-dialog'
   import { getCurrentWebview } from '@tauri-apps/api/webview'
@@ -150,6 +157,47 @@
   })
   const project = $derived(projects.list.find((p) => p.path === agent.project))
   const ran = $derived(!!project && runsShown(project).length > 0)
+
+  let held = false
+  $effect(() => () => void cancelDictation())
+  let fixing = $state<null | { from: number; to: number; text: string; rect: { left: number; right: number; top: number } }>(null)
+
+  function dictate() {
+    if (dictation.phase === 'rec') return finishDictation()
+    if (dictation.phase === 'idle' || dictation.phase === 'need') startDictation()
+  }
+
+  function finishDictation() {
+    held = false
+    const words = wordsFor(agent.project)
+    const hints = [project?.name ?? '', agent.worktree?.branch ?? '', ...mentions.paths.map((p) => p.split('/').pop() ?? '')]
+    stopDictation(promptFor(hints, words.map((w) => w.text)), words, (text) => composer.dictate(text))
+  }
+
+  function dictationKeys(e: KeyboardEvent) {
+    if (e.type === 'keyup') return held && finishDictation()
+    if (combo(e) === binding(settings.keys, 'dictate')) {
+      if (document.querySelector('dialog[open]')) return
+      e.preventDefault()
+      e.stopPropagation()
+      if (e.repeat) return
+      held = dictation.phase !== 'rec'
+      dictate()
+    } else if (e.key === 'Escape' && (fixing || cancelDictation())) {
+      e.preventDefault()
+      e.stopPropagation()
+      held = false
+      fixing = null
+    }
+  }
+
+  function fixWord(fixed: string, where: 'project' | 'all') {
+    if (!fixing) return
+    const { from, to, text: heard } = fixing
+    fixing = null
+    composer.fix(from, to, fixed)
+    learn(heard, fixed, where, agent.project, () => composer.slice(from, from + fixed.length) === fixed && composer.fix(from, from + fixed.length, heard))
+  }
   $effect(() => {
     void agent.turns
     lookUpAgent(agent)
@@ -794,6 +842,8 @@
 {/snippet}
 
 <svelte:window
+  onkeydowncapture={dictationKeys}
+  onkeyupcapture={dictationKeys}
   onclick={(e) => {
     const target = e.target as HTMLElement
     if (!target.closest('[data-agent-menu]')) menuOpen = false
@@ -1295,8 +1345,21 @@
               </div>
             </div>
           {/if}
-          <div class="bar" class:bang>
-            <Composer id="composer" label={t('agent.messageToAgent')} bind:value={text} bind:this={composer} {placeholder} onkeydown={(e) => (clip.key(e), keys(e))} onpaste={(e) => clip.paste(e, composer)} oncaret={mentions.track} files={mentions.paths} />
+          <DictationSetup />
+          <div class="bar" class:bang class:listening={dictation.phase === 'rec'}>
+            <Composer
+              id="composer"
+              label={t('agent.messageToAgent')}
+              bind:value={text}
+              bind:this={composer}
+              {placeholder}
+              onkeydown={(e) => (clip.key(e), keys(e))}
+              onpaste={(e) => clip.paste(e, composer)}
+              oncaret={mentions.track}
+              files={mentions.paths}
+              onfix={(word) => (fixing = word)}
+            />
+            <DictationMic onclick={dictate} />
             <button type="button" class="btn-icon" aria-label={t('agent.attachFiles')} title={t('agent.attachTitle')} onclick={browseFiles}>
               <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
                 ><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9" /></svg
@@ -1366,6 +1429,11 @@
               <span><Trans k="agent.shellIn">{#snippet path()}<span class="mono">{home(workdir(agent))}</span>{/snippet}</Trans></span>
               <span><Trans k="agent.shellKeys">{#snippet up()}<kbd>↑</kbd>{/snippet}{#snippet enter()}<kbd>{t('agent.keyEnter')}</kbd>{/snippet}</Trans></span>
             </div>
+          {:else}
+            <DictationHint project={project?.name ?? ''} />
+          {/if}
+          {#if fixing}
+            <FixWord heard={fixing.text} rect={fixing.rect} project={project?.name ?? ''} onfix={fixWord} onclose={() => (fixing = null)} />
           {/if}
         </form>
       </div>
@@ -2800,6 +2868,10 @@
     font-size: 16px;
     font-weight: 600;
     pointer-events: none;
+  }
+
+  .bar.listening {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--recording) 55%, transparent);
   }
 
   .bar.bang {
