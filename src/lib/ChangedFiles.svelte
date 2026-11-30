@@ -131,8 +131,8 @@
 
 <style>
   .tree {
-    flex: none;
-    width: 230px;
+    flex: 1;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     min-height: 0;

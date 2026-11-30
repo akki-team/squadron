@@ -14,7 +14,7 @@
   import ChangedFiles, { type Note } from './ChangedFiles.svelte'
   import Avatar from './Avatar.svelte'
   import Icon from './Icon.svelte'
-  import { layout, setFileTree, setSplit, setThreads, setThreadsWidth } from './layout.svelte'
+  import { layout, setFileTree, setSplit, setThreads, setThreadsWidth, setTreeWidth } from './layout.svelte'
   import { settle } from './unread.svelte'
   import OpenWith from './OpenWith.svelte'
   import Markdown from './Markdown.svelte'
@@ -191,12 +191,12 @@
     within(el, 'start')
   }
 
-  function dragThreads(event: PointerEvent) {
+  function drag(event: PointerEvent, set: (width: number) => void, side: 1 | -1) {
     const handle = event.currentTarget as HTMLElement
     const from = event.clientX
-    const width = layout.threadsWidth
+    const width = handle.parentElement!.offsetWidth
     handle.setPointerCapture(event.pointerId)
-    const move = (e: PointerEvent) => (e.buttons ? setThreadsWidth(width + from - e.clientX) : up())
+    const move = (e: PointerEvent) => (e.buttons ? set(width + side * (e.clientX - from)) : up())
     const up = () => (handle.removeEventListener('pointermove', move), handle.removeEventListener('pointerup', up))
     handle.addEventListener('pointermove', move)
     handle.addEventListener('pointerup', up)
@@ -985,6 +985,7 @@
 
     <div class="columns">
     {#if layout.fileTree}
+      <div class="tree-column" style:width="min({layout.treeWidth}px, 60%)">
       <ChangedFiles
         files={files.map((f) => ({
           ...f,
@@ -1001,6 +1002,22 @@
           if (there) goToSpot(there)
         }}
       />
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+        <div
+          class="tree-resizer"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label={t('review.resizeTree')}
+          aria-valuenow={layout.treeWidth}
+          aria-valuemin={180}
+          aria-valuemax={560}
+          tabindex="0"
+          title={t('review.dragToResizeTree')}
+          onpointerdown={(e) => drag(e, setTreeWidth, 1)}
+          onkeydown={(e) => (e.key === 'ArrowRight' ? setTreeWidth(layout.treeWidth + 20) : e.key === 'ArrowLeft' && setTreeWidth(layout.treeWidth - 20))}
+          ondblclick={() => setTreeWidth(230)}
+        ></div>
+      </div>
     {/if}
     <div class="body" class:stack={reviewing} bind:this={body} onscroll={spy}>
       {#if reviewing && pull}
@@ -1186,7 +1203,7 @@
           aria-valuemax={640}
           tabindex="0"
           title={t('review.dragToResizeThreads')}
-          onpointerdown={dragThreads}
+          onpointerdown={(e) => drag(e, setThreadsWidth, -1)}
           onkeydown={(e) => (e.key === 'ArrowLeft' ? setThreadsWidth(layout.threadsWidth + 20) : e.key === 'ArrowRight' && setThreadsWidth(layout.threadsWidth - 20))}
           ondblclick={() => setThreadsWidth(320)}
         ></div>
@@ -2133,7 +2150,15 @@
     background: var(--bg-sidebar);
   }
 
-  .threads-resizer {
+  .tree-column {
+    position: relative;
+    flex: none;
+    min-height: 0;
+    display: flex;
+  }
+
+  .threads-resizer,
+  .tree-resizer {
     position: absolute;
     top: 0;
     bottom: 0;
@@ -2143,9 +2168,17 @@
     cursor: col-resize;
   }
 
+  .tree-resizer {
+    left: auto;
+    right: -4px;
+  }
+
   .threads-resizer:hover,
   .threads-resizer:focus-visible,
-  .threads-resizer:active {
+  .threads-resizer:active,
+  .tree-resizer:hover,
+  .tree-resizer:focus-visible,
+  .tree-resizer:active {
     background: var(--border-strong);
     outline: none;
   }

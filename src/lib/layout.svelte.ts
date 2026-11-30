@@ -22,6 +22,7 @@ let split = false
 let fileTree = true
 let threads = true
 let threadsWidth = 320
+let treeWidth = 230
 let widths: Record<string, number> = { unified: 680, split: 1120, editor: 780, terminal: 680, subagents: 680, artifacts: 680, panel: 760 }
 let full: Record<string, boolean> = {}
 let panels: Record<string, PanelKind> = {}
@@ -47,6 +48,7 @@ try {
   fileTree = localStorage.getItem('squadron.diff-tree') !== 'off'
   threads = localStorage.getItem('squadron.diff-threads') !== 'off'
   threadsWidth = Number(localStorage.getItem('squadron.diff-threads-width')) || 320
+  treeWidth = Number(localStorage.getItem('squadron.diff-tree-width')) || 230
   widths = { ...widths, ...read('squadron.diff-widths'), ...read('squadron.widths') }
   full = { diff: localStorage.getItem('squadron.diff-full') === '1', ...read('squadron.full') }
   panels = read('squadron.panels')
@@ -63,6 +65,7 @@ export const layout = $state({
   fileTree,
   threads,
   threadsWidth,
+  treeWidth,
   widths,
   full,
   panels,
@@ -125,6 +128,11 @@ export function setThreads(on: boolean) {
 export function setThreadsWidth(width: number) {
   layout.threadsWidth = Math.round(Math.min(640, Math.max(280, width)))
   keep('squadron.diff-threads-width', String(layout.threadsWidth))
+}
+
+export function setTreeWidth(width: number) {
+  layout.treeWidth = Math.round(Math.min(560, Math.max(180, width)))
+  keep('squadron.diff-tree-width', String(layout.treeWidth))
 }
 
 export function setFileTree(on: boolean) {

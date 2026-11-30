@@ -193,6 +193,8 @@ export default {
   goToThread: 'Go to the thread',
   resizeThreads: 'Resize the threads',
   dragToResizeThreads: 'Drag to resize, double-click to reset',
+  resizeTree: 'Resize the file list',
+  dragToResizeTree: 'Drag to resize, double-click to reset',
   overallCommentOptional: 'Overall comment, optional',
   sendOrPost: {
     one: 'Send the {count} comment to {agent}, or post the review on {host}',

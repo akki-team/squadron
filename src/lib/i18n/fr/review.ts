@@ -195,6 +195,8 @@ export default {
   goToThread: 'Aller au fil',
   resizeThreads: 'Redimensionner les fils',
   dragToResizeThreads: 'Faites glisser pour redimensionner, double-cliquez pour revenir à la largeur d’origine',
+  resizeTree: 'Redimensionner la liste des fichiers',
+  dragToResizeTree: 'Faites glisser pour redimensionner, double-cliquez pour revenir à la largeur d’origine',
   overallCommentOptional: 'Commentaire général, facultatif',
   sendOrPost: {
     one: 'Envoyez le commentaire à {agent}, ou publiez la relecture sur {host}',
