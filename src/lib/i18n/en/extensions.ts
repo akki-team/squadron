@@ -201,6 +201,8 @@ export default {
   upToDate: 'You’re up to date',
   allUpToDate: { zero: 'Squadron {version} · checked just now', one: 'Squadron {version} and {count} extension · checked just now', other: 'Squadron {version} and {count} extensions · checked just now' },
   squadronRestarts: 'Squadron restarts to install it.',
+  squadronRestartsSince: '{count} versions since {version} · restarts to install',
+  squadronSince: 'What’s new since {version}',
   noUpdates: { zero: 'Checked just now', one: '{count} extension · checked just now', other: '{count} extensions · checked just now' },
   whatsNew: 'What’s new',
   updated: 'Updated',

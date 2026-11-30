@@ -19,6 +19,7 @@ export default {
   groupSquadron: 'Squadron',
   changelog: 'Nouveautés',
   currentVersion: 'actuelle',
+  newRelease: 'Nouveau',
   newsTitle: 'Nouveautés de la {version}',
   newsOpen: 'Voir ce qui change',
   newsDismiss: 'Fermer',

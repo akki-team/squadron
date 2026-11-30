@@ -31,12 +31,28 @@ export async function lookForUpdate() {
 
 export const news = $state<{ version: string }>({ version: '' })
 
+export const UPDATED_FROM = 'squadron.updated-from'
+
+export type Release = { name: string; date: string; text: string }
+
+export const releasesIn = (changelog: string): Release[] =>
+  changelog
+    .split(/^## /m)
+    .slice(1)
+    .map((block) => {
+      const [head, ...body] = block.split('\n')
+      const [name, date] = head.split(' · ')
+      return { name: name.trim(), date: date?.trim() ?? '', text: body.join('\n').trim() }
+    })
+
 export async function showChangelogOnce() {
   if (import.meta.env.DEV) return
   const version = await getVersion()
   const seen = localStorage.getItem('squadron.seen-version')
   localStorage.setItem('squadron.seen-version', version)
-  if (seen && seen !== version) news.version = version
+  if (!seen || seen === version) return
+  news.version = version
+  localStorage.setItem(UPDATED_FROM, seen)
 }
 
 export function openChangelog() {

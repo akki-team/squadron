@@ -1838,6 +1838,27 @@ fn package_manager_busy() -> bool {
     system::package_manager_busy()
 }
 
+#[tauri::command]
+async fn squadron_changelog(version: String, locale: String) -> Result<String, String> {
+    if !version.chars().all(|c| c.is_ascii_digit() || c == '.')
+        || !locale.chars().all(|c| c.is_ascii_lowercase())
+    {
+        return Err(format!("{version} is not a Squadron version."));
+    }
+    let url = |name: &str| {
+        format!("https://raw.githubusercontent.com/akki-team/squadron/v{version}/{name}")
+    };
+    let localized = match locale.as_str() {
+        "en" => Err(String::new()),
+        _ => extensions::download(&url(&format!("CHANGELOG.{locale}.md")), 4 << 20).await,
+    };
+    let body = match localized {
+        Ok(body) => body,
+        Err(_) => extensions::download(&url("CHANGELOG.md"), 4 << 20).await?,
+    };
+    Ok(String::from_utf8_lossy(&body).into_owned())
+}
+
 struct AgentFiles(PathBuf);
 
 #[derive(Default)]
@@ -3132,6 +3153,7 @@ pub fn run() {
             plugin_run,
             system_load,
             package_manager_busy,
+            squadron_changelog,
             stop_turn,
             open_link,
             link_preview,
