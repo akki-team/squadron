@@ -837,6 +837,12 @@ export function reply(agent: Agent, text: string) {
   return true
 }
 
+export async function startCard(path: string, card: string, name: string, options: Options, text: string, goal: string, worktree: string | null, files: string[]) {
+  const id = await create(path, name, options, text, { goal, worktree, files })
+  const cards = projects.list.find((p) => p.path === path)?.cards ?? []
+  setCards(path, cards.map((c) => (c.id === card ? { ...c, agent: id, column: 'progress' } : c)))
+}
+
 type Launch = { from?: { by: string; id?: string }; goal?: string; worktree?: string | null; dir?: string; files?: string[]; link?: Chip; review?: Agent['review'] }
 
 export async function create(project: string, name: string, options: Options, text: string, { from, goal = '', worktree = null, dir, files = [], link, review }: Launch = {}) {

@@ -83,7 +83,7 @@ const tools: Record<string, (caller: Agent, args: Record<string, any>) => unknow
         tasks: a.tasks.length ? `${a.tasks.filter((t) => t.status === 'completed').length}/${a.tasks.length}` : undefined,
         goal: goalOf(a),
       })),
-      cards: p.cards.map((c) => ({ id: c.id, title: c.title, prompt: c.prompt || undefined, goal: c.goal || undefined, column: c.column, agent: c.agent ?? undefined })),
+      cards: p.cards.map((c) => ({ id: c.id, title: c.title, prompt: c.prompt || undefined, goal: c.goal || undefined, column: c.column, agent: c.agent ?? undefined, parent: c.parent ?? undefined })),
     })),
 
   read_agent: async (caller, args) => {
@@ -146,6 +146,8 @@ const tools: Record<string, (caller: Agent, args: Record<string, any>) => unknow
   create_card: async (caller, args) => {
     if (!String(args.title ?? '').trim()) throw new Error('The title is empty.')
     const project = projectFor(caller, args.project)
+    const parent = String(args.parent ?? '').trim()
+    if (parent && !project.cards.some((c) => c.id === parent)) throw new Error(`No card ${parent} in ${project.name}: the parent must be a card of the same project.`)
     const card: Card = {
       id: crypto.randomUUID(),
       key: '',
@@ -154,6 +156,7 @@ const tools: Record<string, (caller: Agent, args: Record<string, any>) => unknow
       goal: String(args.done_when ?? '').trim(),
       column: 'todo',
       agent: null,
+      ...(parent ? { parent } : {}),
     }
     await setCards(project.path, [...project.cards, card])
     return `Card ${card.id} added to the To do column of ${project.name}.`

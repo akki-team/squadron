@@ -78,6 +78,8 @@ struct CreateCard {
     done_when: Option<String>,
     /// Project name or path. Your own project when left empty.
     project: Option<String>,
+    /// Id of a card of the same project this task belongs to, such as the card you pilot: the new card shows as its subtask.
+    parent: Option<String>,
 }
 
 #[derive(Deserialize, Serialize, schemars::JsonSchema)]
@@ -425,7 +427,7 @@ impl Pilot {
         self.forward(&parts, "start_agent", json!(args)).await
     }
 
-    /// Adds a task to the To do column of a project's Kanban, with its description and, when the user says when it is done, done_when. Start its agent later with start_agent and the card id.
+    /// Adds a task to the To do column of a project's Kanban, with its description and, when the user says when it is done, done_when. With parent, it becomes a subtask of that card. Start its agent later with start_agent and the card id.
     #[tool]
     async fn create_card(
         &self,

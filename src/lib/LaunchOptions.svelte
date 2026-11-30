@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte'
+  import { untrack, type Snippet } from 'svelte'
   import { AUTO } from './autoLaunch'
   import { models } from './catalogs.svelte'
   import { advisorChoices, advisorIdle, advisorLabel, advising, effortLabel, modelLabel } from './format'
@@ -7,7 +7,7 @@
   import OptionRow from './OptionRow.svelte'
   import type { Options } from './stream'
 
-  let { options = $bindable(), before, picker }: { options: Options; before?: Snippet; picker?: Snippet } = $props()
+  let { options = $bindable(), before, picker, open = false }: { options: Options; before?: Snippet; picker?: Snippet; open?: boolean } = $props()
 
   const EFFORTS: Options['effort'][] = ['auto', 'low', 'medium', 'high', 'xhigh', 'max']
   const MODES: Options['mode'][] = ['default', 'acceptEdits', 'plan', 'auto']
@@ -35,7 +35,7 @@
   )
   const noEffort = $derived(levels?.length === 0)
   let openKey = $state<'model' | 'effort' | null>(null)
-  let expanded = $state(false)
+  let expanded = $state(untrack(() => open))
   let anchor = $state({ left: 0, bottom: 0 })
 
   function pickModel(value: string) {
