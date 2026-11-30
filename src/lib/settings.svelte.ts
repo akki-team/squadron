@@ -22,6 +22,8 @@ export type TabOrder = 'manual' | 'name' | 'activity'
 
 export type App = { name: string; command: string }
 
+export type PagesMode = 'button' | 'last' | 'pinned'
+
 export type NotifyWhen = 'background' | 'always' | 'never'
 
 export type NotifyRuns = 'all' | 'failures' | 'never'
@@ -79,6 +81,12 @@ export type Config = {
   ago_style: 'days' | 'weeks' | 'date'
   theme: string
   usage: boolean
+  pages_mode: PagesMode
+  pages_logos: boolean
+  pages_badges: boolean
+  pages_pins: 3 | 5 | 8
+  pages_pinned: string[]
+  pages_windowed: string[]
   background: boolean
   tour_offered: boolean
   dictation: DictationConfig
@@ -137,6 +145,12 @@ export const settings = $state<Config>({
   ago_style: 'days',
   theme: '',
   usage: true,
+  pages_mode: 'button',
+  pages_logos: true,
+  pages_badges: true,
+  pages_pins: 5,
+  pages_pinned: [],
+  pages_windowed: [],
   background: false,
   tour_offered: false,
   dictation: { engine: 'local', server_url: '', server_model: 'whisper-1', input: '', words: [], project_words: {} },

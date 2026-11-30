@@ -8,7 +8,9 @@
   import ModeIcon from './ModeIcon.svelte'
   import { detect } from './OpenWith.svelte'
   import Select from './Select.svelte'
-  import { saveSettings, settings, type App } from './settings.svelte'
+  import { patchSettings, saveSettings, settings, type App } from './settings.svelte'
+  import { extensionItems } from './extensions.svelte'
+  import ExtensionPages from './ExtensionPages.svelte'
   import SlotList from './SlotList.svelte'
   import Trans from './Trans.svelte'
 
@@ -58,6 +60,15 @@
     editing = take().push({ name: '', command: '' }) - 1
   }
 
+  const MODE_HINTS = { button: 'settings.pagesButtonHint', last: 'settings.pagesLastHint', pinned: 'settings.pagesPinnedHint' } as const
+
+  let sample = $state<'news' | 'quiet'>('news')
+
+  function resetPages() {
+    reset('header.pages')
+    patchSettings({ pages_mode: 'button', pages_logos: true, pages_badges: true, pages_pins: 5, pages_pinned: [], pages_windowed: [] })
+  }
+
   function back() {
     own = null
     editing = -1
@@ -66,6 +77,55 @@
 </script>
 
 <p class="hint">{t('settings.layoutIntro')}</p>
+{#if extensionItems('header.pages').length}
+  <h3>
+    <span>{t('settings.layoutPages')}</span>
+    <button class="btn btn-ghost" onclick={resetPages}>{t('settings.backToDefault')}</button>
+  </h3>
+  <div class="preview">
+    <div class="ptitle">
+      <strong>{t('settings.pagesPreview')}</strong><small>{t('settings.pagesPreviewHint')}</small>
+      <div class="segs" role="group" aria-label={t('settings.pagesPreview')}>
+        <button aria-pressed={sample === 'news'} onclick={() => (sample = 'news')}>{t('settings.pagesWithNews')}</button>
+        <button aria-pressed={sample === 'quiet'} onclick={() => (sample = 'quiet')}>{t('settings.pagesNothingNew')}</button>
+      </div>
+    </div>
+    <div class="stage">
+      <div class="fake">
+        <span class="brand"><span class="triangle"></span>Squadron</span>
+        <span class="fend"><ExtensionPages {sample} /><span class="usage"><Icon name="usage" />{t('stats.title')}</span></span>
+      </div>
+    </div>
+  </div>
+  <div class="options">
+    <div class="option">
+      <span class="label"><strong>{t('settings.pagesMode')}</strong><small>{t(MODE_HINTS[settings.pages_mode])}</small></span>
+      <div class="segs" role="group" aria-label={t('settings.pagesMode')}>
+        <button aria-pressed={settings.pages_mode === 'button'} onclick={() => patchSettings({ pages_mode: 'button' })}>{t('settings.pagesButton')}</button>
+        <button aria-pressed={settings.pages_mode === 'last'} onclick={() => patchSettings({ pages_mode: 'last' })}>{t('settings.pagesLast')}</button>
+        <button aria-pressed={settings.pages_mode === 'pinned'} onclick={() => patchSettings({ pages_mode: 'pinned' })}>{t('settings.pagesPinned')}</button>
+      </div>
+    </div>
+    {#if settings.pages_mode === 'button'}
+      <label class="option">
+        <span class="label"><strong>{t('settings.pagesLogos')}</strong><small>{t('settings.pagesLogosHint')}</small></span>
+        <input type="checkbox" class="switch" checked={settings.pages_logos} onchange={(e) => patchSettings({ pages_logos: e.currentTarget.checked })} />
+      </label>
+    {:else if settings.pages_mode === 'pinned'}
+      <div class="option">
+        <span class="label"><strong>{t('settings.pagesPins')}</strong><small>{t('settings.pagesPinsHint')}</small></span>
+        <div class="segs" role="group" aria-label={t('settings.pagesPins')}>
+          {#each [3, 5, 8] as const as n (n)}<button aria-pressed={settings.pages_pins === n} onclick={() => patchSettings({ pages_pins: n })}>{n}</button>{/each}
+        </div>
+      </div>
+    {/if}
+    <label class="option">
+      <span class="label"><strong>{t('settings.pagesBadges')}</strong><small>{t('settings.pagesBadgesHint')}</small></span>
+      <input type="checkbox" class="switch" checked={settings.pages_badges} onchange={(e) => patchSettings({ pages_badges: e.currentTarget.checked })} />
+    </label>
+  </div>
+  <SlotList slot="header.pages" />
+{/if}
 <h3>
   <span>{t('settings.layoutHeader')}</span>
   <button class="btn btn-ghost" onclick={() => ((ui.settings = null), (ui.customizing = true))}>{t('settings.customizeInPlace')}</button>
@@ -325,6 +385,84 @@
 
   .btn-ghost {
     height: 30px;
+  }
+
+  .preview {
+    position: relative;
+    z-index: 3;
+    border-radius: 6px;
+    background: var(--surface-1);
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+
+  .ptitle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px 8px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .ptitle strong {
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .ptitle small {
+    flex: 1;
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+
+  .stage {
+    padding: 14px;
+  }
+
+  .fake {
+    height: 54px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px 0 18px;
+    border-radius: 6px;
+    background: var(--bg-app);
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .triangle {
+    width: 14px;
+    height: 14px;
+    background: var(--accent);
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  }
+
+  .fend {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .usage {
+    height: 30px;
+    padding: 0 10px 0 9px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    border-radius: 4px;
+    box-shadow: inset 0 0 0 1px var(--border-strong);
+    color: var(--text-2);
+    font-size: 13px;
+    font-weight: 600;
   }
 
   .hint {

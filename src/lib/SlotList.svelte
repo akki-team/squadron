@@ -2,6 +2,9 @@
   import { tick } from 'svelte'
   import Icon from './Icon.svelte'
   import ItemIcon from './ItemIcon.svelte'
+  import PageIcon from './PageIcon.svelte'
+  import { pinFull, togglePin } from './pages.svelte'
+  import { settings } from './settings.svelte'
   import { extensionItem } from './extensions.svelte'
   import { all, detailOf, hidden, labelOf, place, sortable, toggle } from './layout-slots.svelte'
   import { SLOTS, type Slot } from './slots'
@@ -42,11 +45,17 @@
         <span class="grip" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
         {#if bar}
           <span class="icon">{#if item}<ItemIcon icon={item.icon} extension={item.extension} fallback="plugins" />{:else}<Icon name={ICONS[id] ?? id} />{/if}</span>
+        {:else if slot === 'header.pages' && item}
+          <span class="icon"><PageIcon {item} /></span>
         {/if}
         <span class="label">
           <strong>{labelOf(slot, id)}</strong>
           {#if !bar && detailOf(slot, id)}<small>{detailOf(slot, id)}</small>{/if}
         </span>
+        {#if slot === 'header.pages' && settings.pages_mode === 'pinned' && !off}
+          {@const on = settings.pages_pinned.includes(id)}
+          <button class="pin" class:on data-keep disabled={pinFull(id)} title={t(on ? 'shell.pagesUnpin' : pinFull(id) ? 'shell.pagesPinFull' : 'shell.pagesPin', { count: settings.pages_pins })} aria-label={t(on ? 'shell.pagesUnpin' : 'shell.pagesPin')} aria-pressed={on} onclick={() => togglePin(id)}><Icon name="pin" size={13} /></button>
+        {/if}
         {#if SLOTS[slot].locked?.includes(id)}
           <span class="lock">{t('settings.slotLocked')}</span>
         {:else}
@@ -176,6 +185,31 @@
   .off .icon,
   .off .label {
     opacity: 0.45;
+  }
+
+  .pin {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    display: grid;
+    place-items: center;
+    border-radius: 4px;
+    color: var(--text-faint);
+  }
+
+  .pin:hover {
+    background: var(--surface-3);
+    color: var(--text-strong);
+  }
+
+  .pin.on {
+    background: var(--surface-4);
+    color: var(--text-strong);
+  }
+
+  .pin:disabled {
+    opacity: 0.35;
+    background: none;
   }
 
   .lock {

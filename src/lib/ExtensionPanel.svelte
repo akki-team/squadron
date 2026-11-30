@@ -5,7 +5,7 @@
   import SidePanel from './SidePanel.svelte'
   import type { Agent } from './stream'
 
-  let { panel, agent, project = '', onclose }: { panel: Panel; agent?: Agent; project?: string; onclose: () => void } = $props()
+  let { panel, agent, project = '', bare = false, onclose }: { panel: Panel; agent?: Agent; project?: string; bare?: boolean; onclose?: () => void } = $props()
 
   let frame = $state<HTMLIFrameElement>()
   let loaded = $state(false)
@@ -68,12 +68,20 @@
 
 <svelte:window onmessage={message} />
 
-<SidePanel kind={panel.key} title={text(panel.title, locale())} {onclose}>
-  {#snippet sub()}{t('extensions.panelOf', { name: owner ? text(owner, locale()) : panel.extension })}{/snippet}
+{#snippet page()}
   {#key panel.key}
     <iframe bind:this={frame} title={text(panel.title, locale())} src="{base}/{panel.extension}/{panel.page}" sandbox="allow-scripts" referrerpolicy="no-referrer" class:loaded onload={() => (theme(), options(), (loaded = true))}></iframe>
   {/key}
-</SidePanel>
+{/snippet}
+
+{#if bare}
+  {@render page()}
+{:else}
+  <SidePanel kind={panel.key} title={text(panel.title, locale())} onclose={() => onclose?.()}>
+    {#snippet sub()}{t('extensions.panelOf', { name: owner ? text(owner, locale()) : panel.extension })}{/snippet}
+    {@render page()}
+  </SidePanel>
+{/if}
 
 <style>
   iframe {

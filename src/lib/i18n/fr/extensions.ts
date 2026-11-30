@@ -220,4 +220,5 @@ export default {
   updated: 'À jour',
   willAsk: 'Demandera {list}',
   newAccessNote: { one: '{list} demandera de nouveaux accès une fois à jour : Squadron affiche la demande, comme pour toute extension.', other: '{list} demanderont de nouveaux accès une fois à jour : Squadron affiche chaque demande, comme pour toute extension.' },
+  pageNeedsPanel: 'Élément {item} : un élément de header.pages ouvre un panneau de l’extension, avec panel.open.',
 } satisfies Catalog['extensions']

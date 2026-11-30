@@ -87,6 +87,7 @@ export async function loadExtensions() {
   extensions.accounts = listing.accounts ?? {}
   extensions.options = listing.options ?? {}
   for (const [project, kind] of Object.entries(layout.panels)) if (kind.startsWith('extension:') && !panelsOf(extensions.list).some((p) => p.key === kind && !p.window)) setPanel(project, null)
+  if (projects.page && !pagePanel(projects.page)) (projects.usage = false), (projects.page = null)
   for (const extension of extensions.list) {
     const key = `${extension.id}\n${extension.pending.join('\n')}`
     if (!extension.enabled || !extension.manifest || extension.problems.length || !extension.pending.length || asked.has(key)) continue
@@ -145,6 +146,7 @@ export async function runItem(item: Item, { project, agent }: Context) {
   const action = item.action
   if ('squadron' in action) return run(action.squadron, { project, agent })
   if ('url.open' in action) return invoke('open_link', { url: action['url.open'] })
+  if (item.slot === 'header.pages') return openPage(item.key)
   if ('panel.open' in action) {
     const panel = panelsOf(extensions.list).find((p) => p.extension === item.extension && p.id === action['panel.open'])
     return panel && openPanel(panel, agent?.project ?? project?.path, true)
@@ -159,6 +161,24 @@ export async function runItem(item: Item, { project, agent }: Context) {
     typeInTerminal(workdir(agent), `${action['terminal.run']}\r`)
     setPanel(agent.project, 'terminal')
   }
+}
+
+export async function openPage(key: string) {
+  const panel = pagePanel(key)
+  const windows = await import('./extensionWindows.svelte')
+  if (panel && (settings.pages_windowed.includes(key) || windows.windowOpen(panel))) return windows.openWindow(panel)
+  projects.overview = projects.board = projects.pulls = false
+  projects.usage = true
+  projects.page = lastPage.key = key
+  localStorage.setItem('squadron.lastPage', key)
+}
+
+export const lastPage = $state({ key: localStorage.getItem('squadron.lastPage') })
+
+export const pagePanel = (key: string | null) => {
+  const item = key ? extensionItem('header.pages', key) : undefined
+  const id = item && 'panel.open' in item.action ? item.action['panel.open'] : null
+  return item && panelsOf(extensions.list).find((p) => p.extension === item.extension && p.id === id)
 }
 
 export async function openPanel(panel: Panel, project: string | undefined, toggle = false) {
