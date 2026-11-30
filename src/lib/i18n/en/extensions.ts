@@ -206,6 +206,8 @@ export default {
   squadronSince: 'What’s new since {version}',
   noUpdates: { zero: 'Checked just now', one: '{count} extension · checked just now', other: '{count} extensions · checked just now' },
   whatsNew: 'What’s new',
+  notInstalled: 'not installed',
+  olderVersions: { one: 'Show {count} older version', other: 'Show {count} older versions' },
   updated: 'Updated',
   willAsk: 'Will ask for {list}',
   newAccessNote: { one: '{list} will ask for new access once updated: Squadron shows the request, as for any extension.', other: '{list} will ask for new access once updated: Squadron shows each request, as for any extension.' },

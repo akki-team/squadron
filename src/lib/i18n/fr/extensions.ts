@@ -207,6 +207,8 @@ export default {
   squadronSince: 'Nouveautés depuis la {version}',
   noUpdates: { zero: 'Vérifié à l’instant', one: '{count} extension · vérifiée à l’instant', other: '{count} extensions · vérifiées à l’instant' },
   whatsNew: 'Nouveautés',
+  notInstalled: 'non installée',
+  olderVersions: { one: 'Afficher {count} version plus ancienne', other: 'Afficher les {count} versions plus anciennes' },
   updated: 'À jour',
   willAsk: 'Demandera {list}',
   newAccessNote: { one: '{list} demandera de nouveaux accès une fois à jour : Squadron affiche la demande, comme pour toute extension.', other: '{list} demanderont de nouveaux accès une fois à jour : Squadron affiche chaque demande, comme pour toute extension.' },
