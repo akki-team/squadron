@@ -128,6 +128,7 @@ export type Entry =
   | { kind: 'launched'; at: number; by: string }
   | { kind: 'compacted'; at: number; before: number; after: number }
   | { kind: 'cleared'; at: number }
+  | { kind: 'fresh'; at: number; tokens: number; card: string }
   | { kind: 'note'; at: number; command: string; text: string }
   | { kind: 'shell'; at: number; command: string; output: string; state: 'running' | 'done' | 'stopped'; code?: number | null; ms?: number; sent?: boolean; pty?: number; sudo?: number | true }
   | { kind: 'error'; at: number; message: string; login: boolean; missing: boolean }

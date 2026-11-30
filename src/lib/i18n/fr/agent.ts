@@ -292,4 +292,8 @@ export default {
   findNone: 'Aucun résultat',
   findPrevious: 'Résultat précédent',
   findNext: 'Résultat suivant',
+  resumeFromTask: 'Reprendre depuis la tâche',
+  resumingFromTask: 'Haiku met le dossier à jour…',
+  resumeFromTaskHint: 'Démarrer une nouvelle session à partir du dossier de la tâche : cette conversation reste visible ici mais n’est plus envoyée',
+  beforeFresh: { one: '{count} message avant la reprise depuis le dossier du {when}', other: '{count} messages avant la reprise depuis le dossier du {when}' },
 } satisfies Catalog['agent']

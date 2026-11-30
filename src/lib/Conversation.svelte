@@ -479,6 +479,12 @@ import { fences } from './codepaste'
       <code class="cmd-note">{entry.command}</code> · {entry.text} · {time(entry.at)}
       <span></span>
     </div>
+  {:else if entry.kind === 'fresh'}
+    <div class="separator" role="separator">
+      <span></span>
+      {t('conversation.fresh', { tokens: tokens(entry.tokens), time: time(entry.at) })}
+      <span></span>
+    </div>
   {:else if entry.kind === 'cleared'}
     <div class="separator" role="separator">
       <span></span>

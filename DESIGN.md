@@ -237,7 +237,7 @@ A theme extension's `contributes.overlay` page (`ExtensionOverlay`) sits over th
 - **Tool call** (`ToolRow`): 30px row, name on 40px `--text-dim`, argument in mono, status on the right. Edit and Write open the Diff; Bash unfolds. On failure: `--err-bg`, `#6B3A33` outline, output `--err-text` on `--err-pre`.
 - **End of turn**: mono 11.5px `--text-dim`, "Turn N done · N in · N out · duration".
 - **History markers** (answered permission): 12.5px, padding 9px 14px. Allowed `#1F2321` / `#33403B` outline / `--ok-text`. Denied `#241917` / `#4A2E29` outline / `--err-text`.
-- **Interruption**: `--surface-2` box, `#4E443E` outline. **Reload**: horizontal separator.
+- **Interruption**: `--surface-2` box, `#4E443E` outline. **Reload**: horizontal separator. **Expired cache**: `--wait-bg` banner with `--wait-border` outline above the composer, 30px buttons; when the agent works on a Kanban card, "Resume from the task" is the light main button and "Compact, then send" becomes secondary. After it, a horizontal separator "New session from the task dossier" and the earlier messages folded like a compaction.
 - **"Latest message" button**: floating light pill, radius 18px.
 - **Marker column**: one line per user message, grouped and centered. Inactive 10×2px `--text-faint`, active 18×3px `--accent` with halo. `--menu` tooltip 300px.
 
