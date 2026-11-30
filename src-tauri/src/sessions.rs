@@ -247,6 +247,17 @@ pub fn list(project: &Path) -> Vec<Found> {
     found
 }
 
+pub fn session_file(dirs: &[&Path], id: &str) -> Option<PathBuf> {
+    if !valid(id) {
+        return None;
+    }
+    let root = claude_dir()?.join("projects");
+    dirs.iter()
+        .flat_map(|dir| folders(&root, dir))
+        .map(|dir| dir.join(format!("{id}.jsonl")))
+        .find(|file| file.is_file())
+}
+
 pub fn transcript(project: &Path, id: &str) -> Result<String, String> {
     if !valid(id) {
         return Err("Unknown conversation.".into());

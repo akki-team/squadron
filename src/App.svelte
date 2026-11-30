@@ -14,6 +14,7 @@
   import AskpassDialog from './lib/AskpassDialog.svelte'
   import StartAgentDialog from './lib/StartAgentDialog.svelte'
   import TaskDialog from './lib/TaskDialog.svelte'
+  import { writeDossier } from './lib/dossier.svelte'
   import { loadSettings, settings, shortcut } from './lib/settings.svelte'
   import { agents, archive, archiveIdle, closeAll, find, followWaits, rescan, restore, selected, shelveHidden, show, sleepIdle, startCard, waitingDetail } from './lib/agents.svelte'
   import { run, ui } from './lib/actions.svelte'
@@ -102,7 +103,10 @@ import './lib/extensionWindows.svelte'
   $effect(() => {
     for (const p of projects.list) {
       const cards = p.cards.map((c) => follow(c, mirrored.find((a) => a.id === c.agent)))
-      if (cards.some((c, i) => c !== p.cards[i])) setCards(p.path, $state.snapshot(cards))
+      if (!cards.some((c, i) => c !== p.cards[i])) continue
+      const reviewed = cards.filter((c, i) => c.column === 'review' && p.cards[i].column !== 'review' && c.agent)
+      setCards(p.path, $state.snapshot(cards))
+      untrack(() => reviewed.forEach((c) => writeDossier(p.path, c)))
     }
   })
 

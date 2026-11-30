@@ -11,6 +11,7 @@ pub mod claude_flags;
 #[cfg(all(debug_assertions, target_os = "linux"))]
 mod debug;
 pub mod definitions;
+pub mod dossier;
 pub mod editors;
 pub mod extension_tools;
 pub mod extensions;
@@ -928,6 +929,63 @@ async fn suggest_title(
         return Err("No title suggested.".into());
     }
     Ok(title)
+}
+
+fn dossiers(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(app
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?
+        .join("dossiers"))
+}
+
+#[tauri::command]
+fn read_dossier(app: AppHandle, card: String) -> Result<Option<dossier::Dossier>, String> {
+    Ok(dossier::load(&dossiers(&app)?, &card))
+}
+
+#[tauri::command]
+async fn write_dossier(
+    app: AppHandle,
+    settings: State<'_, Settings>,
+    card: String,
+    task: String,
+    project: PathBuf,
+    cwd: PathBuf,
+    session: String,
+) -> Result<Option<dossier::Dossier>, String> {
+    let dir = dossiers(&app)?;
+    dossier::file(&dir, &card)?;
+    let previous = dossier::load(&dir, &card);
+    let file = sessions::session_file(&[&project, &cwd], &session)
+        .ok_or("The conversation of this agent cannot be found.")?;
+    let bytes = std::fs::read(&file).map_err(|e| e.to_string())?;
+    let from = previous
+        .as_ref()
+        .and_then(|d| d.read.get(&session).copied())
+        .unwrap_or(0);
+    let (part, end) = dossier::unread(&bytes, from);
+    let transcript = dossier::condense(&String::from_utf8_lossy(part));
+    if transcript.trim().is_empty() {
+        return Ok(previous);
+    }
+    let program = settings.claude();
+    let scratch = scratch(&app)?;
+    let text = dossier::input(&task, previous.as_ref(), &transcript);
+    let output =
+        tauri::async_runtime::spawn_blocking(move || dossier::haiku(&program, &scratch, &text))
+            .await
+            .map_err(|e| e.to_string())?
+            .map_err(|e| e.to_string())?;
+    let mut next = dossier::parse(&output.stdout)?;
+    next.read = previous.map(|d| d.read).unwrap_or_default();
+    next.read.insert(session, end);
+    next.written = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or_default();
+    dossier::save(&dir, &card, &next)?;
+    Ok(Some(next))
 }
 
 #[derive(Serialize, serde::Deserialize, Debug, PartialEq)]
@@ -3344,6 +3402,8 @@ pub fn run() {
             claude_version,
             min_claude_version,
             suggest_title,
+            read_dossier,
+            write_dossier,
             suggest_launch,
             remove_rule,
             set_cards,

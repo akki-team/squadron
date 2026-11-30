@@ -6,8 +6,11 @@
   import { defaultsFor, projects, setCards, showBoard } from './projects.svelte'
   import { progress, pullOf, stateLabel } from './pulls.svelte'
   import { codeOf, nameOf } from './taskref'
+  import { dossiers, failed, loadDossier, writeDossier, writing } from './dossier.svelte'
+  import { changedFiles } from './diff'
+  import { ago } from './format'
   import { t, type Key } from './i18n/index.svelte'
-  import type { Options, Status } from './stream'
+  import { calls, type Options, type Status } from './stream'
   import CardForm from './CardForm.svelte'
   import Dialog from './Dialog.svelte'
   import Markdown from './Markdown.svelte'
@@ -53,6 +56,21 @@
     return kids.filter((c) => (q ? c.title.toLowerCase().includes(q) : keep(c)))
   })
 
+  const dossier = $derived(card ? dossiers[card.id] : undefined)
+  const marks = $derived(dossier ? (['done', 'failing', 'open'] as const).map((s) => dossier.state.filter((i) => (i.status === s || (s === 'open' && !['done', 'failing'].includes(i.status)))).length) : [0, 0, 0])
+  const edits = $derived(agent ? changedFiles(calls(agent)) : [])
+  const changes = (path: string) => edits.find((f) => f.path === path || f.path.endsWith(`/${path}`))
+  let now = $state(Date.now())
+
+  $effect(() => {
+    if (card) loadDossier(card.id)
+  })
+
+  $effect(() => {
+    const tick = setInterval(() => (now = Date.now()), 30_000)
+    return () => clearInterval(tick)
+  })
+
   const columnLabel = (column: Column) => t(COLUMNS.find(([c]) => c === column)![1])
 
   function go(next: string) {
@@ -90,6 +108,8 @@
     if (gone === shown) parent ? go(parent.id) : onclose()
   }
 </script>
+
+{#snippet rich(text: string)}{#each text.split('`') as part, i (i)}{#if i % 2}<code class="inline">{part}</code>{:else}{part}{/if}{/each}{/snippet}
 
 {#if card && project}
 <Dialog title={nameOf(card.title)} width={920} {onclose}>
@@ -158,10 +178,81 @@
           <button class="add" onclick={subtask}>+ {t('board.subtask')}</button>
         </section>
       {/if}
-      {#if card.goal}
+      {#if dossier || agent?.sessionId || writing[card.id]}
+        <div class="hero">
+          <div class="herotop">
+            <span class="lbl">{card.goal ? t('board.taskGoal') : t('board.dossierSummary')}</span>
+            <span class="fresh">
+              {#if writing[card.id]}
+                <span class="dot writing" aria-hidden="true"></span>{t('board.dossierWriting')}
+              {:else if dossier}
+                <span class="dot" aria-hidden="true"></span>{t('board.dossierBy', { when: ago(dossier.written, now) })}
+              {:else}
+                {t('board.dossierNone')}
+              {/if}
+              {#if agent?.sessionId}
+                <button class="btn btn-ghost mini" disabled={writing[card.id]} onclick={() => writeDossier(project.path, card)}>{dossier ? t('board.dossierUpdate') : t('board.dossierWrite')}</button>
+              {/if}
+            </span>
+          </div>
+          {#if card.goal}<p class="goaltext">{card.goal}</p>{/if}
+          {#if dossier?.summary}<p class="summary">{@render rich(dossier.summary)}</p>{/if}
+          {#if dossier?.state.length}
+            <div class="meter">
+              {#each dossier.state as item, i (i)}<span class="seg {item.status === 'done' || item.status === 'failing' ? item.status : 'open'}"></span>{/each}
+              <span class="tally">{t('board.dossierTally', { done: marks[0], failing: marks[1], open: marks[2] })}</span>
+            </div>
+          {/if}
+          {#if failed[card.id]}<p class="error" role="alert">{failed[card.id]}</p>{/if}
+        </div>
+      {:else if card.goal}
         <section>
           <h2>{t('board.taskGoal')}</h2>
           <div class="goal">{card.goal}</div>
+        </section>
+      {/if}
+      {#if dossier?.state.length}
+        <section>
+          <h2>{t('board.dossierState')}</h2>
+          <ul class="checks">
+            {#each dossier.state as item, i (i)}
+              <li class={item.status === 'done' || item.status === 'failing' ? item.status : 'open'}>
+                <span class="ic" aria-hidden="true">{item.status === 'done' ? '✓' : item.status === 'failing' ? '!' : ''}</span><span>{@render rich(item.text)}</span>
+              </li>
+            {/each}
+          </ul>
+        </section>
+      {/if}
+      {#if dossier?.next.length}
+        <section>
+          <h2>{t('board.dossierNext')}</h2>
+          <ol class="next">{#each dossier.next as step, i (i)}<li>{@render rich(step)}</li>{/each}</ol>
+        </section>
+      {/if}
+      {#if dossier?.decisions.length}
+        <section>
+          <h2>{t('board.dossierDecisions')}</h2>
+          <div class="decs">
+            {#each dossier.decisions as d, i (i)}
+              <div class="dec"><span class="who">{d.by === 'user' ? t('board.dossierByUser') : t('board.dossierByAgent')}</span><span>{@render rich(d.text)}</span></div>
+            {/each}
+          </div>
+        </section>
+      {/if}
+      {#if dossier?.files.length}
+        <section>
+          <h2>{t('board.dossierFiles')}</h2>
+          <div class="flist">
+            {#each dossier.files as f, i (i)}
+              {@const c = changes(f.path)}
+              {@const cut = f.path.lastIndexOf('/') + 1}
+              <div class="frow">
+                <span class="path"><span class="dir">{f.path.slice(0, cut)}</span><span class="fname">{f.path.slice(cut)}</span></span>
+                <span class="role">{@render rich(f.role)}</span>
+                {#if c}<span class="nums">{#if c.add}<span class="plus">+{c.add}</span>{/if}{#if c.del}<span class="minus">−{c.del}</span>{/if}</span>{/if}
+              </div>
+            {/each}
+          </div>
         </section>
       {/if}
       {#if card.prompt}
@@ -550,6 +641,247 @@
     margin-top: 2px;
   }
 
+  .hero {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px 16px;
+    border-radius: 6px;
+    background: var(--surface-1);
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+
+  .herotop {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .lbl {
+    font-size: 11.5px;
+    font-weight: 500;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+  }
+
+  .fresh {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+    font-size: 12px;
+    color: var(--text-faint);
+  }
+
+  .fresh .dot {
+    background: var(--ok);
+  }
+
+  .fresh .dot.writing {
+    background: var(--sub-running);
+    animation: blink 1.2s ease-in-out infinite;
+  }
+
+  @keyframes blink {
+    50% {
+      opacity: 0.3;
+    }
+  }
+
+  .mini {
+    height: 26px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+
+  .goaltext {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-strong);
+  }
+
+  .summary {
+    margin: 0;
+    color: var(--text-muted);
+  }
+
+  .meter {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+  }
+
+  .meter .seg {
+    flex: 1;
+    max-width: 48px;
+    height: 4px;
+    border-radius: 2px;
+  }
+
+  .seg.done {
+    background: var(--ok);
+  }
+
+  .seg.failing {
+    background: var(--err);
+  }
+
+  .seg.open {
+    background: var(--surface-4);
+  }
+
+  .tally {
+    margin-left: 8px;
+    font: 11.5px var(--mono);
+    color: var(--text-dim);
+  }
+
+  .error {
+    margin: 0;
+    font-size: 12.5px;
+    color: var(--err-text);
+  }
+
+  .checks {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .checks li {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    line-height: 1.45;
+  }
+
+  .checks li.open {
+    color: var(--text-dim);
+  }
+
+  .ic {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    margin-top: 1px;
+    border-radius: 8px;
+    font-size: 10px;
+    font-weight: 700;
+  }
+
+  .done .ic {
+    background: var(--ok);
+    color: var(--ink);
+  }
+
+  .failing .ic {
+    background: var(--err);
+    color: var(--ink);
+  }
+
+  .open .ic {
+    box-shadow: inset 0 0 0 1.5px var(--text-faint);
+  }
+
+  .next {
+    margin: 0;
+    padding-left: 20px;
+    color: var(--text-2);
+    line-height: 1.6;
+  }
+
+  .decs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .dec {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 12px;
+    border-radius: 6px;
+    background: var(--surface-1);
+    box-shadow: inset 0 0 0 1px var(--border);
+    line-height: 1.45;
+  }
+
+  .who {
+    font-size: 11.5px;
+    color: var(--text-faint);
+  }
+
+  .flist {
+    display: flex;
+    flex-direction: column;
+    border-radius: 6px;
+    background: var(--surface-1);
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+
+  .frow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 36px;
+    padding: 0 12px;
+    border-top: 1px solid var(--border);
+    font-size: 12.5px;
+  }
+
+  .frow:first-child {
+    border-top: none;
+  }
+
+  .path {
+    min-width: 0;
+    flex: 0 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--mono);
+  }
+
+  .dir {
+    color: var(--text-faint);
+  }
+
+  .fname {
+    color: var(--text-2);
+  }
+
+  .role {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text-dim);
+  }
+
+  .nums {
+    display: flex;
+    gap: 6px;
+    font: 11.5px var(--mono);
+  }
+
+  .plus {
+    color: var(--ok);
+  }
+
+  .minus {
+    color: var(--err);
+  }
+
   .goal {
     padding: 10px 14px;
     border-radius: 6px;
@@ -624,5 +956,13 @@
   code {
     font: 12.5px var(--mono);
     overflow-wrap: anywhere;
+  }
+
+  .inline {
+    padding: 0 4px;
+    border-radius: 3px;
+    background: var(--surface-3);
+    font-size: 0.92em;
+    color: var(--text-2);
   }
 </style>

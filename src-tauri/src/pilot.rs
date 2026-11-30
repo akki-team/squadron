@@ -35,6 +35,13 @@ pub struct Call {
 
 #[derive(Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
+struct ReadCard {
+    /// The card id, as listed by `overview`.
+    card: String,
+}
+
+#[derive(Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 struct ReadAgent {
     /// The agent id, as listed by `overview`.
     agent: String,
@@ -415,6 +422,16 @@ impl Pilot {
         Parameters(args): Parameters<ReadAgent>,
     ) -> String {
         self.forward(&parts, "read_agent", json!(args)).await
+    }
+
+    /// Reads a Kanban card: its description, done_when, parent and subtasks, and its dossier written by Haiku from the sessions of its agents (where it stands, checked facts, decisions, files, what is left). Cheaper than read_agent to know where a subtask stands.
+    #[tool]
+    async fn read_card(
+        &self,
+        Extension(parts): Extension<http::request::Parts>,
+        Parameters(args): Parameters<ReadCard>,
+    ) -> String {
+        self.forward(&parts, "read_card", json!(args)).await
     }
 
     /// Starts a new agent in Squadron, as the user would from the New agent dialog or from a Kanban card. With done_when, the agent keeps working until it is true. Its permission requests and questions go to the user.
