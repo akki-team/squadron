@@ -192,6 +192,7 @@ Background `--text`, text `--ink`. The bubble has its bottom-right corner pinche
 - `.option-row` / `.option-trigger` / `.option-menu`: 36px setting row and its 280px menu that opens upward.
 - `.effect-pulse`, `.effect-snake`, `.ring`: working / waiting tab or card, tinted by `--project`.
 - Keyframes: `spin`, `snake`, `ping`, `pulse`, `ring`, `trace`, `blink`.
+- `.sort-ghost`, `.sort-slot`: drag of a wrapping bar (agent tools, context chips). The ghost follows the pointer 26px below it, `--surface-5` button, `rgba(0,0,0,0.5)` drop shadow, tilted 1.5°. The dragged item stays as the slot: `--surface-2`, 1.5px dashed `--accent` outline, content hidden. The slot moves to the spot the pointer has aimed at for 80 ms, holds still for the next 12px, the others slide sideways in 160 ms and an item that changes line fades in. Single-line and vertical lists keep the sliding drag.
 - `.sr-only`, `.mono`.
 
 ## Components

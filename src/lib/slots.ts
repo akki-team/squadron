@@ -84,3 +84,18 @@ export function movedAmong(list: string[], among: string[], id: string, index: n
   const rest = list.filter((i) => i !== id)
   return moved(list, id, index < others.length ? rest.indexOf(others[index]) : rest.indexOf(others.at(-1)!) + 1)
 }
+
+type Box = { left: number; top: number; width: number; height: number }
+
+export function slotAt(boxes: Box[], x: number, y: number) {
+  const rows: { mid: number; items: [number, Box][] }[] = []
+  boxes.forEach((box, k) => {
+    const row = rows.find((r) => Math.abs(r.items[0][1].top - box.top) < 4)
+    if (row) row.items.push([k, box])
+    else rows.push({ mid: box.top + box.height / 2, items: [[k, box]] })
+  })
+  if (!rows.length) return 0
+  const row = rows.reduce((a, b) => (Math.abs(y - b.mid) < Math.abs(y - a.mid) ? b : a))
+  const before = row.items.find(([, box]) => x < box.left + box.width / 2)
+  return before ? before[0] : row.items.at(-1)![0] + 1
+}

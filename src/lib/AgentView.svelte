@@ -159,6 +159,7 @@
   })
   const project = $derived(projects.list.find((p) => p.path === agent.project))
   const ran = $derived(!!project && runsShown(project).length > 0)
+  const tools = $derived(ui.customizing ? all('agent.tools') : shown('agent.tools').filter((id) => (id !== 'runs' || ran) && (id !== 'browser' || settings.browser)))
 
   let held = false
   $effect(() => () => void cancelDictation())
@@ -947,7 +948,7 @@
           {/if}
         </span>
       </div>
-      <div class="tools" class:customizing={ui.customizing} role="group" aria-label={t('agent.openInTool')} use:sortable={{ enabled: true, onplace: (id, index) => place('agent.tools', id, index, ui.customizing ? all('agent.tools') : shown('agent.tools')) }}>
+      <div class="tools" class:customizing={ui.customizing} role="group" aria-label={t('agent.openInTool')} use:sortable={{ enabled: true, onplace: (id, index) => place('agent.tools', id, index, tools) }}>
     {#snippet editorTool()}
       <button class="btn btn-ghost" aria-label={t('agent.editor')} aria-pressed={panel === 'editor'} title={t('agent.editorTitle', { shortcut: hint('editor') })} onclick={() => toggle('editor')}>
         <Icon name="editor" />
@@ -995,7 +996,7 @@
         {t('agent.kanban')}
       </button>
     {/snippet}
-      {#each ui.customizing ? all('agent.tools') : shown('agent.tools').filter((id) => (id !== 'runs' || ran) && (id !== 'browser' || settings.browser)) as id (id)}
+      {#each tools as id (id)}
           <span class="item" class:off={hidden('agent.tools', id)} data-item={id}>
             {#if extensionItem('agent.tools', id)}
               {@const item = extensionItem('agent.tools', id)!}
@@ -1560,13 +1561,6 @@
 
   .customizing .item > :global(:not(.eye)) {
     pointer-events: none;
-  }
-
-  .tools .item:global(.dragging),
-  .context > :global(.dragging) {
-    z-index: 2;
-    cursor: grabbing;
-    filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.5));
   }
 
   .item.off > :global(:not(.eye)) {
