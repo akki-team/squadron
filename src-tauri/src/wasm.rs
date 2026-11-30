@@ -1,4 +1,6 @@
-use crate::activity::{self, ACTIVITY, Admitted, Fed, READ_PROJECTS, READ_USAGE, SHOW_AGENTS, USAGE_STATS};
+use crate::activity::{
+    self, ACTIVITY, Admitted, Fed, READ_PROJECTS, READ_USAGE, SHOW_AGENTS, USAGE_STATS,
+};
 use crate::extension_tools;
 use crate::provider::{ForgeSpec, Provider};
 use serde::Deserialize;
