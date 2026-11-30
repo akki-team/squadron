@@ -224,6 +224,9 @@ Brand on the left (in dev, a "dev · {instance}" badge, 180px at most, the insta
 
 **Context panel** (`ContextPanel`, opened by ContextGauge): 460px, `--bg-main`, radius 6px, menu outline + shadow. At the top "Context" 600 and Usage / Settings segments (`--surface-2`, active `--text`/`--ink` 700). Usage: 8px progress bar `--surface-3` filled per source, 2px `--text-faint` line at the auto-compaction threshold; two `--surface-1` tiles (mono 18px); sections in uppercase 11px; 30px rows (26px nested, `--border-strong` left hairline), 18px chevron `--surface-3`, 9px source dot, total mono 12.5px `--text-2`, "≈" before an estimate. Source colors: Claude Code `--text-faint`, Squadron `--remote-dot`, configuration `--persona`, MCP servers `--background`, plugins and plugin calls `--advisor`, conversation `--ok`, hooks and reminders `--ok-line`. 16px plugin logo with radius 4px. Bottom: "Compaction" and a 36px `--surface-2` field that holds the "Compact now" button. Settings: 48px rows separated by `--border`, `Select` on the right.
 
+### Extension overlay
+A theme extension's `contributes.overlay` page (`ExtensionOverlay`) sits over the whole window, or the 54px header with `area: header`, at z-index 45: above the app, under dialogs and menus. Transparent iframe, no clicks, hidden from assistive tech, removed under `prefers-reduced-motion`.
+
 ### Conversation
 - **User message**: light bubble on the right, 540px max, padding 12px 16px.
 - **Message not read yet**: under the bubble, 11.5px `--text-dim` line (like "Sent via remote control") as long as Claude Code has not picked it up during an action, followed by the "Stop it and read now" link 600 `--accent-link` (`--accent-soft` on hover) that interrupts the current action.

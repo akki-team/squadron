@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { active, argsOf, catalogOf, fits, grantsOf, itemsOf, load, needsAgent, newer, OFFICIAL, ownerOf, panelOpening, panelsOf, shownOf, skillsOf, spotlightOf, updatesOf, themeOf, themesOf, toolsOf, validate } from './extensions'
+import { active, argsOf, catalogOf, fits, grantsOf, itemsOf, load, needsAgent, newer, OFFICIAL, overlayOf, ownerOf, panelOpening, panelsOf, shownOf, skillsOf, spotlightOf, updatesOf, themeOf, themesOf, toolsOf, validate } from './extensions'
 
 const lando = {
   id: 'lando',
@@ -84,6 +84,19 @@ describe('extensions', () => {
   it('only lets colors into the theme', () => {
     expect(keys({ ...lando, contributes: { theme: { accent: 'red; } body { display: none' } } })).toEqual(['extensions.badTheme'])
     expect(keys({ ...lando, contributes: { theme: { accent: 'rgb(10, 20, 30)' } } })).toEqual([])
+  })
+
+  it('accepts an overlay page inside the extension, over the window or the header', () => {
+    for (const overlay of [{ page: '../x.html' }, { page: 'fx.js' }, { page: 'fx.html', area: 'top' }, { page: 'fx.html', z: 99 }, 'fx.html'])
+      expect(keys({ ...lando, contributes: { overlay } })).toEqual(['extensions.badOverlay'])
+    expect(keys({ ...lando, contributes: { overlay: { page: 'fx/snow.html', area: 'header' } } })).toEqual([])
+    const found = (dir: string, manifest: unknown) => ({ dir, linked: false, manifest, error: null })
+    const snow = { ...lando, id: 'snow', contributes: { overlay: { page: 'snow.html' } } }
+    const list = load([found('/m/lando', lando), found('/m/snow', snow)], [])
+    expect(themesOf(list).map((m) => m.id)).toEqual(['lando', 'snow'])
+    expect(overlayOf(list, 'snow')).toEqual({ page: 'snow.html', extension: 'snow' })
+    expect(overlayOf(list, 'lando')).toBeNull()
+    expect(overlayOf(load([found('/m/snow', snow)], ['snow']), 'snow')).toBeNull()
   })
 
   it('keeps the first extension that claims an id and contributes only enabled valid extensions', () => {

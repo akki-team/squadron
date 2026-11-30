@@ -1,0 +1,67 @@
+<script lang="ts">
+  import { PAGE_THEME, type Overlay } from './extensions'
+  import { currentTheme, extensions } from './extensions.svelte'
+
+  let { overlay }: { overlay: Overlay } = $props()
+
+  let frame = $state<HTMLIFrameElement>()
+  let loaded = $state(false)
+
+  const base = navigator.userAgent.includes('Windows') ? 'http://extension.localhost' : 'extension://localhost'
+
+  function theme() {
+    const style = getComputedStyle(document.documentElement)
+    frame?.contentWindow?.postMessage({ squadron: 'theme', vars: Object.fromEntries(PAGE_THEME.map((name) => [name, style.getPropertyValue(`--${name}`).trim()])) }, '*')
+  }
+
+  const options = () => frame?.contentWindow?.postMessage({ squadron: 'options', values: $state.snapshot(extensions.options[overlay.extension] ?? {}) }, '*')
+
+  $effect(() => {
+    currentTheme()
+    theme()
+  })
+
+  $effect(() => {
+    void extensions.options[overlay.extension]
+    options()
+  })
+</script>
+
+{#key `${overlay.extension}/${overlay.page}`}
+  <iframe
+    bind:this={frame}
+    title=""
+    aria-hidden="true"
+    tabindex="-1"
+    src="{base}/{overlay.extension}/{overlay.page}"
+    sandbox="allow-scripts"
+    referrerpolicy="no-referrer"
+    class:loaded
+    class:header={overlay.area === 'header'}
+    onload={() => (theme(), options(), (loaded = true))}
+  ></iframe>
+{/key}
+
+<style>
+  iframe {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: transparent;
+    /* an iframe whose color-scheme differs from its page's is painted opaque */
+    color-scheme: normal;
+    pointer-events: none;
+    z-index: 45;
+    visibility: hidden;
+  }
+
+  iframe.header {
+    height: 54px;
+  }
+
+  iframe.loaded {
+    visibility: visible;
+  }
+</style>
