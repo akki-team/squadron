@@ -223,7 +223,7 @@ interface host {
   authorize: func(account: string, url: string, field: string) -> result<string, string>;
   /// While `call-tool` runs, adds a file of the extension's data folder to the tool's result, after its text, so that the agent sees it without reading the file: a PNG, JPEG, GIF or WebP image of 5 MB at most, or a PDF. The type comes from the file's content, not its name. 8 files and 20 MB at most per call; refused outside `call-tool`, and dropped when `call-tool` returns an error. Claude Code shows the image; a PDF goes as an embedded resource, which Claude Code shows whole when the session allows it and otherwise saves to a file of its own and gives the agent its path. Since 1.19.0.
   tool-file: func(path: string) -> result<_, string>;
-  /// Opens a file of the project of `agent`, the agent on screen, in Squadron's editor, at `line` when given, counted from 1. `path` is relative to the project folder, made of plain names. Since 1.20.0.
+  /// Opens a file of the project of `agent`, the agent on screen, in Squadron's editor, at `line` when given, counted from 1. `path` is relative to the agent's folder, its worktree when it has one, made of plain names. Since 1.20.0.
   open-in-editor: func(agent: string, path: string, line: option<u32>) -> result<_, string>;
 }
 

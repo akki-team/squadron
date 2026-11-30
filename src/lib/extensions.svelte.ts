@@ -364,7 +364,10 @@ listen<{ extension: string; call: string; [key: string]: unknown }>('extensions-
 function openInEditor(extension: string, id: string, path: string, line?: number) {
   const agent = find(id)
   if (!agent || agent.id !== shownAgent()) return console.warn(`${extension}: open-in-editor only opens in the project of the agent on screen`)
-  revealFile(agent.project, path, line)
+  const dir = workdir(agent)
+  if (dir === agent.project) return revealFile(agent.project, path, line)
+  if (!dir.startsWith(`${agent.project}/`)) return console.warn(`${extension}: open-in-editor: the worktree ${dir} is outside the project`)
+  revealFile(agent.project, `${dir.slice(agent.project.length + 1)}/${path}`, line)
 }
 
 function setChips(extension: string, id: string, json: string) {
