@@ -1,5 +1,10 @@
 # Nouveautés
 
+## 0.71.1 · 2026-11-30
+
+### Mises à jour
+- Les versions 0.70 et 0.71 arrivent enfin sur toutes les plateformes : le build Windows qui les bloquait est corrigé.
+
 ## 0.71.0 · 2026-11-30
 
 ### Extensions
