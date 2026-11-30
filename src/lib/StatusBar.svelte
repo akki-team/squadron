@@ -13,6 +13,7 @@
   import { settings } from './settings.svelte'
   import { projects, toggleUsage } from './projects.svelte'
   import Icon from './Icon.svelte'
+  import Processes from './Processes.svelte'
 
   type Load = { cpu: number; used: number; total: number }
 
@@ -20,6 +21,35 @@
   let version = $state('')
   let claude = $state('')
   let min = $state('')
+  let panel = $state<{ kind: 'cpu' | 'memory'; left: number; bottom: number } | null>(null)
+  let pinned = $state(false)
+  let leaving: ReturnType<typeof setTimeout> | undefined
+
+  function place(kind: 'cpu' | 'memory', anchor: HTMLElement) {
+    const box = anchor.getBoundingClientRect()
+    panel = { kind, left: Math.max(8, Math.min(box.left, window.innerWidth - 428)), bottom: window.innerHeight - box.top + 4 }
+  }
+
+  function enter(kind: 'cpu' | 'memory', e: MouseEvent) {
+    clearTimeout(leaving)
+    if (!pinned && panel?.kind !== kind) place(kind, e.currentTarget as HTMLElement)
+  }
+
+  function leave() {
+    if (!pinned) leaving = setTimeout(() => (panel = null), 220)
+  }
+
+  function toggle(kind: 'cpu' | 'memory', e: MouseEvent) {
+    if (pinned && panel?.kind === kind) return close()
+    pinned = true
+    place(kind, e.currentTarget as HTMLElement)
+  }
+
+  function close() {
+    clearTimeout(leaving)
+    panel = null
+    pinned = false
+  }
 
   const extensionUpdates = $derived(updatesOf(extensions.list, catalog.entries ?? [], extensions.origins).length)
 
@@ -75,12 +105,28 @@
     <span class="item" title={t('shell.claudeTooOldTitle', { min })}>Claude Code <span class="mono">{claude}</span><span class="too-old">{t('shell.claudeTooOld')}</span></span>
   {/if}
   {#if load}
-    <span class="item" title={t('shell.processorLoad')}>
+    <button
+      class="item load"
+      aria-label={t('shell.processorLoad')}
+      aria-expanded={panel?.kind === 'cpu'}
+      aria-pressed={pinned && panel?.kind === 'cpu'}
+      onmouseenter={(e) => enter('cpu', e)}
+      onmouseleave={leave}
+      onclick={(e) => toggle('cpu', e)}
+    >
       {t('shell.cpu')} {@render meter(load.cpu / 100)}<span class="mono">{percent(load.cpu / 100)}</span>
-    </span>
-    <span class="item" title={t('shell.memoryInUse')}>
+    </button>
+    <button
+      class="item load"
+      aria-label={t('shell.memoryInUse')}
+      aria-expanded={panel?.kind === 'memory'}
+      aria-pressed={pinned && panel?.kind === 'memory'}
+      onmouseenter={(e) => enter('memory', e)}
+      onmouseleave={leave}
+      onclick={(e) => toggle('memory', e)}
+    >
       {t('shell.memory')} {@render meter(load.used / load.total)}<span class="mono">{t('shell.gigabytes', { used: gb(load.used), total: gb(load.total) })}</span>
-    </span>
+    </button>
   {/if}
   {#if update.found || extensionUpdates}
     <button class="updates" title={update.error || undefined} onclick={() => (ui.updates = true)}>
@@ -132,6 +178,17 @@
 
 {#if ui.updates}<Updates onclose={() => (ui.updates = false)} />{/if}
 
+{#if panel}
+  {#key panel.kind}
+    <Processes kind={panel.kind} left={panel.left} bottom={panel.bottom} onenter={() => clearTimeout(leaving)} onleave={leave} onclose={close} />
+  {/key}
+{/if}
+
+<svelte:window
+  onclick={(e) => panel && !(e.target as HTMLElement).closest('.load, .processes') && close()}
+  onkeydown={(e) => e.key === 'Escape' && panel && close()}
+/>
+
 <style>
   .status {
     display: flex;
@@ -156,6 +213,20 @@
 
   .mono {
     color: var(--text-2);
+  }
+
+  .load {
+    height: 20px;
+    margin: 0 -8px;
+    padding: 0 8px;
+    border-radius: 3px;
+    color: inherit;
+    font: inherit;
+  }
+
+  .load:hover,
+  .load[aria-expanded='true'] {
+    background: var(--surface-2);
   }
 
   .updates {
