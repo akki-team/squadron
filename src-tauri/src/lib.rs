@@ -1064,6 +1064,79 @@ fn write_project_file(project: PathBuf, path: PathBuf, text: String) -> Result<(
     std::fs::write(file, text).map_err(|e| e.to_string())
 }
 
+fn entry_in(project: &Path, path: &Path) -> Result<PathBuf, String> {
+    let outside = || String::from("File outside the project.");
+    let mut parts = path.components();
+    if !path
+        .components()
+        .all(|c| matches!(c, std::path::Component::Normal(_)))
+        || parts.next().is_none_or(|c| c.as_os_str() == ".git")
+    {
+        return Err(outside());
+    }
+    let root = std::fs::canonicalize(project).map_err(|_| "The project folder cannot be found.")?;
+    let full = root.join(path);
+    let existing = full
+        .parent()
+        .and_then(|p| p.ancestors().find(|a| a.exists()))
+        .ok_or_else(outside)?;
+    match std::fs::canonicalize(existing) {
+        Ok(dir) if dir.starts_with(&root) => Ok(full),
+        _ => Err(outside()),
+    }
+}
+
+#[tauri::command]
+fn create_entry(project: PathBuf, path: PathBuf, dir: bool) -> Result<(), String> {
+    let full = entry_in(&project, &path)?;
+    if full.symlink_metadata().is_ok() {
+        return Err(format!("{} already exists.", path.display()));
+    }
+    let made = if dir {
+        std::fs::create_dir_all(&full)
+    } else {
+        full.parent()
+            .map_or(Ok(()), std::fs::create_dir_all)
+            .and_then(|_| {
+                std::fs::OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .open(&full)
+                    .map(drop)
+            })
+    };
+    made.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn rename_entry(project: PathBuf, from: PathBuf, to: PathBuf) -> Result<(), String> {
+    let source = entry_in(&project, &from)?;
+    let target = entry_in(&project, &to)?;
+    source.symlink_metadata().map_err(|_| "The file is gone.")?;
+    if target.starts_with(&source) {
+        return Err("A folder cannot go inside itself.".into());
+    }
+    if target.symlink_metadata().is_ok() {
+        return Err(format!("{} already exists.", to.display()));
+    }
+    if let Some(dir) = target.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    std::fs::rename(source, target).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn delete_entry(project: PathBuf, path: PathBuf) -> Result<(), String> {
+    let full = entry_in(&project, &path)?;
+    let meta = full.symlink_metadata().map_err(|_| "The file is gone.")?;
+    let removed = if meta.is_dir() {
+        std::fs::remove_dir_all(&full)
+    } else {
+        std::fs::remove_file(&full)
+    };
+    removed.map_err(|e| e.to_string())
+}
+
 fn artifacts_root() -> Result<&'static PathBuf, String> {
     artifacts::ROOT
         .get()
@@ -3208,6 +3281,9 @@ pub fn run() {
             read_project_file,
             reveal_project_file,
             write_project_file,
+            create_entry,
+            rename_entry,
+            delete_entry,
             save_text_file,
             download_attachment,
             artifacts_dir,
@@ -3569,6 +3645,59 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn entries_stay_in_the_project() {
+        let dir = std::env::temp_dir().join(format!("squadron-entries-{}", uuid::Uuid::new_v4()));
+        let outside = dir.join("outside");
+        let project = dir.join("project");
+        std::fs::create_dir_all(&outside).unwrap();
+        std::fs::create_dir_all(project.join(".git")).unwrap();
+        std::fs::write(outside.join("keep.txt"), "keep").unwrap();
+        let p = |s: &str| PathBuf::from(s);
+
+        create_entry(project.clone(), p("src/lib/a.ts"), false).unwrap();
+        assert!(project.join("src/lib/a.ts").is_file());
+        create_entry(project.clone(), p("docs"), true).unwrap();
+        assert!(create_entry(project.clone(), p("src/lib/a.ts"), false).is_err());
+        for bad in [
+            "../outside/x",
+            "/tmp/x",
+            "src/../../x",
+            "",
+            ".git/hooks/x",
+            "./x",
+        ] {
+            assert!(
+                create_entry(project.clone(), p(bad), false).is_err(),
+                "{bad}"
+            );
+        }
+
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(&outside, project.join("link")).unwrap();
+            assert!(create_entry(project.clone(), p("link/x"), false).is_err());
+            assert!(rename_entry(project.clone(), p("docs"), p("link/docs")).is_err());
+            delete_entry(project.clone(), p("link")).unwrap();
+            assert!(outside.join("keep.txt").is_file());
+        }
+
+        rename_entry(project.clone(), p("src/lib/a.ts"), p("docs/b.ts")).unwrap();
+        assert!(project.join("docs/b.ts").is_file() && !project.join("src/lib/a.ts").exists());
+        assert!(rename_entry(project.clone(), p("src"), p("src/lib/src")).is_err());
+        create_entry(project.clone(), p("src/c.ts"), false).unwrap();
+        assert!(rename_entry(project.clone(), p("src/c.ts"), p("docs/b.ts")).is_err());
+        assert!(rename_entry(project.clone(), p("docs/b.ts"), p("../outside/b.ts")).is_err());
+        assert!(rename_entry(project.clone(), p("missing"), p("other")).is_err());
+
+        delete_entry(project.clone(), p("docs")).unwrap();
+        assert!(!project.join("docs").exists());
+        assert!(delete_entry(project.clone(), p("..")).is_err());
+        assert!(delete_entry(project.clone(), p(".git")).is_err());
+        assert!(project.join(".git").is_dir() && outside.join("keep.txt").is_file());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn launch_reads_haiku_reply() {
