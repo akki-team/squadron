@@ -233,4 +233,5 @@ export default {
   openTicket: 'Ouvrir le ticket Jira {key}',
   turnAdvised: { one: 'conseil ×{count} · {input} → {output}', other: 'conseil ×{count} · {input} → {output}' },
   pageDetails: 'Détail de la page pour l’agent',
+  fresh: 'Nouvelle session depuis le dossier de la tâche · les {tokens} tokens ci-dessus ne sont plus envoyés · {time}',
 } satisfies Catalog['conversation']

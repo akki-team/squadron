@@ -231,4 +231,5 @@ export default {
   openTicket: 'Open the Jira ticket {key}',
   turnAdvised: { one: 'advisor ×{count} · {input} → {output}', other: 'advisor ×{count} · {input} → {output}' },
   pageDetails: 'Page details for the agent',
+  fresh: 'New session from the task dossier · the {tokens} tokens above are no longer sent · {time}',
 }

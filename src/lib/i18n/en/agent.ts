@@ -290,4 +290,8 @@ export default {
   findNone: 'No matches',
   findPrevious: 'Previous match',
   findNext: 'Next match',
+  resumeFromTask: 'Resume from the task',
+  resumingFromTask: 'Haiku is updating the dossier…',
+  resumeFromTaskHint: 'Start a new session from the task dossier: this conversation stays visible here but is no longer sent',
+  beforeFresh: { one: '{count} message before the restart from the dossier of {when}', other: '{count} messages before the restart from the dossier of {when}' },
 }

@@ -13,8 +13,10 @@
   import Viewer from './lib/Viewer.svelte'
   import AskpassDialog from './lib/AskpassDialog.svelte'
   import StartAgentDialog from './lib/StartAgentDialog.svelte'
+  import TaskDialog from './lib/TaskDialog.svelte'
+  import { writeDossier } from './lib/dossier.svelte'
   import { loadSettings, settings, shortcut } from './lib/settings.svelte'
-  import { agents, archive, archiveIdle, closeAll, create, find, followWaits, rescan, restore, selected, shelveHidden, show, sleepIdle, waitingDetail } from './lib/agents.svelte'
+  import { agents, archive, archiveIdle, closeAll, find, followWaits, rescan, restore, selected, shelveHidden, show, sleepIdle, startCard, waitingDetail } from './lib/agents.svelte'
   import { run, ui } from './lib/actions.svelte'
   import { showWindow, tray } from './lib/tray'
   import Customize from './lib/Customize.svelte'
@@ -54,6 +56,7 @@ import './lib/extensionWindows.svelte'
   import { isDemo } from './lib/demoId'
 
   const project = $derived(current())
+  let task = $state<string | null>(null)
 
   const mirrored = $derived(
     agents.list.map((a) => mirror(a, a.status === 'waiting' ? waitingDetail(a) : a.status === 'working' ? activity(a) : a.attention)),
@@ -61,11 +64,7 @@ import './lib/extensionWindows.svelte'
 
   const actions: Actions = {
     cards: setCards,
-    async start(path, card, name, options, text, goal, worktree, files) {
-      const id = await create(path, name, options, text, { goal, worktree, files })
-      const cards = projects.list.find((p) => p.path === path)?.cards ?? []
-      setCards(path, cards.map((c) => (c.id === card ? { ...c, agent: id, column: 'progress' } : c)))
-    },
+    start: startCard,
     show(id) {
       const agent = find(id)
       if (!agent) return
@@ -104,7 +103,10 @@ import './lib/extensionWindows.svelte'
   $effect(() => {
     for (const p of projects.list) {
       const cards = p.cards.map((c) => follow(c, mirrored.find((a) => a.id === c.agent)))
-      if (cards.some((c, i) => c !== p.cards[i])) setCards(p.path, $state.snapshot(cards))
+      if (!cards.some((c, i) => c !== p.cards[i])) continue
+      const reviewed = cards.filter((c, i) => c.column === 'review' && p.cards[i].column !== 'review' && c.agent)
+      setCards(p.path, $state.snapshot(cards))
+      untrack(() => reviewed.forEach((c) => writeDossier(p.path, c)))
     }
   })
 
@@ -219,7 +221,7 @@ import './lib/extensionWindows.svelte'
         {#snippet overlay()}
           {#if projects.board}
             <SidePanel kind="kanban" title={t('shell.kanban')} onclose={() => (projects.board = false)}>
-              <Board {project} agents={mirrored} {actions} onpopout={popOut}>
+              <Board {project} agents={mirrored} {actions} onpopout={popOut} onopen={(id) => (task = id)}>
                 {#snippet controls()}<PanelButtons kind="kanban" onclose={() => (projects.board = false)} />{/snippet}
               </Board>
             </SidePanel>
@@ -243,6 +245,10 @@ import './lib/extensionWindows.svelte'
 
 {#if ui.projects}
   <ProjectsPanel />
+{/if}
+
+{#if task}
+  <TaskDialog id={task} onclose={() => (task = null)} />
 {/if}
 
 <WhatsNew />

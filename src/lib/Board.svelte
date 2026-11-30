@@ -1,13 +1,10 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  import { open as chooseFiles } from '@tauri-apps/plugin-dialog'
-  import Attachment from './Attachment.svelte'
   import Avatar from './Avatar.svelte'
+  import CardForm from './CardForm.svelte'
   import { COLUMNS, follow, moveCard, stage, type Actions, type Card, type Column, type Mirror } from './board'
-  import Dialog from './Dialog.svelte'
   import { t, type Key } from './i18n/index.svelte'
-  import LaunchOptions from './LaunchOptions.svelte'
-  import { imagePaste } from './paste'
+  import { codeOf, nameOf } from './taskref'
   import { defaultsFor, home, projects, type Project } from './projects.svelte'
   import { hint, settings } from './settings.svelte'
   import StatusIcon from './StatusIcon.svelte'
@@ -20,6 +17,7 @@
     popout = false,
     onclose,
     onpopout,
+    onopen,
     controls,
   }: {
     project: Project
@@ -28,6 +26,7 @@
     popout?: boolean
     onclose?: () => void
     onpopout?: () => void
+    onopen?: (card: string) => void
     controls?: Snippet
   } = $props()
 
@@ -40,7 +39,7 @@
     error: 'board.statusError',
   }
 
-  let editing = $state<{ card: Card; fresh: boolean; options: Options; worktree: string | null } | null>(null)
+  let editing = $state<{ card: Card; fresh: boolean } | null>(null)
   let drag = $state<{ id: string; x: number; y: number; over: Column | null; before: string | null } | null>(null)
   let focusId = ''
   let picking = $state(false)
@@ -77,48 +76,32 @@
     actions.cards(project.path, $state.snapshot(kept))
   }
 
-  const defaults = () => defaultsFor(project.path)
-
-  let attachError = $state('')
-
-  function attach(paths: string[]) {
-    if (!editing) return
-    const files = editing.card.files ?? []
-    editing.card.files = [...files, ...paths.filter((p) => !files.includes(p))]
-  }
-
-  const clip = imagePaste(attach, (e) => (attachError = e))
-
-  async function browseFiles() {
-    const chosen = await chooseFiles({ multiple: true })
-    if (chosen) attach(Array.isArray(chosen) ? chosen : [chosen])
-  }
-
   function create(column: Column = 'todo') {
-    attachError = ''
-    editing = { card: { id: crypto.randomUUID(), key: '', title: '', prompt: '', goal: '', files: [], column, agent: null }, fresh: true, options: defaults(), worktree: null }
+    editing = { card: { id: crypto.randomUUID(), key: '', title: '', prompt: '', goal: '', files: [], column, agent: null }, fresh: true }
   }
 
   function edit(card: Card) {
-    attachError = ''
-    editing = { card: $state.snapshot(card), fresh: false, options: defaults(), worktree: null }
+    editing = { card: $state.snapshot(card), fresh: false }
   }
 
-  function submit(event: Event, start = false) {
-    event.preventDefault()
-    if (!editing?.card.title.trim()) return
-    const card = { ...$state.snapshot(editing.card), title: editing.card.title.trim(), prompt: editing.card.prompt.trim(), goal: editing.card.goal?.trim() ?? '' }
-    const { options, worktree } = $state.snapshot(editing)
-    save(editing.fresh ? [...project.cards, card] : cards.map((c) => (c.id === card.id ? card : c)), card.id)
+  const open = (card: Card) => (onopen && project.cards.some((c) => c.id === card.id) ? onopen(card.id) : edit(card))
+
+  function submit(card: Card, start: false | { options: Options; worktree: string | null }) {
+    const fresh = editing?.fresh
+    save(fresh ? [...project.cards, card] : cards.map((c) => (c.id === card.id ? card : c)), card.id)
     editing = null
     if (!start) return
-    actions.start(project.path, card.id, card.title, options, [card.title, card.prompt].filter(Boolean).join('\n\n'), card.goal ?? '', worktree, card.files ?? [])
+    actions.start(project.path, card.id, card.title, start.options, [card.title, card.prompt].filter(Boolean).join('\n\n'), card.goal ?? '', start.worktree, card.files ?? [])
   }
 
   function remove() {
     save(project.cards.filter((c) => c.id !== editing?.card.id))
     editing = null
   }
+
+  const columnOf = (card: Card) => follow(card, agentOf(card)).column
+  const childrenOf = (card: Card) => project.cards.filter((c) => c.parent === card.id)
+  const parentOf = (card: Card) => (card.parent ? project.cards.find((c) => c.id === card.parent) : undefined)
 
   function grab(event: PointerEvent, card: Card) {
     if (event.button !== 0 || (event.target as HTMLElement).closest('button')) return
@@ -151,7 +134,7 @@
     ]
     const end = (e: Event, drop: boolean) => {
       for (const [name, listener] of listeners) window.removeEventListener(name, listener)
-      if (!moved && e.type === 'pointerup') edit(card)
+      if (!moved && e.type === 'pointerup') open(card)
       else if (drop && drag?.over) save(moveCard(cards, card.id, drag.over, drag.before), card.id)
       drag = null
     }
@@ -213,7 +196,7 @@
 
   function keys(event: KeyboardEvent, card: Card, column: Column) {
     if (event.target !== event.currentTarget) return
-    if (event.key === 'Enter') edit(card)
+    if (event.key === 'Enter') open(card)
     else if (event.altKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
       event.preventDefault()
       const next = COLUMNS[COLUMNS.findIndex(([c]) => c === column) + (event.key === 'ArrowLeft' ? -1 : 1)]
@@ -305,6 +288,8 @@
           <ul>
             {#each list as card (card.id)}
               {@const agent = agentOf(card)}
+              {@const parent = parentOf(card)}
+              {@const kids = childrenOf(card)}
               <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
               <li
                 data-card={card.id}
@@ -321,9 +306,19 @@
                 onkeydown={(e) => keys(e, card, column)}
                 use:refocus={card.id}
               >
+                {#if parent}
+                  <button class="parent" title={t('board.openParent')} onclick={() => open(parent)}><span aria-hidden="true">↑</span>{#if codeOf(parent.title)}<span class="pcode">{codeOf(parent.title)}</span>{/if}<span class="pname">{nameOf(parent.title)}</span></button>
+                {/if}
                 <strong>{card.title}</strong>
                 {#if !agent && card.prompt}<span class="note">{card.prompt}</span>{/if}
                 {#if !agent && card.goal}<span class="goal" title={card.goal}>{t('board.cardDoneWhen', { goal: card.goal })}</span>{/if}
+                {#if kids.length}
+                  {@const counts = COLUMNS.map(([c]) => kids.filter((k) => columnOf(k) === c).length)}
+                  <span class="kids" title={t('board.subtaskCount', { count: kids.length })}>
+                    <span class="stack" aria-hidden="true">{#each COLUMNS as [c], i (c)}{#if counts[i]}<span class="seg-{c}" style:flex={counts[i]}></span>{/if}{/each}</span>
+                    <span class="mono">{counts[3]}/{kids.length}</span>
+                  </span>
+                {/if}
                 {#if agent}
                   <span class="state"><StatusIcon status={look(agent)} />{label(agent)}</span>
                   {#if agent.detail && look(agent) !== 'background'}<span class="detail">{agent.detail}</span>{/if}
@@ -383,74 +378,17 @@
 {/if}
 
 {#if editing}
-  {@const linked = cards.some((c) => c.id === editing?.card.id && c.agent)}
-  <Dialog title={editing.fresh ? t('board.newTask') : t('board.task')} width={640} onclose={() => (editing = null)}>
-    <form onsubmit={(e) => submit(e)}>
-      <div class="fields">
-        <div class="group">
-          <label for="card-title">{t('common.title')}</label>
-          <!-- svelte-ignore a11y_autofocus -->
-          <input id="card-title" class="field" bind:value={editing.card.title} autofocus />
-        </div>
-        <div class="group">
-          <label for="card-prompt">{t('common.description')}</label>
-          <textarea
-            id="card-prompt"
-            class="field"
-            rows="4"
-            bind:value={editing.card.prompt}
-            placeholder={t('board.taskPromptPlaceholder')}
-            onkeydown={(e) => (clip.key(e), e.ctrlKey && e.key === 'Enter' && submit(e))}
-            onpaste={clip.paste}
-          ></textarea>
-          <div class="files" aria-label={t('board.taskFiles')}>
-            {#each editing.card.files ?? [] as file, i (file)}<Attachment path={file} onremove={linked ? undefined : () => editing?.card.files?.splice(i, 1)} />{/each}
-            {#if !linked}
-              <button type="button" class="btn btn-secondary attach" title={t('board.attachTitle')} onclick={browseFiles}>
-                <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                  ><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9" /></svg
-                >{t('board.attach')}
-              </button>
-            {/if}
-            {#if attachError}<span class="attach-error" role="alert">{attachError}</span>{/if}
-          </div>
-        </div>
-        {#if !linked}
-          <div class="group">
-            <label for="card-goal">{t('common.doneWhen')}</label>
-            <textarea
-              id="card-goal"
-              class="field"
-              rows="2"
-              bind:value={editing.card.goal}
-              placeholder={t('board.taskGoalPlaceholder')}
-            ></textarea>
-          </div>
-          <LaunchOptions bind:options={editing.options} />
-        {/if}
-      </div>
-      <footer>
-        {#if !editing.fresh && project.cards.some((c) => c.id === editing?.card.id)}
-          <button type="button" class="btn btn-danger" onclick={remove}>{t('common.delete')}</button>
-        {/if}
-        <span class="spacer"></span>
-        <button type="button" class="btn btn-secondary" onclick={() => (editing = null)}>{t('common.cancel')}</button>
-        {#if linked}
-          <button class="btn btn-primary" disabled={!editing.card.title.trim()}>{t('common.save')}</button>
-        {:else}
-          <button type="button" class="btn btn-secondary" disabled={!editing.card.title.trim()} onclick={(e) => submit(e)}
-            >{editing.fresh ? t('board.createTask') : t('common.save')}</button
-          >
-          <button
-            type="button"
-            class="btn btn-primary"
-            disabled={!editing.card.title.trim() || !project.exists}
-            onclick={(e) => submit(e, true)}>{editing.fresh ? t('board.createAndStart') : t('board.saveAndStart')}</button
-          >
-        {/if}
-      </footer>
-    </form>
-  </Dialog>
+  <CardForm
+    card={editing.card}
+    cards={project.cards}
+    fresh={editing.fresh}
+    linked={cards.some((c) => c.id === editing?.card.id && c.agent)}
+    startable={project.exists}
+    options={defaultsFor(project.path)}
+    onclose={() => (editing = null)}
+    onsave={submit}
+    onremove={!editing.fresh && project.cards.some((c) => c.id === editing?.card.id) ? remove : undefined}
+  />
 {/if}
 
 
@@ -942,10 +880,6 @@
     display: none;
   }
 
-  .spacer {
-    flex: 1;
-  }
-
   .diff .add {
     font-family: var(--mono);
     color: var(--ok);
@@ -1000,69 +934,72 @@
     transform: translate(-50%, -50%) rotate(-2deg);
   }
 
-  .fields {
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-    padding: 10px 22px 20px;
-  }
-
-  .group {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  label {
-    font-weight: 600;
-  }
-
-  textarea {
-    height: auto;
-    padding: 12px 14px;
-    resize: none;
-    line-height: 1.5;
-  }
-
-  footer {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 16px 22px 20px;
-    border-top: 1px solid var(--border);
-  }
-
-  footer .btn {
-    height: 40px;
-  }
-
-  .spacer {
-    flex: 1;
-  }
-
-  .files {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 12px;
-  }
-
-  .attach {
+  .parent {
+    align-self: flex-start;
+    max-width: 100%;
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    height: 32px;
+    gap: 5px;
+    height: 20px;
+    margin-bottom: -2px;
+    padding: 0 7px;
+    border-radius: 3px;
+    background: var(--surface-3);
+    font-size: 11.5px;
+    color: var(--text-dim);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
-  .attach-error {
-    flex-basis: 100%;
-    font-size: 12.5px;
-    color: var(--err-text);
+  .pcode {
+    font-family: var(--mono);
+    color: var(--text-faint);
   }
 
-  .btn-danger {
-    background: #3a2420;
-    color: #f8d5cc;
+  .pname {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .parent:hover {
+    background: var(--surface-5);
+    color: var(--text-2);
+  }
+
+  .kids {
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+
+  .stack {
+    flex: 1;
+    display: flex;
+    gap: 2px;
+    height: 4px;
+  }
+
+  .stack span {
+    border-radius: 2px;
+  }
+
+  .seg-todo {
+    background: var(--surface-4);
+  }
+
+  .seg-progress {
+    background: var(--sub-running);
+  }
+
+  .seg-review {
+    background: var(--accent-soft);
+  }
+
+  .seg-done {
+    background: var(--done);
   }
 </style>
