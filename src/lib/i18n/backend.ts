@@ -6,6 +6,11 @@ export const backend: Partial<Record<Locale, Table>> = {
   fr: {
     exact: {
       'Empty command.': 'Commande vide.',
+      'The archive is too large.': 'L’archive est trop volumineuse.',
+      'The archive holds a path outside its folder.': 'L’archive contient un chemin hors de son dossier.',
+      'The archive holds a link or a special file.': 'L’archive contient un lien ou un fichier spécial.',
+      'The archive holds no extension.json, at its root or in one folder.': 'L’archive ne contient pas de extension.json, ni à sa racine ni dans un dossier.',
+      'The extension.json of the archive has no valid id.': 'Le fichier extension.json de l’archive n’a pas d’identifiant valide.',
       'This extension has no accounts.': 'Cette extension n’a pas de comptes.',
       'This account no longer exists.': 'Ce compte n’existe plus.',
       'An account has one host field at most.': 'Un compte a un champ host au plus.',

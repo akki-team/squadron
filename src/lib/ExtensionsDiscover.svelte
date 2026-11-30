@@ -16,7 +16,8 @@
 
   let query = $state('')
   let filter = $state('')
-  let dialog = $state<'sources' | 'local' | 'repo' | null>(null)
+  let dialog = $state<'sources' | 'repo' | null>(null)
+  let menu = $state(false)
   let chosen = $state<CatalogEntry | null>(null)
   let source = $state('')
 
@@ -51,13 +52,21 @@
   }
 
   async function link() {
+    menu = false
     const path = await open({ directory: true, title: t('extensions.addTitle') })
     if (typeof path !== 'string') return
     const before = new Set(extensions.list.map((e) => e.dir))
     if (!(await attempt(() => invoke('extensions_link', { path }), 'local'))) return
-    dialog = null
     const added = extensions.list.find((e) => e.linked && !before.has(e.dir))
     if (added) ui.settings = `ext:${added.id}`
+  }
+
+  async function importArchive() {
+    menu = false
+    const path = await open({ title: t('extensions.archiveTitle'), filters: [{ name: t('extensions.archiveFilter'), extensions: ['zip', 'gz', 'tgz'] }] })
+    if (typeof path !== 'string') return
+    let id = ''
+    if (await attempt(async () => (id = await invoke<string>('extensions_import', { path })), 'archive')) ui.settings = `ext:${id}`
   }
 
   const settingsOf = (e: Extension) => (ui.settings = `ext:${e.id}`)
@@ -67,6 +76,8 @@
   const close = () => ((dialog = null), (chosen = null), (work.error = ''))
 </script>
 
+<svelte:window onclick={(e) => !(e.target as HTMLElement).closest('[data-add-menu]') && (menu = false)} onkeydown={(e) => e.key === 'Escape' && (menu = false)} />
+
 <div class="discover">
 <div class="top">
   <div class="bar">
@@ -74,9 +85,20 @@
       <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
       <input placeholder={t('extensions.searchCatalog')} aria-label={t('extensions.searchLabel')} spellcheck="false" autocomplete="off" bind:value={query} />
     </label>
-    <button class="btn btn-ghost" onclick={() => ((work.error = ''), (dialog = 'local'))}><Icon name="folder" />{t('extensions.localExtension')}</button>
-    <button class="btn btn-ghost" onclick={() => ((work.error = ''), (dialog = 'repo'))}><Icon name="branch" />{t('extensions.fromRepo')}</button>
-    <button class="btn btn-ghost" onclick={() => ((work.error = ''), (dialog = 'sources'))}><Icon name="plus" />{t('extensions.marketplaces')}</button>
+    <span class="split" data-add-menu>
+      <button class="btn btn-ghost main" onclick={() => ((work.error = ''), (dialog = 'repo'))}><Icon name="branch" />{t('extensions.fromRepo')}</button>
+      <button class="btn btn-ghost more" aria-label={t('extensions.moreWays')} aria-haspopup="menu" aria-expanded={menu} onclick={() => (menu = !menu)}>
+        <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+      </button>
+      {#if menu}
+        <div class="menu" role="menu" aria-label={t('extensions.moreWays')}>
+          <button role="menuitem" onclick={link}><Icon name="folder" /><span><strong>{t('extensions.addFolder')}</strong><small>{t('extensions.addFolderHint')}</small></span></button>
+          <button role="menuitem" onclick={importArchive}><Icon name="download" /><span><strong>{t('extensions.addArchive')}</strong><small>{t('extensions.addArchiveHint')}</small></span></button>
+          <hr />
+          <button role="menuitem" onclick={() => ((menu = false), (work.error = ''), (dialog = 'sources'))}><Icon name="plus" /><span><strong>{t('extensions.manageMarketplaces')}</strong><small>{t('extensions.manageMarketplacesHint')}</small></span></button>
+        </div>
+      {/if}
+    </span>
   </div>
   <div class="chips" role="group" aria-label={t('extensions.filters')}>
     {#each [['', 'extensions.filterAll'], ['installed', 'extensions.filterInstalled'], ['discover', 'extensions.filterDiscover']] as const as [id, key] (id)}
@@ -195,21 +217,6 @@
     </footer>
   </Dialog>
 {/if}
-
-{#if dialog === 'local'}
-  <Dialog title={t('extensions.addLocal')} width={520} onclose={close}>
-    <div class="box">
-      <p class="sub">{t('extensions.addLocalSub')}</p>
-      <p class="text">{t('extensions.fromFolderHint')}</p>
-      {#if work.error}<p class="bad" role="alert">{work.error}</p>{/if}
-    </div>
-    <footer>
-      <button class="btn btn-ghost folder" onclick={() => attempt(() => invoke('open_extensions_folder'))}><Icon name="folder" />{t('extensions.openFolder')}</button>
-      <button class="btn btn-secondary" onclick={close}>{t('common.cancel')}</button>
-      <button class="btn btn-primary" disabled={!!work.busy} onclick={link}>{t('extensions.add')}</button>
-    </footer>
-  </Dialog>
-{/if}
 </div>
 
 <style>
@@ -286,6 +293,94 @@
   .bar .search {
     flex: 1;
     min-width: 0;
+  }
+
+  .split {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+  }
+
+  .split .btn {
+    height: 38px;
+  }
+
+  .split .main {
+    border-radius: 4px 0 0 4px;
+  }
+
+  .split .more {
+    width: 32px;
+    padding: 0;
+    margin-left: -1px;
+    border-radius: 0 4px 4px 0;
+  }
+
+  .split .btn:hover,
+  .more[aria-expanded='true'] {
+    background: var(--surface-3);
+  }
+
+  .more svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .menu {
+    position: absolute;
+    top: 44px;
+    right: 0;
+    z-index: 30;
+    width: 340px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px;
+    border-radius: 6px;
+    background: var(--menu);
+    box-shadow:
+      0 0 0 1px var(--border-strong),
+      0 14px 36px rgba(0, 0, 0, 0.5);
+  }
+
+  .menu button {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 9px 10px;
+    border-radius: 4px;
+    text-align: left;
+    font-size: 13px;
+    color: var(--text-dim);
+  }
+
+  .menu button:hover {
+    background: var(--menu-hover);
+  }
+
+  .menu span {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .menu strong {
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .menu small {
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+
+  .menu hr {
+    margin: 2px 6px;
+    border: 0;
+    border-top: 1px solid var(--border-strong);
   }
 
   .btn {
@@ -517,13 +612,6 @@
     color: var(--text-dim);
   }
 
-  .text {
-    margin: 0;
-    color: var(--text-2);
-    font-size: 13px;
-    line-height: 1.5;
-  }
-
   .warn {
     margin: 0;
     padding: 10px 12px;
@@ -627,10 +715,5 @@
   footer .btn {
     height: 38px;
     padding: 0 16px;
-  }
-
-  footer .folder {
-    margin-right: auto;
-    height: 32px;
   }
 </style>
