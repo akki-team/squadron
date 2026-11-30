@@ -1,3 +1,10 @@
+<script lang="ts" module>
+  type Process = { pid: number; name: string; cpu: number; memory: number; agent: string | null }
+  type Sample = { cores: number[]; used: number; total: number; cache: number; agents: number; processes: Process[] }
+
+  let last: Sample | null = null
+</script>
+
 <script lang="ts">
   import { invoke } from '@tauri-apps/api/core'
   import { onMount } from 'svelte'
@@ -5,19 +12,16 @@
   import { projects } from './projects.svelte'
   import { number, t } from './i18n/index.svelte'
 
-  type Process = { pid: number; name: string; cpu: number; memory: number; agent: string | null }
-  type Sample = { cores: number[]; used: number; total: number; cache: number; agents: number; processes: Process[] }
-
   let { kind, left, bottom, onenter, onleave, onclose }: { kind: 'cpu' | 'memory'; left: number; bottom: number; onenter: () => void; onleave: () => void; onclose: () => void } =
     $props()
 
-  let sample = $state<Sample | null>(null)
+  let sample = $state<Sample | null>(last)
 
   onMount(() => {
     let alive = true
     const read = () =>
       invoke<Sample | null>('system_processes')
-        .then((s) => alive && (sample = s))
+        .then((s) => alive && (sample = last = s))
         .catch(() => {})
     read()
     const timer = setInterval(read, 2000)
@@ -59,50 +63,48 @@
   }
 </script>
 
-<div class="processes" style:left="{left}px" style:bottom="{bottom}px" role="dialog" tabindex="-1" aria-label={kind === 'cpu' ? t('shell.processor') : t('shell.memory')} onmouseenter={onenter} onmouseleave={onleave}>
-  <header>
-    <span class="name">{kind === 'cpu' ? t('shell.processor') : t('shell.memory')}</span>
-    {#if sample}
+{#if sample}
+  <div class="processes" style:left="{left}px" style:bottom="{bottom}px" role="dialog" tabindex="-1" aria-label={kind === 'cpu' ? t('shell.processor') : t('shell.memory')} onmouseenter={onenter} onmouseleave={onleave}>
+    <header>
+      <span class="name">{kind === 'cpu' ? t('shell.processor') : t('shell.memory')}</span>
       <span class="sum">
         {#if kind === 'cpu'}{share(cpu)} · {t('shell.cores', { count: sample.cores.length })}{:else}{t('shell.gigabytes', { used: gb(sample.used), total: gb(sample.total) })}{/if}
       </span>
-    {/if}
-  </header>
-  {#if sample}
-    {#if kind === 'cpu'}
-      <div class="cores" style:grid-template-columns="repeat({Math.min(sample.cores.length, 32)}, 1fr)">
-        {#each sample.cores as core, i (i)}
-          <div class="core" title={share(core)}><span class={level(core / 100)} style:height="{Math.max(4, core)}%"></span></div>
-        {/each}
-      </div>
-    {:else}
-      <div class="stack" aria-hidden="true">
-        {#each parts.slice(0, 3) as [id, , bytes] (id)}<span class={id} style:width="{(bytes / sample.total) * 100}%"></span>{/each}
-      </div>
-      <div class="legend">
-        {#each parts as [id, key, bytes] (id)}<span><i class={id}></i>{t(key)}<span class="mono">{gb(bytes)}</span></span>{/each}
-      </div>
-    {/if}
-    <h3>{t('shell.topProcesses')}<span>{kind === 'cpu' ? t('shell.cpu') : t('shell.memory')}</span></h3>
-    {#each top as p (p.pid)}
-      {@const agent = p.agent ? find(p.agent) : undefined}
-      {@const color = agent && projects.list.find((x) => x.path === agent.project)?.color}
-      {@const cells = [share(p.cpu), size(p.memory)]}
-      {#snippet body()}
-        {#if agent}<span class="square" style:--project={color || undefined}></span>{:else}<span class="dot"></span>{/if}
-        <span class="n"><b>{agent?.name ?? p.name}</b><small>{agent ? p.name : p.pid}</small></span>
-        <span class="v" class:on={kind === 'cpu'}>{cells[0]}</span>
-        <span class="v" class:on={kind === 'memory'}>{cells[1]}</span>
-        <span class="meter" aria-hidden="true"><span style:width="{(value(p) / max) * 100}%"></span></span>
-      {/snippet}
-      {#if agent}
-        <button class="row agent" title={t('shell.openAgent')} onclick={() => open(agent.id)}>{@render body()}</button>
+    </header>
+      {#if kind === 'cpu'}
+        <div class="cores" style:grid-template-columns="repeat({Math.min(sample.cores.length, 32)}, 1fr)">
+          {#each sample.cores as core, i (i)}
+            <div class="core" title={share(core)}><span class={level(core / 100)} style:height="{Math.max(4, core)}%"></span></div>
+          {/each}
+        </div>
       {:else}
-        <div class="row">{@render body()}</div>
+        <div class="stack" aria-hidden="true">
+          {#each parts.slice(0, 3) as [id, , bytes] (id)}<span class={id} style:width="{(bytes / sample.total) * 100}%"></span>{/each}
+        </div>
+        <div class="legend">
+          {#each parts as [id, key, bytes] (id)}<span><i class={id}></i>{t(key)}<span class="mono">{gb(bytes)}</span></span>{/each}
+        </div>
       {/if}
-    {/each}
-  {/if}
-</div>
+      <h3>{t('shell.topProcesses')}<span>{kind === 'cpu' ? t('shell.cpu') : t('shell.memory')}</span></h3>
+      {#each top as p (p.pid)}
+        {@const agent = p.agent ? find(p.agent) : undefined}
+        {@const color = agent && projects.list.find((x) => x.path === agent.project)?.color}
+        {@const cells = [share(p.cpu), size(p.memory)]}
+        {#snippet body()}
+          {#if agent}<span class="square" style:--project={color || undefined}></span>{:else}<span class="dot"></span>{/if}
+          <span class="n"><b>{agent?.name ?? p.name}</b><small>{agent ? p.name : p.pid}</small></span>
+          <span class="v" class:on={kind === 'cpu'}>{cells[0]}</span>
+          <span class="v" class:on={kind === 'memory'}>{cells[1]}</span>
+          <span class="meter" aria-hidden="true"><span style:width="{(value(p) / max) * 100}%"></span></span>
+        {/snippet}
+        {#if agent}
+          <button class="row agent" title={t('shell.openAgent')} onclick={() => open(agent.id)}>{@render body()}</button>
+        {:else}
+          <div class="row">{@render body()}</div>
+        {/if}
+      {/each}
+  </div>
+{/if}
 
 <style>
   .processes {
