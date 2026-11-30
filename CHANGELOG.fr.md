@@ -1,5 +1,29 @@
 # Nouveautés
 
+## 0.70.0 · 2026-11-30
+
+### Zone de saisie
+- Dictez votre message avec un modèle de reconnaissance vocale qui tourne sur votre machine : maintenez Ctrl Maj Espace ou cliquez sur le micro. Les mots s’affichent pendant que vous parlez, et un mot corrigé une fois le reste.
+
+### Kanban
+- Une tâche peut avoir une tâche parente : choisissez-la dans le formulaire de la tâche. Les cartes l’affichent, et la fenêtre de la tâche liste ses sous-tâches, avec un filtre.
+- Chaque tâche garde un dossier rédigé par Haiku à partir de la session de son agent. Vous le lisez dans la fenêtre de la tâche ; les agents le lisent avec read_card.
+- Quand le cache d’un agent a expiré, il peut repartir de son dossier de tâche dans une nouvelle session. L’ancienne conversation reste visible mais n’est plus envoyée.
+
+### Agents
+- Quand un agent lance un autre agent, Squadron vous demande de confirmer, quel que soit son mode.
+
+### Extensions
+- Les extensions sont rangées en sections par catégorie, avec une pastille par catégorie.
+- Installez une extension depuis une archive .zip ou .tar.gz. Les boutons d’ajout ne forment plus qu’un seul bouton « Depuis un dépôt ».
+- Les extensions peuvent vous signaler ce qui vous attend : en haut de la Vue d’ensemble, dans le chiffre de l’onglet Vue d’ensemble, et sur l’onglet d’un projet quand cela concerne ce projet.
+- Les boutons des extensions peuvent avoir un raccourci clavier, et afficher à la place de leur pastille une petite image dessinée par l’extension.
+- Les extensions peuvent ouvrir un fichier dans l’éditeur à une ligne donnée, dans le worktree de l’agent s’il en a un, insérer l’identifiant et le dossier de l’agent dans un message, et lancer des programmes livrés avec elles.
+- Les extensions de thème peuvent dessiner derrière les boutons et les onglets de l’en-tête.
+
+### Artefacts
+- Les liens des artefacts html s’ouvrent dans votre navigateur par défaut.
+
 ## 0.69.0 · 2026-11-30
 
 ### Éditeur
