@@ -38,6 +38,7 @@
     referrerpolicy="no-referrer"
     class:loaded
     class:header={overlay.area === 'header'}
+    class:behind={overlay.layer === 'behind'}
     onload={() => (theme(), options(), (loaded = true))}
   ></iframe>
 {/key}
@@ -63,5 +64,13 @@
 
   iframe.loaded {
     visibility: visible;
+  }
+
+  iframe.behind {
+    z-index: 34;
+  }
+
+  :global(:root:has(iframe.behind) .app > header) {
+    background: transparent;
   }
 </style>
