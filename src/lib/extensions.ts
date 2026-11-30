@@ -79,6 +79,7 @@ export type Manifest = {
   name: Text
   description?: Text
   logo?: string
+  category?: string
   wasm?: string
   permissions?: Permissions
   contributes?: { args?: string[]; skills?: string[]; items?: ExtensionItem[]; tools?: ExtensionTool[]; secrets?: ExtensionSecret[]; accounts?: Accounts; panels?: ManifestPanel[]; settings?: Settings; theme?: Record<string, string>; overlay?: ManifestOverlay; forge?: Forge }
@@ -238,6 +239,7 @@ export function validate(raw: unknown, taken: string[] = []): { manifest?: Manif
   if (raw.squadron !== undefined && (typeof raw.squadron !== 'string' || !RANGE.test(raw.squadron))) problems.push(['extensions.badRange'])
   if (!isName(raw.name)) problems.push(['extensions.noName'])
   if (raw.description !== undefined && !isText(raw.description)) problems.push(['extensions.badDescription'])
+  if (raw.category !== undefined && !(typeof raw.category === 'string' && ID.test(raw.category))) problems.push(['extensions.badCategory'])
   const wasm = raw.wasm !== undefined
   if (wasm && !inside(raw.wasm, '.wasm')) problems.push(['extensions.badWasm'])
   if (raw.logo !== undefined && !(inside(raw.logo, '.svg') && !(raw.logo as string).split(/[\\/]/).some((p) => p.startsWith('.')))) problems.push(['extensions.badLogo'])
@@ -434,6 +436,7 @@ export type CatalogEntry = {
   changelog?: Release[]
   forge?: { remotes: string[] }
   logo?: string
+  category?: string
   source: string
   official: boolean
 }
@@ -460,22 +463,42 @@ const SVG_DATA = /^data:image\/svg\+xml;base64,[A-Za-z0-9+/]+={0,2}$/
 const logoOf = (logo: unknown) => (typeof logo === 'string' && logo.length <= 90_000 && SVG_DATA.test(logo) ? logo : undefined)
 
 const pickOf = (e: Published & { versions?: unknown }, app: string) => {
-  const { id, name, description, repository, logo } = e
-  const list = Array.isArray(e.versions) ? e.versions.filter(isObject).map((v): unknown => ({ name, description, repository, logo, ...v, id })).filter(entryOf) : [e]
+  const { id, name, description, repository, logo, category } = e
+  const list = Array.isArray(e.versions) ? e.versions.filter(isObject).map((v): unknown => ({ name, description, repository, logo, category, ...v, id })).filter(entryOf) : [e]
   return list.sort((x, y) => (newer(x.version, y.version) ? -1 : 1)).find((r) => fits(r.squadron, app))
 }
 
-export function catalogOf(raw: unknown, app = ''): { entries: CatalogEntry[]; sources: Source[] } {
+export type Category = { id: string; name?: Text }
+
+export const CATEGORIES = ['theme', 'forge', 'tools'] as const
+
+const categoryEntryOf = (c: unknown): c is Required<Category> => isObject(c) && typeof c.id === 'string' && ID.test(c.id) && isText(c.name)
+
+export const categoriesOf = (listed: Category[]): Category[] => [...listed, ...CATEGORIES.filter((id) => !listed.some((c) => c.id === id)).map((id) => ({ id }))]
+
+export const categoryOf = (known: string[], declared: unknown, contributes?: { theme?: unknown; overlay?: unknown; forge?: unknown }) =>
+  typeof declared === 'string' && known.includes(declared)
+    ? declared
+    : (isObject(contributes?.theme) && Object.keys(contributes.theme).length) || contributes?.overlay
+      ? 'theme'
+      : contributes?.forge
+        ? 'forge'
+        : 'tools'
+
+export function catalogOf(raw: unknown, app = ''): { entries: CatalogEntry[]; sources: Source[]; categories: Category[] } {
   const entries: CatalogEntry[] = []
   const sources: Source[] = []
+  const categories: Category[] = []
   for (const s of Array.isArray(raw) ? raw : []) {
     if (!isObject(s) || typeof s.source !== 'string') continue
+    const listed = isObject(s.index) && Array.isArray(s.index.categories) ? s.index.categories.filter(categoryEntryOf) : []
+    categories.push(...listed.filter((c) => !categories.some((k) => k.id === c.id)).map(({ id, name }) => ({ id, name })))
     const official = s.official === true
     sources.push({ source: s.source, official, error: typeof s.error === 'string' ? s.error : undefined })
     const found = isObject(s.index) && Array.isArray(s.index.extensions) ? s.index.extensions.filter(entryOf) : []
     entries.push(...found.flatMap((e) => pickOf(e, app) ?? []).map((e) => ({ ...e, changelog: Array.isArray(e.changelog) ? e.changelog.filter(releaseOf) : undefined, logo: logoOf(e.logo), source: s.source as string, official })))
   }
-  return { entries, sources }
+  return { entries, sources, categories }
 }
 
 export const originOf = (origins: Record<string, string>, id: string) => origins[id] ?? OFFICIAL
