@@ -8,6 +8,8 @@ type Phase = 'idle' | 'need' | 'download' | 'rec' | 'busy'
 
 type Note = { fixed: string; where: Where; undo: () => void }
 
+type Sink = { show: (done: string, partial: string) => void; drop: () => void }
+
 export const wordsFor = (project: string) => [...settings.dictation.words, ...(settings.dictation.project_words[project] ?? [])]
 
 export const dictation = $state({
@@ -24,10 +26,15 @@ export const dictation = $state({
 let ticking: ReturnType<typeof setInterval> | undefined
 let starting: Promise<void> | null = null
 let noting: ReturnType<typeof setTimeout> | undefined
+let sink: Sink | null = null
 
 listen<number>('dictation-level', ({ payload }) => {
   if (dictation.phase !== 'rec') return
   dictation.levels = [...dictation.levels, payload].slice(-LEVELS)
+})
+
+listen<{ done: string; partial: string }>('dictation-live', ({ payload }) => {
+  if (dictation.phase === 'rec') sink?.show(payload.done, payload.partial)
 })
 
 listen<{ done: number; total: number }>('dictation-download', ({ payload }) => {
@@ -44,8 +51,9 @@ async function save(patch: Partial<DictationConfig>) {
 
 export const setDictation = (patch: Partial<DictationConfig>) => save(patch).catch((e) => (dictation.error = errorText(e)))
 
-export function start() {
+export function start(to?: Sink) {
   if (dictation.phase !== 'idle' && dictation.phase !== 'need') return
+  sink = to ?? null
   dictation.error = ''
   clearNote()
   starting = invoke('dictation_start')
@@ -72,9 +80,14 @@ export async function stop(prompt: string, words: Word[], insert: (text: string)
   dictation.phase = 'busy'
   try {
     const text = await invoke<string>('dictation_stop', { prompt })
-    if (dictation.phase === 'busy' && text) insert(corrected(text, words))
+    if (dictation.phase !== 'busy') return
+    if (text) insert(corrected(text, words))
+    else sink?.drop()
   } catch (e) {
-    if (dictation.phase === 'busy') dictation.error = errorText(e)
+    if (dictation.phase === 'busy') {
+      sink?.drop()
+      dictation.error = errorText(e)
+    }
   } finally {
     if (dictation.phase === 'busy') dictation.phase = 'idle'
   }
@@ -84,6 +97,7 @@ export function cancel() {
   const phase = dictation.phase
   if (phase === 'rec') invoke('dictation_cancel')
   if (phase === 'rec' || phase === 'busy' || phase === 'need') {
+    sink?.drop()
     clearInterval(ticking)
     dictation.phase = 'idle'
     return true

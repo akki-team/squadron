@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { corrected, learned, promptFor } from './dictation'
+import { corrected, learned, promptFor, typed } from './dictation'
 
 describe('dictation', () => {
   it('keeps the last words when the prompt is too long', () => {
@@ -26,5 +26,15 @@ describe('dictation', () => {
       { text: 'PR', heard: "l'APR" },
     ])
     expect(learned([{ text: 'PRs', heard: 'pair' }], 'pair', 'PR')).toEqual([{ text: 'PR', heard: 'pair' }])
+  })
+
+  it('types toward the latest guess, erasing back to the first change', () => {
+    expect(typed('', 'Ce matin', 100)[0]).toBe('Ce ')
+    let [shown, carry] = ['', 0]
+    for (let i = 0; i < 60; i++) [shown, carry] = typed(shown, 'Ce matin, j\'ai fait un rebase', 16, carry)
+    expect(shown).toBe('Ce matin, j\'ai fait un rebase')
+    expect(typed('de la branchite.', 'de la branche sur main', 16)[0]).toBe('de la branchit')
+    expect(typed('de la branch', 'de la branche sur main', 16)[0]).toBe('de la branch')
+    expect(typed('abc', 'abc', 16)).toEqual(['abc', 0])
   })
 })

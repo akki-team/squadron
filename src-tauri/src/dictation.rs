@@ -1,4 +1,4 @@
-use crate::capture::{self, Capture};
+use crate::capture::{self, Capture, Tap};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
@@ -6,6 +6,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, State, Window};
 
 struct File {
@@ -41,6 +42,11 @@ const FILES: [File; 4] = [
 
 const KEY: &str = "dictation-server";
 const IDLE_SECS: u64 = 600;
+const STEP: Duration = Duration::from_millis(700);
+const FRAME: usize = capture::RATE as usize / 50;
+const GAP: usize = 10;
+const SPOKEN: usize = 50;
+const LONGEST: usize = 300;
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -107,6 +113,24 @@ pub struct Dictation {
     model: Arc<Mutex<Option<engine::Model>>>,
     used: AtomicU64,
     download: Mutex<Option<Arc<AtomicBool>>>,
+    live: Mutex<Option<Live>>,
+}
+
+struct Live {
+    stop: Arc<AtomicBool>,
+    done: std::thread::JoinHandle<Heard>,
+}
+
+#[derive(Default)]
+struct Heard {
+    done: Vec<String>,
+    from: usize,
+}
+
+#[derive(Clone, Serialize)]
+struct Partial {
+    done: String,
+    partial: String,
 }
 
 fn config(app: &AppHandle) -> Config {
@@ -272,23 +296,121 @@ pub fn dictation_start(
         if !ready(&path) {
             return Err("missing-model".into());
         }
-        let slot = state.model.clone();
         state.used.fetch_add(1, Ordering::Relaxed);
-        tauri::async_runtime::spawn_blocking(move || loaded(&slot, &path, |_| Ok(String::new())));
         unload_later(app.clone());
     }
     let capture = Capture::start(
         &config.input,
         level(&app, window.label(), "dictation-level"),
     )?;
+    if config.engine == "local" {
+        let stop = Arc::new(AtomicBool::new(false));
+        let (tap, slot, path, flag) =
+            (capture.tap(), state.model.clone(), dir(&app)?, stop.clone());
+        let (app, window) = (app.clone(), window.label().to_string());
+        let done = std::thread::spawn(move || {
+            listen(
+                &tap,
+                &flag,
+                |text| loaded(&slot, &path, |model| transcribe(model, text)),
+                |heard| {
+                    let _ = app.emit_to(window.as_str(), "dictation-live", heard);
+                },
+            )
+        });
+        if let Some(old) = state.live.lock().unwrap().replace(Live { stop, done }) {
+            old.stop.store(true, Ordering::Relaxed);
+        }
+    }
     if let Some(old) = state.capture.lock().unwrap().replace(capture) {
         old.finish();
     }
     Ok(())
 }
 
+fn listen(
+    tap: &Tap,
+    stop: &AtomicBool,
+    mut transcribe: impl FnMut(&[f32]) -> Result<String, String>,
+    emit: impl Fn(Partial),
+) -> Heard {
+    let mut heard = Heard::default();
+    let mut floor = f32::MAX;
+    loop {
+        let began = Instant::now();
+        while began.elapsed() < STEP {
+            if stop.load(Ordering::Relaxed) {
+                return heard;
+            }
+            std::thread::sleep(Duration::from_millis(40));
+        }
+        let audio = tap.since(heard.from);
+        let levels: Vec<f32> = audio
+            .chunks(FRAME)
+            .map(|c| (c.iter().map(|s| s * s).sum::<f32>() / c.len() as f32).sqrt())
+            .collect();
+        let mut sorted = levels.clone();
+        sorted.sort_by(f32::total_cmp);
+        if let Some(&low) = sorted.get(sorted.len() / 10) {
+            floor = floor.min(low);
+        }
+        let mut rest = &audio[..];
+        if let Some(cut) = cut(&levels, (floor * 3.0).max(0.002)) {
+            let (head, tail) = audio.split_at((cut * FRAME).min(audio.len()));
+            match transcribe(head) {
+                Ok(text) if !text.is_empty() => heard.done.push(text),
+                Ok(_) => {}
+                Err(e) => {
+                    log::warn!("Dictation: {e}");
+                    return heard;
+                }
+            }
+            heard.from += head.len();
+            rest = tail;
+        }
+        let partial = if rest.len() < capture::RATE as usize / 4 {
+            String::new()
+        } else {
+            transcribe(rest).unwrap_or_default()
+        };
+        if stop.load(Ordering::Relaxed) {
+            return heard;
+        }
+        emit(Partial {
+            done: heard.done.join(" "),
+            partial,
+        });
+    }
+}
+
+fn cut(levels: &[f32], quiet: f32) -> Option<usize> {
+    let mut run = 0;
+    let mut at = None;
+    for (i, &level) in levels.iter().enumerate() {
+        if level >= quiet {
+            run = 0;
+            continue;
+        }
+        run += 1;
+        if run >= GAP && i + 1 - run >= SPOKEN {
+            at = Some(i + 1 - run / 2);
+        }
+    }
+    if at.is_none() && levels.len() > LONGEST {
+        let from = levels.len() - LONGEST / 2;
+        let calm = |i: &usize| levels[*i..*i + 5].iter().sum::<f32>();
+        at = (from..levels.len() - 5)
+            .min_by(|a, b| calm(a).total_cmp(&calm(b)))
+            .map(|i| i + 2);
+    }
+    at
+}
+
 #[tauri::command(async)]
 pub fn dictation_cancel(state: State<Dictation>) {
+    if let Some(live) = state.live.lock().unwrap().take() {
+        live.stop.store(true, Ordering::Relaxed);
+    }
     if let Some(capture) = state.capture.lock().unwrap().take() {
         capture.finish();
     }
@@ -306,9 +428,18 @@ pub async fn dictation_stop(
         .unwrap()
         .take()
         .ok_or("Not recording")?;
-    let samples = tauri::async_runtime::spawn_blocking(move || capture.finish())
-        .await
-        .map_err(|e| e.to_string())?;
+    let live = state.live.lock().unwrap().take();
+    let (samples, heard) = tauri::async_runtime::spawn_blocking(move || {
+        live.iter()
+            .for_each(|l| l.stop.store(true, Ordering::Relaxed));
+        let samples = capture.finish();
+        (
+            samples,
+            live.and_then(|l| l.done.join().ok()).unwrap_or_default(),
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())?;
     if samples.len() < capture::RATE as usize / 4 {
         return Ok(String::new());
     }
@@ -320,7 +451,21 @@ pub async fn dictation_stop(
     let slot = state.model.clone();
     state.used.fetch_add(1, Ordering::Relaxed);
     let text = tauri::async_runtime::spawn_blocking(move || {
-        loaded(&slot, &path, |model| engine::transcribe(model, &samples))
+        let rest = &samples[heard.from.min(samples.len())..];
+        let last = if rest.len() < capture::RATE as usize / 4 {
+            String::new()
+        } else {
+            loaded(&slot, &path, |model| transcribe(model, rest))?
+        };
+        Ok::<_, String>(
+            heard
+                .done
+                .into_iter()
+                .chain(Some(last))
+                .filter(|t| !t.is_empty())
+                .collect::<Vec<_>>()
+                .join(" "),
+        )
     })
     .await
     .map_err(|e| e.to_string())??;
@@ -338,6 +483,29 @@ fn loaded(
         *slot = Some(engine::load(path)?);
     }
     run(slot.as_mut().unwrap())
+}
+
+fn transcribe(model: &mut engine::Model, samples: &[f32]) -> Result<String, String> {
+    engine::transcribe(model, &prepared(samples))
+}
+
+// The model returns nothing for long stretches when quiet speech leaves exact zeros: pad and dither like NeMo's training input.
+fn prepared(samples: &[f32]) -> Vec<f32> {
+    let pad = capture::RATE as usize * 3 / 10;
+    let mut seed: u32 = 0x9e37_79b9;
+    (0..samples.len() + 2 * pad)
+        .map(|i| {
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            let noise = (seed as f32 / u32::MAX as f32 - 0.5) * 0.0035;
+            i.checked_sub(pad)
+                .and_then(|j| samples.get(j))
+                .copied()
+                .unwrap_or(0.0)
+                + noise
+        })
+        .collect()
 }
 
 fn unload_later(app: AppHandle) {
@@ -504,5 +672,36 @@ mod tests {
         config.engine = "server".into();
         config.server_url = "ftp://x".into();
         assert!(config.check().is_err());
+    }
+
+    #[test]
+    fn cuts_at_a_breath_or_after_six_seconds() {
+        let speech = |n: usize| vec![0.1f32; n];
+        let quiet = |n: usize| vec![0.0f32; n];
+        assert_eq!(
+            cut(&[speech(60), quiet(12), speech(20)].concat(), 0.01),
+            Some(66)
+        );
+        assert_eq!(
+            cut(&[speech(30), quiet(12), speech(20)].concat(), 0.01),
+            None
+        );
+        assert_eq!(
+            cut(&[speech(60), quiet(5), speech(20)].concat(), 0.01),
+            None
+        );
+        let mut long = speech(320);
+        long[250] = 0.0;
+        long[260..265].fill(0.05);
+        assert_eq!(cut(&long, 0.01), Some(262));
+    }
+
+    #[test]
+    fn pads_and_dithers_the_samples() {
+        let out = prepared(&[0.5; 100]);
+        assert_eq!(out.len(), 100 + 2 * 4800);
+        assert!(out.iter().all(|s| *s != 0.0));
+        assert!(out[..4800].iter().all(|s| s.abs() < 0.002));
+        assert!((out[4850] - 0.5).abs() < 0.002);
     }
 }

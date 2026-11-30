@@ -50,7 +50,7 @@
   import DictationHint from './DictationHint.svelte'
   import FixWord from './FixWord.svelte'
   import { cancel as cancelDictation, dictation, learn, start as startDictation, stop as stopDictation, wordsFor } from './dictation.svelte'
-  import { promptFor } from './dictation'
+  import { corrected, promptFor } from './dictation'
   import { binding, combo } from './shortcuts'
   import { Mention } from './mention.svelte'
   import { open as chooseFiles } from '@tauri-apps/plugin-dialog'
@@ -165,7 +165,9 @@
 
   function dictate() {
     if (dictation.phase === 'rec') return finishDictation()
-    if (dictation.phase === 'idle' || dictation.phase === 'need') startDictation()
+    if (dictation.phase !== 'idle' && dictation.phase !== 'need') return
+    const words = wordsFor(agent.project)
+    startDictation({ show: (done, partial) => composer.hear(corrected(done, words), corrected(partial, words)), drop: () => composer.unhear() })
   }
 
   function finishDictation() {

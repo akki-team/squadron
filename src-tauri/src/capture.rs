@@ -38,6 +38,21 @@ pub fn inputs() -> Vec<Input> {
 pub struct Capture {
     stop: mpsc::Sender<()>,
     done: JoinHandle<Vec<f32>>,
+    tap: Tap,
+}
+
+#[derive(Clone)]
+pub struct Tap {
+    recording: Arc<Recording>,
+    rate: u32,
+}
+
+impl Tap {
+    pub fn since(&self, from: usize) -> Vec<f32> {
+        let start = (from as f64 * self.rate as f64 / RATE as f64) as usize;
+        let samples = self.recording.samples.lock().unwrap();
+        resample(&samples[start.min(samples.len())..], self.rate)
+    }
 }
 
 struct Recording {
@@ -62,7 +77,10 @@ impl Capture {
                     return Vec::new();
                 }
             };
-            let _ = ready.send(Ok(()));
+            let _ = ready.send(Ok(Tap {
+                recording: recording.clone(),
+                rate,
+            }));
             while let Err(mpsc::RecvTimeoutError::Timeout) =
                 stopped.recv_timeout(Duration::from_millis(50))
             {
@@ -73,10 +91,14 @@ impl Capture {
             resample(&samples, rate)
         });
         match started.recv() {
-            Ok(Ok(())) => Ok(Self { stop, done }),
+            Ok(Ok(tap)) => Ok(Self { stop, done, tap }),
             Ok(Err(e)) => Err(e),
             Err(_) => Err("The microphone stopped".into()),
         }
+    }
+
+    pub fn tap(&self) -> Tap {
+        self.tap.clone()
     }
 
     pub fn finish(self) -> Vec<f32> {
