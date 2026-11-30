@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.71.0 · 2026-11-30
+
+### Extensions
+- Extensions can add global pages. Open them from the Extensions button in the header, which shows their notifications; reorder, hide or pin them from its menu or in Settings › Layout.
+- A global page can move to a window of its own and keep opening there, or come back into Squadron.
+
+### Agents
+- Drag agent tools and context chips across lines: a slot opens where they will land. The tools of a project without agents can be reordered too.
+- An agent started by another agent on a different project becomes that project's open conversation.
+
+### Interface
+- Hover CPU or Memory in the status bar to see the top processes, the load of each core and a memory breakdown, with Squadron's agents named.
+
 ## 0.70.0 · 2026-11-30
 
 ### Composer

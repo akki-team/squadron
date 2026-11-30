@@ -1,5 +1,18 @@
 # Nouveautés
 
+## 0.71.0 · 2026-11-30
+
+### Extensions
+- Les extensions peuvent ajouter des pages globales. Ouvrez-les depuis le bouton Extensions de l’en-tête, qui affiche leurs notifications ; réordonnez, masquez ou épinglez-les depuis son menu ou dans Réglages › Disposition.
+- Une page globale peut passer dans sa propre fenêtre et continuer à s’y ouvrir, ou revenir dans Squadron.
+
+### Agents
+- Glissez les outils d’un agent et ses puces de contexte d’une ligne à l’autre : un emplacement s’ouvre là où ils vont se poser. Les outils d’un projet sans agent se réordonnent aussi.
+- Un agent lancé par un autre agent sur un autre projet devient la conversation ouverte de ce projet.
+
+### Interface
+- Survolez CPU ou Mémoire dans la barre d’état pour voir les processus les plus gourmands, la charge de chaque cœur et le détail de la mémoire, avec les agents de Squadron nommés.
+
 ## 0.70.0 · 2026-11-30
 
 ### Zone de saisie
