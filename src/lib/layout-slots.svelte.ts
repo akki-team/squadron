@@ -2,7 +2,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { english, locale, t } from './i18n/index.svelte'
 import { text } from './extensions'
 import { extensionItem, extensionItems, shownLabel } from './extensions.svelte'
-import { arrange, movedAmong, SLOTS, type Arrangement, type Slot } from './slots'
+import { arrange, movedAmong, slotAt, SLOTS, type Arrangement, type Slot } from './slots'
 
 export const arrangement = $state<Record<string, Arrangement>>({})
 
@@ -79,6 +79,113 @@ export const detailOf = (slot: Slot, id: string, tr = t) => {
   return key ? tr(key) : ''
 }
 
+function swallowClick(node: HTMLElement) {
+  const swallow = (e: Event) => e.stopPropagation()
+  node.addEventListener('click', swallow, true)
+  setTimeout(() => node.removeEventListener('click', swallow, true))
+}
+
+function slide(node: HTMLElement, change: () => void) {
+  const items = [...node.querySelectorAll<HTMLElement>('[data-item]')]
+  const before = new Map(items.map((el) => [el, el.getBoundingClientRect()]))
+  change()
+  for (const el of items) {
+    el.style.transition = 'none'
+    el.style.transform = ''
+    el.style.opacity = ''
+  }
+  for (const el of items) {
+    const a = before.get(el)!
+    const b = el.getBoundingClientRect()
+    if (Math.abs(a.left - b.left) < 1 && Math.abs(a.top - b.top) < 1) continue
+    const line = Math.abs(a.top - b.top) > 4
+    if (line) el.style.opacity = '0'
+    el.style.transform = `translateX(${line ? (b.left < a.left ? 10 : -10) : a.left - b.left}px)`
+    requestAnimationFrame(() => {
+      el.style.transition = 'opacity 160ms ease, transform 160ms ease'
+      el.style.opacity = ''
+      el.style.transform = ''
+    })
+  }
+}
+
+function across(node: HTMLElement, item: HTMLElement, start: PointerEvent, onplace: (id: string, index: number) => void) {
+  const items = [...node.querySelectorAll<HTMLElement>('[data-item]')]
+  const home = items.map((el) => [el, el.nextSibling] as const)
+  const from = items.indexOf(item)
+  const others = items.filter((el) => el !== item)
+  const shown = () => [...node.querySelectorAll<HTMLElement>('[data-item]')]
+  let ghost: HTMLElement | null = null
+  let grab = [0, 0]
+  let pointer = [start.clientX, start.clientY]
+  let settled: number[] | null = null
+  let pending = -1
+  let timer = 0
+  const box = (el: HTMLElement) => {
+    const n = (el.offsetParent ?? node).getBoundingClientRect()
+    return { left: n.left + el.offsetLeft, top: n.top + el.offsetTop, width: el.offsetWidth, height: el.offsetHeight }
+  }
+  const move = (e: PointerEvent) => {
+    if (!e.buttons) return up()
+    pointer = [e.clientX, e.clientY]
+    if (!ghost) {
+      if (Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) <= 4) return
+      const r = item.getBoundingClientRect()
+      grab = [start.clientX - r.left, start.clientY - r.top]
+      ghost = item.cloneNode(true) as HTMLElement
+      ghost.removeAttribute('data-item')
+      ghost.classList.add('sort-ghost')
+      Object.assign(ghost.style, { position: 'fixed', zIndex: '60', margin: '0', pointerEvents: 'none', width: `${r.width}px` })
+      node.append(ghost)
+      node.setPointerCapture(e.pointerId)
+      item.classList.add('sort-slot')
+      document.documentElement.style.userSelect = 'none'
+      getSelection()?.removeAllRanges()
+    }
+    ghost.style.left = `${e.clientX - grab[0]}px`
+    ghost.style.top = `${e.clientY - grab[1] + 26}px`
+    if (settled && Math.hypot(e.clientX - settled[0], e.clientY - settled[1]) < 12) return
+    const index = slotAt(others.map(box), e.clientX, e.clientY)
+    if (index === pending) return
+    pending = index
+    clearTimeout(timer)
+    timer = window.setTimeout(() => {
+      pending = -1
+      if (shown().indexOf(item) === index) return
+      slide(node, () => node.insertBefore(item, others[index] ?? others.at(-1)!.nextSibling))
+      settled = pointer
+    }, 80)
+  }
+  const up = () => {
+    window.removeEventListener('pointermove', move)
+    window.removeEventListener('pointerup', up)
+    window.removeEventListener('pointercancel', up)
+    clearTimeout(timer)
+    if (!ghost) return
+    const to = shown().indexOf(item)
+    const r = item.getBoundingClientRect()
+    for (const el of items) {
+      el.style.transition = ''
+      el.style.transform = ''
+      el.style.opacity = ''
+    }
+    for (const [el, next] of [...home].reverse()) node.insertBefore(el, next)
+    document.documentElement.style.userSelect = ''
+    if (to !== from) onplace(item.dataset.item!, to)
+    swallowClick(node)
+    const g = ghost
+    g.style.transition = 'left 140ms ease, top 140ms ease, transform 140ms ease'
+    Object.assign(g.style, { left: `${r.left}px`, top: `${r.top}px`, transform: 'none' })
+    setTimeout(() => {
+      g.remove()
+      item.classList.remove('sort-slot')
+    }, 150)
+  }
+  window.addEventListener('pointermove', move)
+  window.addEventListener('pointerup', up)
+  window.addEventListener('pointercancel', up)
+}
+
 type Sortable = { enabled: boolean; onplace: (id: string, index: number) => void }
 
 export function sortable(node: HTMLElement, options: Sortable) {
@@ -87,6 +194,7 @@ export function sortable(node: HTMLElement, options: Sortable) {
     const target = event.target as HTMLElement
     const item = target.closest<HTMLElement>('[data-item]')
     if (!opts.enabled || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || !item || !node.contains(item) || target.closest('[data-keep]')) return
+    if (getComputedStyle(node).flexWrap === 'wrap') return across(node, item, event, (id, index) => opts.onplace(id, index))
     const items = [...node.querySelectorAll<HTMLElement>('[data-item]')]
     const from = items.indexOf(item)
     const row = getComputedStyle(node).flexDirection.startsWith('row')
@@ -130,9 +238,7 @@ export function sortable(node: HTMLElement, options: Sortable) {
         el.style.transform = ''
       }
       if (to !== from) opts.onplace(item.dataset.item!, to)
-      const swallow = (e: Event) => e.stopPropagation()
-      node.addEventListener('click', swallow, true)
-      setTimeout(() => node.removeEventListener('click', swallow, true))
+      swallowClick(node)
       requestAnimationFrame(() => items.forEach((el) => (el.style.transition = '')))
     }
     window.addEventListener('pointermove', move)

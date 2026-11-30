@@ -186,6 +186,30 @@ pre,
   white-space: nowrap;
 }
 
+.sort-ghost {
+  cursor: grabbing;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.5));
+  transform: rotate(-1.5deg);
+}
+
+.sort-ghost .btn {
+  background: var(--surface-5);
+  color: var(--text-strong);
+}
+
+.sort-slot {
+  border-radius: 4px;
+  background: var(--surface-2) !important;
+  box-shadow: none !important;
+  color: transparent !important;
+  outline: 1.5px dashed var(--accent);
+  outline-offset: -1.5px;
+}
+
+.sort-slot > * {
+  visibility: hidden;
+}
+
 .btn {
   display: inline-flex;
   align-items: center;
