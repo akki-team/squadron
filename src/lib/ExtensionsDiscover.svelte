@@ -8,14 +8,15 @@
   import Icon from './Icon.svelte'
   import { ui } from './actions.svelte'
   import { locale, t } from './i18n/index.svelte'
-  import { OFFICIAL, ownerOf, shownOf, type CatalogEntry, type Extension, type Source } from './extensions'
+  import { categoriesOf, categoryOf, OFFICIAL, ownerOf, shownOf, type CatalogEntry, type Category, type Extension, type Source } from './extensions'
   import { addSource, asks, brokenAccounts, catalog, extensions, install, loadCatalog, removeSource } from './extensions.svelte'
   import { attempt, brand, fromOf, named, nameOf, originOf, pendingOf, problemOf, rankOf, updateOf, work } from './extension-pages.svelte'
 
-  type Item = { id: string; name: string; source?: string; words: string; entry?: CatalogEntry; ext?: Extension }
+  type Item = { id: string; name: string; source?: string; words: string; kind: string; entry?: CatalogEntry; ext?: Extension }
 
   let query = $state('')
   let filter = $state('')
+  let kind = $state('')
   let dialog = $state<'sources' | 'repo' | null>(null)
   let menu = $state(false)
   let chosen = $state<CatalogEntry | null>(null)
@@ -25,16 +26,21 @@
 
   const sources = $derived<Source[]>(catalog.sources.length ? catalog.sources : [{ source: OFFICIAL, official: true }, ...extensions.sources.map((s) => ({ source: s, official: false }))])
   const entries = $derived(shownOf(catalog.entries ?? [], extensions.origins).filter((c) => !extensions.list.some((e) => e.id === c.id)))
+  const categories = $derived(categoriesOf(catalog.categories))
+  const known = $derived(categories.map((c) => c.id))
+  const FALLBACK = { theme: 'extensions.categoryTheme', forge: 'extensions.categoryForge', tools: 'extensions.categoryTools' } as const
+  const labelOf = (c: Category) => (c.name ? named(c.name) : c.id in FALLBACK ? t(FALLBACK[c.id as keyof typeof FALLBACK]) : c.id)
   const rank = (item: Item) => (item.ext ? rankOf(item.ext) : 3)
   const items = $derived<Item[]>(
     [
-      ...extensions.list.map((e) => ({ id: e.id, name: nameOf(e), source: originOf(e), ext: e, words: [nameOf(e), named(e.manifest?.description), e.id, originOf(e) ?? ''].join(' ') })),
-      ...entries.map((c) => ({ id: c.id, name: named(c.name), source: c.source, entry: c, words: [named(c.name), named(c.description), c.id, c.source].join(' ') })),
+      ...extensions.list.map((e) => ({ id: e.id, name: nameOf(e), source: originOf(e), kind: categoryOf(known, e.manifest?.category, e.manifest?.contributes), ext: e, words: [nameOf(e), named(e.manifest?.description), e.id, originOf(e) ?? ''].join(' ') })),
+      ...entries.map((c) => ({ id: c.id, name: named(c.name), source: c.source, kind: categoryOf(known, c.category, { forge: c.forge }), entry: c, words: [named(c.name), named(c.description), c.id, c.source].join(' ') })),
     ].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, locale())),
   )
   const keep = (item: Item, id: string) => !id || (id === 'installed' ? !!item.ext : id === 'discover' ? !item.ext : item.source === id)
   const needle = $derived(query.trim().toLowerCase())
-  const visible = $derived(items.filter((item) => keep(item, filter) && (!needle || item.words.toLowerCase().includes(needle))))
+  const visible = $derived(items.filter((item) => keep(item, filter) && (!kind || item.kind === kind) && (!needle || item.words.toLowerCase().includes(needle))))
+  const sections = $derived(categories.map((c) => ({ c, items: visible.filter((item) => item.kind === c.id) })).filter((s) => s.items.length))
   const countOf = (s: string) => (catalog.entries ?? []).filter((c) => c.source === s).length
 
   async function addFrom(event: SubmitEvent) {
@@ -107,6 +113,10 @@
     {#each sources.filter((s) => items.some((item) => item.source === s.source)) as s (s.source)}
       <button class="chip" aria-pressed={filter === s.source} onclick={() => (filter = s.source)}>{s.official ? '✓ ' : ''}{s.source}<span class="n">{items.filter((item) => item.source === s.source).length}</span></button>
     {/each}
+    <span class="gap" aria-hidden="true"></span>
+    {#each categories.filter((c) => items.some((item) => item.kind === c.id)) as c (c.id)}
+      <button class="chip" aria-pressed={kind === c.id} onclick={() => (kind = kind === c.id ? '' : c.id)}>{labelOf(c)}<span class="n">{items.filter((item) => item.kind === c.id && keep(item, filter)).length}</span></button>
+    {/each}
   </div>
 </div>
 
@@ -114,7 +124,9 @@
 {#if catalog.error}<p class="bad">{t('extensions.catalogError', { error: catalog.error })}</p>{/if}
 
 <div class="rows">
-  {#each visible as item (item.ext?.dir ?? item.id)}
+  {#each sections as section (section.c.id)}
+  <h3 class="section">{labelOf(section.c)}<span class="n">{section.items.length}</span></h3>
+  {#each section.items as item (item.ext?.dir ?? item.id)}
     {#if item.ext}
       {@const e = item.ext}
       {@const update = updateOf(e)}
@@ -163,6 +175,7 @@
         </span>
       </div>
     {/if}
+  {/each}
   {:else}
     <p class="empty">
       {needle ? t('extensions.noMatch', { query: query.trim() }) : filter !== 'installed' && !catalog.entries && !catalog.error ? t('extensions.catalogLoading') : filter === 'discover' ? t('extensions.allInstalled') : t('extensions.noneHere')}
@@ -399,6 +412,35 @@
     flex-direction: column;
     gap: 4px;
     margin-top: 6px;
+  }
+
+  .section {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin: 14px 2px 4px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-dim);
+  }
+
+  .section:first-child {
+    margin-top: 0;
+  }
+
+  .section .n {
+    font: 11.5px var(--mono);
+    text-transform: none;
+    color: var(--text-faint);
+  }
+
+  .gap {
+    width: 1px;
+    height: 16px;
+    margin: 0 4px;
+    background: var(--border-strong);
   }
 
   .row {
