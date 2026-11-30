@@ -1,6 +1,6 @@
 import { t, type Key } from './i18n/index.svelte'
 
-export type Action = 'newAgent' | 'jump' | 'kanban' | 'editor' | 'terminal' | 'diff' | 'quickOpen' | 'sidebar' | 'find' | 'interrupt' | 'back' | 'forward' | 'search' | 'projects' | 'quit'
+export type Action = 'newAgent' | 'jump' | 'kanban' | 'editor' | 'terminal' | 'diff' | 'quickOpen' | 'sidebar' | 'find' | 'interrupt' | 'back' | 'forward' | 'search' | 'projects' | 'dictate' | 'quit'
 
 export const ACTIONS: [Action, Key, string][] = [
   ['newAgent', 'common.newAgent', 'Ctrl+N'],
@@ -17,6 +17,7 @@ export const ACTIONS: [Action, Key, string][] = [
   ['forward', 'settings.actionForward', 'Alt+ArrowRight'],
   ['search', 'settings.actionSearch', 'Ctrl+Space'],
   ['projects', 'settings.actionProjects', 'Ctrl+P'],
+  ['dictate', 'settings.actionDictate', 'Ctrl+Shift+Space'],
   ['quit', 'settings.actionQuit', 'Ctrl+Q'],
 ]
 

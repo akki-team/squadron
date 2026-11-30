@@ -2,7 +2,7 @@
   import { markdown } from '@codemirror/lang-markdown'
   import { syntaxHighlighting, syntaxTree } from '@codemirror/language'
   import { languages } from '@codemirror/language-data'
-  import { Compartment, EditorState, Prec, Transaction, type Range } from '@codemirror/state'
+  import { Compartment, EditorState, Prec, StateEffect, StateField, Transaction, type Range } from '@codemirror/state'
   import { Decoration, EditorView, ViewPlugin, WidgetType, placeholder as hint, type DecorationSet, type ViewUpdate } from '@codemirror/view'
   import { classHighlighter } from '@lezer/highlight'
   import { minimalSetup } from 'codemirror'
@@ -46,6 +46,18 @@
     },
     { decorations: (plugin) => plugin.decorations },
   )
+
+  const markDictated = StateEffect.define<{ from: number; to: number }>()
+  const dictatedMark = Decoration.mark({ class: 'cm-dictated' })
+  const dictated = StateField.define<DecorationSet>({
+    create: () => Decoration.none,
+    update(marks, tr) {
+      marks = marks.map(tr.changes)
+      for (const change of tr.effects) if (change.is(markDictated)) marks = marks.update({ add: [dictatedMark.range(change.value.from, change.value.to)], sort: true })
+      return marks
+    },
+    provide: (field) => EditorView.decorations.from(field),
+  })
 
   const chips = new WeakMap<HTMLElement, ReturnType<typeof mount>>()
 
@@ -186,6 +198,7 @@
     onkeydown,
     onpaste,
     oncaret,
+    onfix,
     files = [],
   }: {
     value?: string
@@ -196,6 +209,7 @@
     onkeydown?: (event: KeyboardEvent) => void
     onpaste?: (event: ClipboardEvent) => void
     oncaret?: (caret: number) => void
+    onfix?: (word: { from: number; to: number; text: string; rect: { left: number; right: number; top: number } }) => void
     files?: string[]
   } = $props()
 
@@ -215,12 +229,26 @@
             EditorView.domEventHandlers({
               keydown: (event) => (onkeydown?.(event), event.defaultPrevented),
               paste: (event) => (onpaste?.(event), event.defaultPrevented),
+              dblclick: (event, view) => {
+                const pos = view.posAtCoords({ x: event.clientX, y: event.clientY })
+                if (pos === null || !onfix) return false
+                let inside = false as boolean
+                view.state.field(dictated).between(pos, pos, (from, to) => void (inside ||= from <= pos && pos <= to))
+                const word = inside && view.state.wordAt(pos)
+                if (!word) return false
+                const start = view.coordsAtPos(word.from)
+                const end = view.coordsAtPos(word.to, -1)
+                if (!start || !end) return false
+                requestAnimationFrame(() => onfix({ from: word.from, to: word.to, text: view.state.sliceDoc(word.from, word.to), rect: { left: start.left, right: end.right, top: Math.min(start.top, end.top) } }))
+                return false
+              },
             }),
           ),
           minimalSetup,
           markdown({ codeLanguages: languages, addKeymap: false }),
           syntaxHighlighting(classHighlighter),
           fences,
+          dictated,
           linkChips,
           EditorView.atomicRanges.of((view) => view.plugin(linkChips)?.decorations ?? Decoration.none),
           chipping.of(fileChips(files)),
@@ -269,6 +297,31 @@
     view.dispatch({ selection: { anchor: Math.min(from, end), head: Math.min(to, end) }, scrollIntoView: true })
   }
 
+  export function dictate(text: string) {
+    if (!view) return
+    const { from, to } = view.state.selection.main
+    const before = view.state.sliceDoc(Math.max(0, from - 1), from)
+    const after = view.state.sliceDoc(to, to + 1)
+    const lead = before && !/\s/.test(before) ? ' ' : ''
+    const insert = lead + text + (after && !/[\s.,;:!?)]/.test(after) ? ' ' : '')
+    const start = from + lead.length
+    view.dispatch({
+      changes: { from, to, insert },
+      selection: { anchor: from + insert.length },
+      effects: markDictated.of({ from: start, to: start + text.length }),
+      scrollIntoView: true,
+      userEvent: 'input.dictate',
+    })
+    view.focus()
+  }
+
+  export const slice = (from: number, to: number) => view?.state.sliceDoc(from, to) ?? ''
+
+  export function fix(from: number, to: number, text: string) {
+    view?.dispatch({ changes: { from, to, insert: text }, effects: markDictated.of({ from, to: from + text.length }), userEvent: 'input.fix' })
+    view?.focus()
+  }
+
   export function insert(text: string) {
     view?.dispatch(view.state.replaceSelection(text), { scrollIntoView: true, userEvent: 'input.paste' })
   }
@@ -309,6 +362,11 @@
   .composer-field :global(.cm-cursor) {
     margin-left: 0;
     border-left-color: var(--text);
+  }
+
+  .composer-field :global(.cm-dictated) {
+    text-decoration: underline dotted var(--text-faint);
+    text-underline-offset: 4px;
   }
 
   .composer-field :global(.cm-placeholder) {
