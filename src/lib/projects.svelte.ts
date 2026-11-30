@@ -35,7 +35,7 @@ type Tree = { groups: Group[]; projects: Project[] }
 
 export type Inspection = Project & { taken_by: string | null; near: string | null }
 
-export const projects = $state({ list: [] as Project[], groups: [] as Group[], current: localStorage.getItem('squadron.project') ?? '', overview: false, usage: false, board: false, pulls: false })
+export const projects = $state({ list: [] as Project[], groups: [] as Group[], current: localStorage.getItem('squadron.project') ?? '', overview: false, usage: false, page: null as string | null, board: false, pulls: false })
 
 $effect.root(() => {
   $effect(() => {
@@ -180,7 +180,8 @@ export async function showBoard() {
 }
 
 export function toggleUsage() {
-  projects.usage = !projects.usage
+  projects.usage = !projects.usage || !!projects.page
+  projects.page = null
   if (projects.usage) projects.overview = projects.board = projects.pulls = false
 }
 

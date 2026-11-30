@@ -1,6 +1,6 @@
 import type { Key } from './i18n/index.svelte'
 
-export type Slot = 'agent.info' | 'agent.tools' | 'agent.menu' | 'menu.squadron' | 'artifact.actions'
+export type Slot = 'agent.info' | 'agent.tools' | 'agent.menu' | 'menu.squadron' | 'artifact.actions' | 'header.pages'
 
 export type Arrangement = { order?: string[]; hidden?: string[] }
 
@@ -65,6 +65,11 @@ export const SLOTS: Record<Slot, { title: Key; hint: Key; items: [string, Key, K
       ['claude', 'agent.artifactShare', 'settings.itemClaudeHint'],
       ['slides', 'agent.artifactSlides', 'settings.itemSlidesHint'],
     ],
+  },
+  'header.pages': {
+    title: 'settings.slotPages',
+    hint: 'settings.slotPagesHint',
+    items: [],
   },
 }
 

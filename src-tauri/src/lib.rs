@@ -466,6 +466,11 @@ struct Config {
     ago_style: String,
     theme: String,
     usage: bool,
+    pages_mode: String,
+    pages_logos: bool,
+    pages_badges: bool,
+    pages_pins: u32,
+    pages_pinned: Vec<String>,
     background: bool,
     tour_offered: bool,
     dictation: dictation::Config,
@@ -532,6 +537,11 @@ impl Default for Config {
             ago_style: "days".into(),
             theme: String::new(),
             usage: true,
+            pages_mode: "button".into(),
+            pages_logos: true,
+            pages_badges: true,
+            pages_pins: 5,
+            pages_pinned: Vec::new(),
             background: false,
             tour_offered: false,
             dictation: Default::default(),
@@ -587,6 +597,12 @@ impl Settings {
         }
         if !["off", "fade", "down", "up"].contains(&config.chips_motion.as_str()) {
             return Err(format!("Unknown chip transition: {}", config.chips_motion));
+        }
+        if !["button", "last", "pinned"].contains(&config.pages_mode.as_str()) {
+            return Err(format!("Unknown extensions button: {}", config.pages_mode));
+        }
+        if ![3, 5, 8].contains(&config.pages_pins) {
+            return Err(format!("Unknown pinned limit: {}", config.pages_pins));
         }
         if ![2, 3, 5].contains(&config.chips_every) {
             return Err(format!("Unknown chip interval: {}", config.chips_every));

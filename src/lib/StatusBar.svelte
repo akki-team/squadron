@@ -150,7 +150,7 @@
   {/if}
   <span class="spacer"></span>
   {#if settings.usage}
-    <button class="limits" aria-pressed={projects.usage} title={t('stats.openTitle')} onclick={toggleUsage}>
+    <button class="limits" aria-pressed={projects.usage && !projects.page} title={t('stats.openTitle')} onclick={toggleUsage}>
       {@render limitsOf()}
       <Icon name="next" size={12} />
     </button>

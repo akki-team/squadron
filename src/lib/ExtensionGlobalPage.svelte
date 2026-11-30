@@ -1,0 +1,64 @@
+<script lang="ts">
+  import { ui } from './actions.svelte'
+  import ExtensionPanel from './ExtensionPanel.svelte'
+  import { text } from './extensions'
+  import { extensionItem, pagePanel } from './extensions.svelte'
+  import { locale, t } from './i18n/index.svelte'
+  import Icon from './Icon.svelte'
+  import PageIcon from './PageIcon.svelte'
+
+  let { key }: { key: string } = $props()
+
+  const item = $derived(extensionItem('header.pages', key))
+  const panel = $derived(pagePanel(key))
+</script>
+
+<main>
+  {#if item && panel}
+    <div class="top">
+      <div>
+        <h1><PageIcon {item} size={22} />{text(item.label, locale())}</h1>
+        {#if item.hint}<span class="sub">{text(item.hint, locale())}</span>{/if}
+      </div>
+      <button class="btn btn-ghost" onclick={() => (ui.settings = `ext:${item.extension}`)}><Icon name="gear" />{t('settings.title')}</button>
+    </div>
+    <ExtensionPanel {panel} bare />
+  {/if}
+</main>
+
+<style>
+  main {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-main);
+  }
+
+  .top {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 24px 32px 16px;
+  }
+
+  h1 {
+    margin: 0 0 4px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 22px;
+    font-weight: 700;
+  }
+
+  .sub {
+    font-size: 12.5px;
+    color: var(--text-dim);
+  }
+
+  .btn-ghost {
+    height: 32px;
+    gap: 6px;
+  }
+</style>

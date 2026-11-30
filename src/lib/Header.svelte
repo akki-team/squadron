@@ -10,6 +10,7 @@
   import { lastSettingsTab, ui, type SettingsTab } from './actions.svelte'
   import { detailOf, labelOf, shown, sortable } from './layout-slots.svelte'
   import { badgeOf, extensionItem, extensionWaits, runItem, waitCount } from './extensions.svelte'
+  import ExtensionPages from './ExtensionPages.svelte'
   import { hint, saveSettings, settings } from './settings.svelte'
   import { editProject, ordered, orderProjects, projects, toggleUsage } from './projects.svelte'
   import { showPulls } from './linked.svelte'
@@ -312,8 +313,9 @@
   </nav>
 
   <div class="end" data-tauri-drag-region bind:clientWidth={endWidth}>
+    <ExtensionPages />
     {#if settings.usage}
-      <button class="usebtn" aria-pressed={projects.usage} title={t('stats.openTitle')} onclick={toggleUsage}>
+      <button class="usebtn" aria-pressed={projects.usage && !projects.page} title={t('stats.openTitle')} onclick={toggleUsage}>
         <Icon name="usage" /><span class="prlabel">{t('stats.title')}</span>
       </button>
     {/if}

@@ -1,13 +1,14 @@
 import { agents, selected } from './agents.svelte'
 import { projects } from './projects.svelte'
 
-type View = { project: string; agent?: string; overview: boolean; usage?: boolean; board: boolean; pulls: boolean }
+type View = { project: string; agent?: string; overview: boolean; usage?: boolean; page?: string | null; board: boolean; pulls: boolean }
 
 const view = (): View => ({
   project: projects.current,
   agent: selected(projects.current)?.id,
   overview: projects.overview,
   usage: projects.usage,
+  page: projects.page,
   board: projects.board,
   pulls: projects.pulls,
 })
@@ -18,6 +19,7 @@ function restore(state: View) {
   if (projects.list.some((p) => p.path === state.project)) projects.current = state.project
   projects.overview = state.overview
   projects.usage = !!state.usage
+  projects.page = state.page ?? null
   projects.board = state.board
   projects.pulls = state.pulls
   if (agents.list.some((a) => a.id === state.agent && a.project === state.project)) agents.current[state.project] = state.agent!

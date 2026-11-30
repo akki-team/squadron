@@ -219,4 +219,5 @@ export default {
   updated: 'Updated',
   willAsk: 'Will ask for {list}',
   newAccessNote: { one: '{list} will ask for new access once updated: Squadron shows the request, as for any extension.', other: '{list} will ask for new access once updated: Squadron shows each request, as for any extension.' },
+  pageNeedsPanel: 'Item {item}: an item of header.pages opens one of the extension’s panels, with panel.open.',
 }

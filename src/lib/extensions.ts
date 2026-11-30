@@ -96,7 +96,7 @@ export type Item = ExtensionItem & { key: string; extension: string; allowed: bo
 
 export type Exposed = ExtensionTool & { extension: string; tool: string }
 
-export const EXTENSION_SLOTS: Slot[] = ['agent.tools', 'agent.menu', 'menu.squadron', 'artifact.actions']
+export const EXTENSION_SLOTS: Slot[] = ['agent.tools', 'agent.menu', 'menu.squadron', 'artifact.actions', 'header.pages']
 
 export const LOGO = 'logo'
 
@@ -147,6 +147,7 @@ function actionProblem(action: unknown, slot: Slot, wasm: boolean, panels: strin
   if (!isObject(action) || Object.keys(action).length !== 1) return ['extensions.badAction']
   const [kind, value] = Object.entries(action)[0]
   if (kind === 'artifact.share') return shareProblem(value, slot, wasm)
+  if (slot === 'header.pages' && kind !== 'panel.open') return ['extensions.pageNeedsPanel']
   if (typeof value !== 'string' || !value.trim()) return ['extensions.badAction']
   if (NEEDS_AGENT.includes(kind) && slot === 'menu.squadron') return ['extensions.needsAgent', { action: kind }]
   if (kind === 'terminal.run') return oneLine(value) ? null : ['extensions.badCommand']
@@ -402,7 +403,7 @@ export const spotlightOf = (extensions: Extension[]): Item[] =>
 
 export const keyedItem = (extensions: Extension[], keys: string) => (keys ? spotlightOf(extensions).find((i) => i.keys === keys) : undefined)
 
-export const needsAgent = (item: ExtensionItem) => NEEDS_AGENT.some((kind) => kind in item.action)
+export const needsAgent = (item: ExtensionItem) => item.slot !== 'header.pages' && NEEDS_AGENT.some((kind) => kind in item.action)
 
 export const toolsOf = (extensions: Extension[]): Exposed[] =>
   active(extensions).flatMap((m) =>
