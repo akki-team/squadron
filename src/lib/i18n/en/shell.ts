@@ -428,4 +428,9 @@ export default {
   pagesPin: 'Pin to the header',
   pagesUnpin: 'Unpin from the header',
   pagesPinFull: '{count} pinned at most',
+  pageWindow: 'Window',
+  pageWindowHint: 'Move this page to a window of its own',
+  pageOpenHere: 'Open here',
+  pageOpenHereHint: 'Open this page in its window next time',
+  pageBack: 'Back in Squadron',
 }

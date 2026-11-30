@@ -430,4 +430,9 @@ export default {
   pagesPin: 'Épingler dans l’en-tête',
   pagesUnpin: 'Désépingler de l’en-tête',
   pagesPinFull: '{count} épinglées au plus',
+  pageWindow: 'Fenêtre',
+  pageWindowHint: 'Déplacer cette page dans sa propre fenêtre',
+  pageOpenHere: 'Ouvrir ici',
+  pageOpenHereHint: 'Ouvrir cette page dans sa fenêtre la prochaine fois',
+  pageBack: 'Revenir dans Squadron',
 } satisfies Catalog['shell']

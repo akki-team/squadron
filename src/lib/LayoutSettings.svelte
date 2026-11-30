@@ -66,7 +66,7 @@
 
   function resetPages() {
     reset('header.pages')
-    patchSettings({ pages_mode: 'button', pages_logos: true, pages_badges: true, pages_pins: 5, pages_pinned: [] })
+    patchSettings({ pages_mode: 'button', pages_logos: true, pages_badges: true, pages_pins: 5, pages_pinned: [], pages_windowed: [] })
   }
 
   function back() {

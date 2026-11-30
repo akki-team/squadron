@@ -6,6 +6,7 @@
   import { boundsKey } from './lib/extensions'
   import type { Gesture, WindowState } from './lib/extensionWindows.svelte'
   import { t } from './lib/i18n/index.svelte'
+  import Icon from './lib/Icon.svelte'
 
   const me = getCurrentWindow()
   const query = new URLSearchParams(location.search)
@@ -99,6 +100,12 @@
 {#if shown}
   <SidePanel kind="extension:{extension}.{id}" title={shown.title} windowed onclose={() => me.close()}>
     {#snippet sub()}{t('extensions.panelOf', { name: shown!.owner })}{/snippet}
+    {#snippet actions()}
+      {#if shown?.item}
+        <label class="here" title={t('shell.pageOpenHereHint')}><input type="checkbox" class="switch" checked={shown.here} onchange={(e) => tell('here', { value: e.currentTarget.checked })} />{t('shell.pageOpenHere')}</label>
+        <button class="btn btn-ghost" onclick={() => tell('dock')}><Icon name="collapse" />{t('shell.pageBack')}</button>
+      {/if}
+    {/snippet}
     <iframe bind:this={frame} title={shown.title} src="{base}/{extension}/{shown.page}" sandbox="allow-scripts" referrerpolicy="no-referrer" class:loaded onload={() => (feed(), (loaded = true))}></iframe>
   </SidePanel>
 {/if}
@@ -114,5 +121,54 @@
 
   iframe.loaded {
     visibility: visible;
+  }
+
+  .here {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .btn-ghost {
+    height: 32px;
+    gap: 6px;
+  }
+
+  .switch {
+    appearance: none;
+    flex: none;
+    position: relative;
+    width: 32px;
+    height: 18px;
+    margin: 0;
+    border-radius: 999px;
+    background: var(--surface-5);
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+
+  .switch::before {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--text-dim);
+    transition: transform 0.15s;
+  }
+
+  .switch:checked {
+    background: var(--accent);
+  }
+
+  .switch:checked::before {
+    transform: translateX(14px);
+    background: var(--ink);
   }
 </style>

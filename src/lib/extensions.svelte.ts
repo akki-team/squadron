@@ -163,7 +163,10 @@ export async function runItem(item: Item, { project, agent }: Context) {
   }
 }
 
-export function openPage(key: string) {
+export async function openPage(key: string) {
+  const panel = pagePanel(key)
+  const windows = await import('./extensionWindows.svelte')
+  if (panel && (settings.pages_windowed.includes(key) || windows.windowOpen(panel))) return windows.openWindow(panel)
   projects.overview = projects.board = projects.pulls = false
   projects.usage = true
   projects.page = lastPage.key = key

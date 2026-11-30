@@ -5,6 +5,7 @@
   import { extensionItem, pagePanel } from './extensions.svelte'
   import { locale, t } from './i18n/index.svelte'
   import Icon from './Icon.svelte'
+  import { popOut } from './extensionWindows.svelte'
   import PageIcon from './PageIcon.svelte'
 
   let { key }: { key: string } = $props()
@@ -20,7 +21,10 @@
         <h1><PageIcon {item} size={22} />{text(item.label, locale())}</h1>
         {#if item.hint}<span class="sub">{text(item.hint, locale())}</span>{/if}
       </div>
-      <button class="btn btn-ghost" onclick={() => (ui.settings = `ext:${item.extension}`)}><Icon name="gear" />{t('settings.title')}</button>
+      <div class="acts">
+        <button class="btn btn-ghost" title={t('shell.pageWindowHint')} onclick={() => popOut(panel)}><Icon name="external" />{t('shell.pageWindow')}</button>
+        <button class="btn btn-ghost" onclick={() => (ui.settings = `ext:${item.extension}`)}><Icon name="gear" />{t('settings.title')}</button>
+      </div>
     </div>
     <ExtensionPanel {panel} bare />
   {/if}
@@ -55,6 +59,11 @@
   .sub {
     font-size: 12.5px;
     color: var(--text-dim);
+  }
+
+  .acts {
+    display: flex;
+    gap: 8px;
   }
 
   .btn-ghost {

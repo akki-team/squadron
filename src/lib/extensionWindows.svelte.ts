@@ -3,14 +3,16 @@ import { availableMonitors, getCurrentWindow } from '@tauri-apps/api/window'
 import { getAllWebviewWindows, WebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { find, shownAgent } from './agents.svelte'
 import { boundsKey, PAGE_THEME, panelsOf, text, windowOf, type OptionValue, type Panel } from './extensions'
-import { currentTheme, extensions, onPanelPost, panelClosed, panelMessage, setOption } from './extensions.svelte'
+import { currentTheme, extensionItems, extensions, onPanelPost, panelClosed, panelMessage, setOption } from './extensions.svelte'
+import { projects } from './projects.svelte'
+import { patchSettings, settings } from './settings.svelte'
 import { locale } from './i18n/index.svelte'
 
 export type Gesture = { focused: boolean; hovered: boolean; visible: boolean }
 
-export type WindowState = { title: string; owner: string; page: string; extension: string; panel: string; theme: Record<string, string>; options: unknown }
+export type WindowState = { title: string; owner: string; page: string; extension: string; panel: string; theme: Record<string, string>; options: unknown; item: string | null; here: boolean }
 
-type FromWindow = { label: string; kind: 'ready' | 'message' | 'option' | 'state' | 'closed'; gesture?: Gesture; message?: unknown; id?: string; value?: unknown }
+type FromWindow = { label: string; kind: 'ready' | 'message' | 'option' | 'state' | 'closed' | 'dock' | 'here'; gesture?: Gesture; message?: unknown; id?: string; value?: unknown }
 
 export const gestures: Record<string, Gesture & { extension: string }> = {}
 
@@ -18,7 +20,9 @@ const open = new Map<string, () => void>()
 
 const main = getCurrentWindow().label === 'main'
 
-const windowed = () => panelsOf(extensions.list).filter((p) => p.window)
+const itemOf = (panel: Panel) => extensionItems('header.pages').find((i) => i.extension === panel.extension && 'panel.open' in i.action && i.action['panel.open'] === panel.id)
+
+const windowed = () => panelsOf(extensions.list).filter((p) => p.window || itemOf(p))
 
 const panelOf = (label: string) => windowed().find((p) => windowOf(p) === label)
 
@@ -29,8 +33,11 @@ const ownerOf = (panel: Panel) => {
 
 function stateOf(panel: Panel): WindowState {
   const style = getComputedStyle(document.documentElement)
+  const item = itemOf(panel)
   return {
-    title: text(panel.title, locale()),
+    item: item?.key ?? null,
+    here: !!item && settings.pages_windowed.includes(item.key),
+    title: text(item?.label ?? panel.title, locale()),
     owner: ownerOf(panel),
     page: panel.page,
     extension: panel.extension,
@@ -75,6 +82,12 @@ export async function openWindow(panel: Panel) {
 
 export const windowOpen = (panel: Panel) => open.has(windowOf(panel))
 
+export async function popOut(panel: Panel) {
+  await openWindow(panel)
+  projects.usage = false
+  projects.page = null
+}
+
 function forget(label: string) {
   open.get(label)?.()
   open.delete(label)
@@ -102,6 +115,15 @@ if (main) {
       panelMessage(panel, (p.gesture?.visible && find(shownAgent() ?? '')) || null, p.message).catch(() => {})
     }
     if (p.kind === 'option' && typeof p.id === 'string') setOption(panel.extension, p.id, (p.value ?? null) as OptionValue | null).catch((err) => console.warn(err))
+    const item = itemOf(panel)
+    if (p.kind === 'here' && item) patchSettings({ pages_windowed: [...settings.pages_windowed.filter((k) => k !== item.key), ...(p.value ? [item.key] : [])] })
+    if (p.kind === 'dock' && item) {
+      if (settings.pages_windowed.includes(item.key)) patchSettings({ pages_windowed: settings.pages_windowed.filter((k) => k !== item.key) })
+      WebviewWindow.getByLabel(p.label).then((w) => w?.close())
+      projects.overview = projects.board = projects.pulls = false
+      Object.assign(projects, { usage: true, page: item.key })
+      raiseMain()
+    }
     if (p.kind === 'closed') {
       forget(p.label)
       panelClosed(panel)
@@ -122,6 +144,7 @@ if (main) {
     $effect(() => {
       currentTheme()
       void extensions.options
+      void settings.pages_windowed.length
       for (const panel of windowed()) {
         void extensions.options[panel.extension]
         if (open.has(windowOf(panel))) emitTo(windowOf(panel), 'extension-window-state', stateOf(panel)).catch(() => {})
