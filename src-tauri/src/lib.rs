@@ -2001,6 +2001,16 @@ fn extensions_list(extensions: State<extensions::Extensions>) -> extensions::Lis
 }
 
 #[tauri::command]
+async fn extensions_import(app: AppHandle, path: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<extensions::Extensions>()
+            .import(Path::new(&path))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 fn extensions_link(extensions: State<extensions::Extensions>, path: String) -> Result<(), String> {
     extensions.link(&path)
 }
@@ -2360,11 +2370,6 @@ async fn extensions_account_remove(
     })
     .await
     .map_err(|e| e.to_string())?
-}
-
-#[tauri::command]
-fn open_extensions_folder(extensions: State<extensions::Extensions>) -> Result<(), String> {
-    open_path(&extensions.dir)
 }
 
 #[tauri::command]
@@ -3383,7 +3388,7 @@ pub fn run() {
             extensions_set_skills,
             extensions_wasm_run,
             extensions_wasm_tool,
-            open_extensions_folder,
+            extensions_import,
             extensions_catalog,
             extensions_source_add,
             extensions_source_remove,
