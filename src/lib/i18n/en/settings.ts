@@ -253,6 +253,8 @@ export default {
   actionSearch: 'Search agents and conversations',
   actionProjects: 'Open the projects panel',
   actionQuit: 'Quit Squadron',
+  actionDictate: 'Dictate',
+  actionDictateHint: 'Hold to talk, release to insert at the cursor',
   keyShift: 'Shift',
   keyEscape: 'Escape',
   keySpace: 'Space',

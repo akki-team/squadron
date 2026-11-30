@@ -135,7 +135,6 @@ const tools: Record<string, (caller: Agent, args: Record<string, any>) => unknow
     const dir = String(args.worktree ?? '').trim().replace(/\/+$/, '')
     const home = projects.list.find((p) => p.path === caller.project)!
     if (
-      (options.mode === 'acceptEdits' || options.mode === 'auto') &&
       !(await askStart({
         caller: caller.name,
         from: { name: home.name, color: home.color },
@@ -151,7 +150,7 @@ const tools: Record<string, (caller: Agent, args: Record<string, any>) => unknow
         goal,
       }))
     )
-      return `The user refused to start this agent in ${options.mode} mode.`
+      throw new Error('The user refused to start this agent.')
     if (dir) await invoke('git_branch', { path: dir }).catch(() => {
       throw new Error(`${dir} is not a git checkout.`)
     })

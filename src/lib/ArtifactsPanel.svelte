@@ -152,6 +152,7 @@
 
   function message(e: MessageEvent) {
     if (!frame || e.source !== frame.contentWindow || !open || open.kind === 'doc') return
+    if (e.data?.squadron === 'open') return void invoke('open_link', { url: String(e.data.url) }).catch(() => {})
     if (e.data?.squadron === 'pick-off') pointing = false
     if (e.data?.squadron !== 'picked') return
     pointing = false

@@ -20,6 +20,7 @@
   import ThemeSettings from './ThemeSettings.svelte'
   import AgentSettings from './AgentSettings.svelte'
   import ShortcutSettings from './ShortcutSettings.svelte'
+  import DictationSettings from './DictationSettings.svelte'
   import McpServers from './McpServers.svelte'
   import SettingsSearch, { type Page } from './SettingsSearch.svelte'
   import { binding, label as keyLabel, pressed } from './shortcuts'
@@ -49,6 +50,7 @@
       'settings.groupTools',
       [
         ['claude', 'settings.tabClaude'],
+        ['dictation', 'dictation.tab'],
         ['plugins', 'settings.tabPlugins'],
         ['mcp', 'mcp.tab'],
         ['hosting', 'settings.tabHosting'],
@@ -232,6 +234,8 @@
       <McpServers />
     {:else if tab === 'shortcuts'}
       <ShortcutSettings />
+    {:else if tab === 'dictation'}
+      <DictationSettings />
     {:else if tab === 'preferences'}
       <PreferenceSettings />
     {:else if tab === 'theme'}

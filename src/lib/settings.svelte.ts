@@ -2,6 +2,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { emitTo } from '@tauri-apps/api/event'
 import { setLanguage, type Language } from './i18n/index.svelte'
 import { label, pressed, binding, type Action } from './shortcuts'
+import type { DictationConfig } from './dictation'
 import type { Follow } from './plugins'
 import type { Options } from './stream'
 
@@ -80,6 +81,7 @@ export type Config = {
   usage: boolean
   background: boolean
   tour_offered: boolean
+  dictation: DictationConfig
 }
 
 export type MergeMethod = 'merge' | 'squash' | 'rebase'
@@ -137,6 +139,7 @@ export const settings = $state<Config>({
   usage: true,
   background: false,
   tour_offered: false,
+  dictation: { engine: 'local', server_url: '', server_model: 'whisper-1', input: '', words: [], project_words: {} },
 })
 
 export const shortcut = (event: KeyboardEvent) => pressed(event, settings.keys)

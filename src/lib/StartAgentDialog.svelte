@@ -7,8 +7,15 @@
 
   const current = $derived(starts[0])
   const elsewhere = $derived(current && current.from.name !== current.to.name)
-  const modeName = $derived(current && t(current.mode === 'auto' ? 'settings.modeAuto' : 'settings.modeAcceptEdits'))
-  const modeHint = $derived(current && t(current.mode === 'auto' ? 'settings.modeAutoHint' : 'settings.modeAcceptEditsHint'))
+  const MODES = {
+    default: ['settings.modeDefault', 'settings.modeDefaultHint'],
+    plan: ['settings.modePlan', 'settings.modePlanHint'],
+    acceptEdits: ['settings.modeAcceptEdits', 'settings.modeAcceptEditsHint'],
+    auto: ['settings.modeAuto', 'settings.modeAutoHint'],
+  } as const
+  const modeName = $derived(current && t(MODES[current.mode][0]))
+  const modeHint = $derived(current && t(MODES[current.mode][1]))
+  const risky = $derived(current?.mode === 'acceptEdits' || current?.mode === 'auto')
   let dialog = $state<HTMLDialogElement>()
 
   $effect(() => {
@@ -37,17 +44,19 @@
         </div>
         <h1 id="start-title" class:unnamed={!current.name}>{current.name || t('shell.pilotStartUnnamed')}</h1>
         <div class="meta">
-          <span class="mode tone-{current.mode}">{modeName}</span>
+          <span class="mode tone-{current.mode}" title={modeHint}>{modeName}</span>
           {#if current.persona}<PersonaChip name={current.persona} />{/if}
           {#if current.card}<span class="chip"><Icon name="kanban" size={12} />{current.card}</span>{/if}
           <span class="chip">{modelLabel(current.model)} · {effortLabel(current.effort)}</span>
           {#if current.worktree}<span class="chip" title={current.worktree}><Icon name="branch" size={12} />{current.worktree.split('/').pop()}</span>{/if}
         </div>
       </div>
-      <div class="warn">
-        <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.5 20h19zM12 10v4.5M12 17.2v.3" /></svg>
-        <span><b>{modeName}.</b> {modeHint}.</span>
-      </div>
+      {#if risky}
+        <div class="warn">
+          <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.5 20h19zM12 10v4.5M12 17.2v.3" /></svg>
+          <span><b>{modeName}.</b> {modeHint}.</span>
+        </div>
+      {/if}
       <div class="sec">
         <span class="cap">{t('shell.pilotStartMessage')}</span>
         <div class="prompt">{current.prompt}</div>
@@ -190,6 +199,14 @@
 
   .mode.tone-acceptEdits {
     --tone: var(--mode-accept);
+  }
+
+  .mode.tone-plan {
+    --tone: var(--mode-plan);
+  }
+
+  .mode.tone-default {
+    --tone: var(--mode-default);
   }
 
   .chip {

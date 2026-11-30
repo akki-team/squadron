@@ -46,8 +46,9 @@ export const WINDOWS = ['floating', 'maximized', 'fullscreen'] as const
 export type ManifestPanel = { id: string; title: Text; page: string; window?: (typeof WINDOWS)[number] }
 
 export const OVERLAY_AREAS = ['window', 'header'] as const
+export const OVERLAY_LAYERS = ['above', 'behind'] as const
 
-export type ManifestOverlay = { page: string; area?: (typeof OVERLAY_AREAS)[number] }
+export type ManifestOverlay = { page: string; area?: (typeof OVERLAY_AREAS)[number]; layer?: (typeof OVERLAY_LAYERS)[number] }
 
 export type Overlay = ManifestOverlay & { extension: string }
 
@@ -79,6 +80,7 @@ export type Manifest = {
   name: Text
   description?: Text
   logo?: string
+  category?: string
   wasm?: string
   permissions?: Permissions
   contributes?: { args?: string[]; skills?: string[]; items?: ExtensionItem[]; tools?: ExtensionTool[]; secrets?: ExtensionSecret[]; accounts?: Accounts; panels?: ManifestPanel[]; settings?: Settings; theme?: Record<string, string>; overlay?: ManifestOverlay; forge?: Forge }
@@ -238,6 +240,7 @@ export function validate(raw: unknown, taken: string[] = []): { manifest?: Manif
   if (raw.squadron !== undefined && (typeof raw.squadron !== 'string' || !RANGE.test(raw.squadron))) problems.push(['extensions.badRange'])
   if (!isName(raw.name)) problems.push(['extensions.noName'])
   if (raw.description !== undefined && !isText(raw.description)) problems.push(['extensions.badDescription'])
+  if (raw.category !== undefined && !(typeof raw.category === 'string' && ID.test(raw.category))) problems.push(['extensions.badCategory'])
   const wasm = raw.wasm !== undefined
   if (wasm && !inside(raw.wasm, '.wasm')) problems.push(['extensions.badWasm'])
   if (raw.logo !== undefined && !(inside(raw.logo, '.svg') && !(raw.logo as string).split(/[\\/]/).some((p) => p.startsWith('.')))) problems.push(['extensions.badLogo'])
@@ -315,7 +318,7 @@ export function validate(raw: unknown, taken: string[] = []): { manifest?: Manif
     if (!isObject(theme) || Object.entries(theme).some(([k, v]) => !/^[a-z0-9-]+$/.test(k) || typeof v !== 'string' || !COLOR.test(v.trim())))
       problems.push(['extensions.badTheme'])
     const overlay = contributes.overlay
-    if (overlay !== undefined && !(isObject(overlay) && Object.keys(overlay).every((k) => k === 'page' || k === 'area') && inside(overlay.page, '.html') && (overlay.area === undefined || (OVERLAY_AREAS as readonly unknown[]).includes(overlay.area))))
+    if (overlay !== undefined && !(isObject(overlay) && Object.keys(overlay).every((k) => k === 'page' || k === 'area' || k === 'layer') && inside(overlay.page, '.html') && (overlay.area === undefined || (OVERLAY_AREAS as readonly unknown[]).includes(overlay.area)) && (overlay.layer === undefined || (OVERLAY_LAYERS as readonly unknown[]).includes(overlay.layer))))
       problems.push(['extensions.badOverlay'])
   }
   return problems.length ? { problems } : { manifest: raw as Manifest, problems }
@@ -434,6 +437,7 @@ export type CatalogEntry = {
   changelog?: Release[]
   forge?: { remotes: string[] }
   logo?: string
+  category?: string
   source: string
   official: boolean
 }
@@ -460,22 +464,42 @@ const SVG_DATA = /^data:image\/svg\+xml;base64,[A-Za-z0-9+/]+={0,2}$/
 const logoOf = (logo: unknown) => (typeof logo === 'string' && logo.length <= 90_000 && SVG_DATA.test(logo) ? logo : undefined)
 
 const pickOf = (e: Published & { versions?: unknown }, app: string) => {
-  const { id, name, description, repository, logo } = e
-  const list = Array.isArray(e.versions) ? e.versions.filter(isObject).map((v): unknown => ({ name, description, repository, logo, ...v, id })).filter(entryOf) : [e]
+  const { id, name, description, repository, logo, category } = e
+  const list = Array.isArray(e.versions) ? e.versions.filter(isObject).map((v): unknown => ({ name, description, repository, logo, category, ...v, id })).filter(entryOf) : [e]
   return list.sort((x, y) => (newer(x.version, y.version) ? -1 : 1)).find((r) => fits(r.squadron, app))
 }
 
-export function catalogOf(raw: unknown, app = ''): { entries: CatalogEntry[]; sources: Source[] } {
+export type Category = { id: string; name?: Text }
+
+export const CATEGORIES = ['theme', 'forge', 'tools'] as const
+
+const categoryEntryOf = (c: unknown): c is Required<Category> => isObject(c) && typeof c.id === 'string' && ID.test(c.id) && isText(c.name)
+
+export const categoriesOf = (listed: Category[]): Category[] => [...listed, ...CATEGORIES.filter((id) => !listed.some((c) => c.id === id)).map((id) => ({ id }))]
+
+export const categoryOf = (known: string[], declared: unknown, contributes?: { theme?: unknown; overlay?: unknown; forge?: unknown }) =>
+  typeof declared === 'string' && known.includes(declared)
+    ? declared
+    : (isObject(contributes?.theme) && Object.keys(contributes.theme).length) || contributes?.overlay
+      ? 'theme'
+      : contributes?.forge
+        ? 'forge'
+        : 'tools'
+
+export function catalogOf(raw: unknown, app = ''): { entries: CatalogEntry[]; sources: Source[]; categories: Category[] } {
   const entries: CatalogEntry[] = []
   const sources: Source[] = []
+  const categories: Category[] = []
   for (const s of Array.isArray(raw) ? raw : []) {
     if (!isObject(s) || typeof s.source !== 'string') continue
+    const listed = isObject(s.index) && Array.isArray(s.index.categories) ? s.index.categories.filter(categoryEntryOf) : []
+    categories.push(...listed.filter((c) => !categories.some((k) => k.id === c.id)).map(({ id, name }) => ({ id, name })))
     const official = s.official === true
     sources.push({ source: s.source, official, error: typeof s.error === 'string' ? s.error : undefined })
     const found = isObject(s.index) && Array.isArray(s.index.extensions) ? s.index.extensions.filter(entryOf) : []
     entries.push(...found.flatMap((e) => pickOf(e, app) ?? []).map((e) => ({ ...e, changelog: Array.isArray(e.changelog) ? e.changelog.filter(releaseOf) : undefined, logo: logoOf(e.logo), source: s.source as string, official })))
   }
-  return { entries, sources }
+  return { entries, sources, categories }
 }
 
 export const originOf = (origins: Record<string, string>, id: string) => origins[id] ?? OFFICIAL

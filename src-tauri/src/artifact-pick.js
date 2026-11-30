@@ -59,6 +59,14 @@
     true,
   )
 
+  addEventListener('click', (e) => {
+    if (on || e.defaultPrevented || e.button !== 0) return
+    const a = e.target instanceof Element ? e.target.closest('a[href]') : null
+    if (!(a instanceof HTMLAnchorElement) || !/^https?:$/.test(a.protocol) || a.origin === location.origin) return
+    e.preventDefault()
+    parent.postMessage({ squadron: 'open', url: a.href }, '*')
+  })
+
   for (const type of ['mousedown', 'mouseup', 'click', 'dblclick', 'submit']) {
     addEventListener(
       type,

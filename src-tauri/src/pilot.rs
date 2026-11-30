@@ -62,7 +62,7 @@ struct StartAgent {
     model: Option<String>,
     /// low, medium, high, xhigh or max. The user's default when left empty.
     effort: Option<String>,
-    /// default, plan, acceptEdits or auto. acceptEdits and auto need the user's confirmation.
+    /// default, plan, acceptEdits or auto. The user confirms every start in Squadron, whatever the mode.
     mode: Option<String>,
     /// Name of a Claude Code agent type the session runs as for its whole life, such as crew:architect: its prompt and tools replace the default ones, and its model and effort apply unless you give yours.
     agent: Option<String>,
@@ -434,7 +434,7 @@ impl Pilot {
         self.forward(&parts, "read_card", json!(args)).await
     }
 
-    /// Starts a new agent in Squadron, as the user would from the New agent dialog or from a Kanban card. With done_when, the agent keeps working until it is true. Its permission requests and questions go to the user.
+    /// Starts a new agent in Squadron, as the user would from the New agent dialog or from a Kanban card. With done_when, the agent keeps working until it is true. Squadron asks the user to confirm first, whatever the mode; a refusal returns an error. Its permission requests and questions go to the user.
     #[tool]
     async fn start_agent(
         &self,

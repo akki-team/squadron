@@ -964,6 +964,55 @@ fn extract(archive: &[u8], into: &Path) -> Result<(), String> {
     Ok(())
 }
 
+fn extract_zip(archive: &[u8], into: &Path) -> Result<(), String> {
+    use std::io::Read;
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(archive)).map_err(|e| e.to_string())?;
+    if zip.len() > MAX_FILES {
+        return Err("The archive is too large.".into());
+    }
+    std::fs::create_dir_all(into).map_err(|e| e.to_string())?;
+    let mut total = 0u64;
+    for i in 0..zip.len() {
+        let mut entry = zip.by_index(i).map_err(|e| e.to_string())?;
+        if entry.is_symlink() {
+            return Err("The archive holds a link or a special file.".into());
+        }
+        let path = entry
+            .enclosed_name()
+            .ok_or("The archive holds a path outside its folder.")?;
+        let file = into.join(path);
+        if entry.is_dir() {
+            std::fs::create_dir_all(&file).map_err(|e| e.to_string())?;
+            continue;
+        }
+        if let Some(parent) = file.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        let mut out = std::fs::File::create(&file).map_err(|e| e.to_string())?;
+        total += std::io::copy(&mut (&mut entry).take(MAX_UNPACKED - total + 1), &mut out)
+            .map_err(|e| e.to_string())?;
+        if total > MAX_UNPACKED {
+            return Err("The archive is too large.".into());
+        }
+    }
+    Ok(())
+}
+
+fn root_of(unpacked: &Path) -> Result<PathBuf, String> {
+    if unpacked.join("extension.json").is_file() {
+        return Ok(unpacked.to_path_buf());
+    }
+    let mut found = std::fs::read_dir(unpacked)
+        .map_err(|e| e.to_string())?
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.is_dir() && p.join("extension.json").is_file());
+    match (found.next(), found.next()) {
+        (Some(root), None) => Ok(root),
+        _ => Err("The archive holds no extension.json, at its root or in one folder.".into()),
+    }
+}
+
 impl Extensions {
     pub fn known_source(&self, source: &str) -> bool {
         source == OFFICIAL || self.choices().sources.iter().any(|s| s == source)
@@ -1021,10 +1070,44 @@ impl Extensions {
                 _ => Err(format!("The archive does not hold the extension {id}.")),
             }
         });
-        if let Err(e) = unpacked {
-            let _ = std::fs::remove_dir_all(&staging);
-            return Err(e);
+        let placed = unpacked.and_then(|()| self.place(&staging, id));
+        let _ = std::fs::remove_dir_all(&staging);
+        placed?;
+        let mut choices = self.choices();
+        choices.origins.insert(id.into(), source.into());
+        self.save(&choices)
+    }
+
+    pub fn import(&self, path: &Path) -> Result<String, String> {
+        if std::fs::metadata(path).map_err(|e| e.to_string())?.len() > MAX_ARCHIVE as u64 {
+            return Err("The archive is too large.".into());
         }
+        let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+        let staging = self.dir.join(format!(".staging-{}", uuid::Uuid::new_v4()));
+        let unpacked = if bytes.starts_with(b"PK\x03\x04") {
+            extract_zip(&bytes, &staging)
+        } else {
+            extract(&bytes, &staging)
+        };
+        let placed = unpacked.and_then(|()| root_of(&staging)).and_then(|root| {
+            let id = read(&root, false)
+                .manifest
+                .as_ref()
+                .and_then(|m| m["id"].as_str())
+                .filter(|id| valid_id(id))
+                .map(String::from)
+                .ok_or("The extension.json of the archive has no valid id.")?;
+            self.place(&root, &id).map(|()| id)
+        });
+        let _ = std::fs::remove_dir_all(&staging);
+        let id = placed?;
+        let mut choices = self.choices();
+        choices.origins.remove(&id);
+        self.save(&choices)?;
+        Ok(id)
+    }
+
+    fn place(&self, from: &Path, id: &str) -> Result<(), String> {
         let (target, old) = (
             self.dir.join(id),
             self.dir.join(format!(".old-{}", uuid::Uuid::new_v4())),
@@ -1032,15 +1115,12 @@ impl Extensions {
         if target.exists() {
             std::fs::rename(&target, &old).map_err(|e| e.to_string())?;
         }
-        if let Err(e) = std::fs::rename(&staging, &target) {
+        if let Err(e) = std::fs::rename(from, &target) {
             let _ = std::fs::rename(&old, &target);
-            let _ = std::fs::remove_dir_all(&staging);
             return Err(e.to_string());
         }
         let _ = std::fs::remove_dir_all(&old);
-        let mut choices = self.choices();
-        choices.origins.insert(id.into(), source.into());
-        self.save(&choices)
+        Ok(())
     }
 
     pub fn uninstall(&self, id: &str, keyring: Keyring) -> Result<(), String> {
@@ -1258,6 +1338,75 @@ mod tests {
     fn sum(bytes: &[u8]) -> String {
         use sha2::Digest;
         format!("{:x}", sha2::Sha256::digest(bytes))
+    }
+
+    fn zipped(entries: &[(&str, &[u8])]) -> Vec<u8> {
+        use std::io::Write;
+        let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        for (path, data) in entries {
+            zip.start_file(*path, zip::write::SimpleFileOptions::default())
+                .unwrap();
+            zip.write_all(data).unwrap();
+        }
+        zip.finish().unwrap().into_inner()
+    }
+
+    #[test]
+    fn imports_a_zip_or_tar_gz_from_disk_at_its_root_or_in_one_folder() {
+        let m = extensions();
+        let files = m.dir.parent().unwrap().join("files");
+        std::fs::create_dir_all(&files).unwrap();
+        let write = |name: &str, bytes: Vec<u8>| {
+            let path = files.join(name);
+            std::fs::write(&path, bytes).unwrap();
+            path
+        };
+
+        let nested = write(
+            "nested.zip",
+            zipped(&[
+                ("pika/extension.json", br#"{"id":"pika","version":"1"}"#),
+                ("pika/overlay.html", b"<p>"),
+                ("__MACOSX/pika/._overlay.html", b""),
+            ]),
+        );
+        assert_eq!(m.import(&nested).unwrap(), "pika");
+        assert!(m.dir.join("pika/overlay.html").is_file());
+
+        let flat = write(
+            "flat.tar.gz",
+            archive(
+                &[("extension.json", br#"{"id":"pika","version":"2"}"#)],
+                None,
+            ),
+        );
+        let mut choices = m.choices();
+        choices.origins.insert("pika".into(), "o/r".into());
+        m.save(&choices).unwrap();
+        assert_eq!(m.import(&flat).unwrap(), "pika");
+        assert!(!m.dir.join("pika/overlay.html").exists());
+        assert!(!m.list().origins.contains_key("pika"));
+
+        for (name, bytes) in [
+            ("none.zip", zipped(&[("readme.md", b"hi")])),
+            (
+                "bad-id.zip",
+                zipped(&[("extension.json", br#"{"id":"../x"}"#)]),
+            ),
+            (
+                "escape.zip",
+                zipped(&[("../extension.json", br#"{"id":"x"}"#)]),
+            ),
+            ("text.zip", b"not an archive".to_vec()),
+        ] {
+            assert!(m.import(&write(name, bytes)).is_err(), "{name}");
+        }
+        assert!(
+            std::fs::read_dir(&m.dir)
+                .unwrap()
+                .flatten()
+                .all(|e| !e.file_name().to_string_lossy().starts_with('.'))
+        );
     }
 
     #[test]

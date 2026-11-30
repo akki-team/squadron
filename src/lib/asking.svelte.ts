@@ -26,7 +26,7 @@ export type StartRequest = {
   from: Place
   to: Place
   name: string
-  mode: 'acceptEdits' | 'auto'
+  mode: 'default' | 'plan' | 'acceptEdits' | 'auto'
   persona?: string
   model: string
   effort: string

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { active, argsOf, catalogOf, fits, grantsOf, itemsOf, load, needsAgent, newer, OFFICIAL, overlayOf, ownerOf, panelOpening, panelsOf, shownOf, skillsOf, spotlightOf, updatesOf, themeOf, themesOf, toolsOf, validate } from './extensions'
+import { active, argsOf, catalogOf, categoriesOf, categoryOf, fits, grantsOf, itemsOf, load, needsAgent, newer, OFFICIAL, overlayOf, ownerOf, panelOpening, panelsOf, shownOf, skillsOf, spotlightOf, updatesOf, themeOf, themesOf, toolsOf, validate } from './extensions'
 
 const lando = {
   id: 'lando',
@@ -19,6 +19,22 @@ const lando = {
 const keys = (raw: unknown, taken?: string[]) => validate(raw, taken).problems.map(([key]) => key)
 
 describe('extensions', () => {
+  it('sorts extensions into the catalog categories, declared or derived, with the built-in ones as fallback', () => {
+    const index = { categories: [{ id: 'theme', name: { en: 'Themes' } }, { id: 'ai', name: { en: 'AI' } }, { id: 'BAD', name: { en: 'x' } }, { id: 'nameless' }], extensions: [] }
+    const { categories } = catalogOf([{ source: OFFICIAL, official: true, index }, { source: 'me/ext', official: false, index: { categories: [{ id: 'ai', name: { en: 'Other AI' } }] } }])
+    expect(categories).toEqual([{ id: 'theme', name: { en: 'Themes' } }, { id: 'ai', name: { en: 'AI' } }])
+    expect(categoriesOf(categories).map((c) => c.id)).toEqual(['theme', 'ai', 'forge', 'tools'])
+    const known = ['theme', 'ai', 'forge', 'tools']
+    expect(categoryOf(known, 'ai', { forge: {} })).toBe('ai')
+    expect(categoryOf(known, 'unknown', { overlay: { page: 'o.html' } })).toBe('theme')
+    expect(categoryOf(known, undefined, { theme: { accent: '#fff' } })).toBe('theme')
+    expect(categoryOf(known, undefined, { theme: {} })).toBe('tools')
+    expect(categoryOf(known, undefined, { forge: { remotes: [] } })).toBe('forge')
+    expect(categoryOf(known, undefined)).toBe('tools')
+    expect(keys({ ...lando, category: 'theme' })).toEqual([])
+    for (const category of ['Theme', '', 3]) expect(keys({ ...lando, category })).toEqual(['extensions.badCategory'])
+  })
+
   it('names the owner of a source on any forge', () => {
     expect(ownerOf('Jgrasp/squadron-jira')).toBe('Jgrasp')
     expect(ownerOf('https://github.com/me/ext')).toBe('me')
@@ -87,9 +103,10 @@ describe('extensions', () => {
   })
 
   it('accepts an overlay page inside the extension, over the window or the header', () => {
-    for (const overlay of [{ page: '../x.html' }, { page: 'fx.js' }, { page: 'fx.html', area: 'top' }, { page: 'fx.html', z: 99 }, 'fx.html'])
+    for (const overlay of [{ page: '../x.html' }, { page: 'fx.js' }, { page: 'fx.html', area: 'top' }, { page: 'fx.html', z: 99 }, { page: 'fx.html', layer: 'under' }, 'fx.html'])
       expect(keys({ ...lando, contributes: { overlay } })).toEqual(['extensions.badOverlay'])
     expect(keys({ ...lando, contributes: { overlay: { page: 'fx/snow.html', area: 'header' } } })).toEqual([])
+    expect(keys({ ...lando, contributes: { overlay: { page: 'fx/snow.html', area: 'header', layer: 'behind' } } })).toEqual([])
     const found = (dir: string, manifest: unknown) => ({ dir, linked: false, manifest, error: null })
     const snow = { ...lando, id: 'snow', contributes: { overlay: { page: 'snow.html' } } }
     const list = load([found('/m/lando', lando), found('/m/snow', snow)], [])
