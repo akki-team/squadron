@@ -46,8 +46,9 @@ export const WINDOWS = ['floating', 'maximized', 'fullscreen'] as const
 export type ManifestPanel = { id: string; title: Text; page: string; window?: (typeof WINDOWS)[number] }
 
 export const OVERLAY_AREAS = ['window', 'header'] as const
+export const OVERLAY_LAYERS = ['above', 'behind'] as const
 
-export type ManifestOverlay = { page: string; area?: (typeof OVERLAY_AREAS)[number] }
+export type ManifestOverlay = { page: string; area?: (typeof OVERLAY_AREAS)[number]; layer?: (typeof OVERLAY_LAYERS)[number] }
 
 export type Overlay = ManifestOverlay & { extension: string }
 
@@ -315,7 +316,7 @@ export function validate(raw: unknown, taken: string[] = []): { manifest?: Manif
     if (!isObject(theme) || Object.entries(theme).some(([k, v]) => !/^[a-z0-9-]+$/.test(k) || typeof v !== 'string' || !COLOR.test(v.trim())))
       problems.push(['extensions.badTheme'])
     const overlay = contributes.overlay
-    if (overlay !== undefined && !(isObject(overlay) && Object.keys(overlay).every((k) => k === 'page' || k === 'area') && inside(overlay.page, '.html') && (overlay.area === undefined || (OVERLAY_AREAS as readonly unknown[]).includes(overlay.area))))
+    if (overlay !== undefined && !(isObject(overlay) && Object.keys(overlay).every((k) => k === 'page' || k === 'area' || k === 'layer') && inside(overlay.page, '.html') && (overlay.area === undefined || (OVERLAY_AREAS as readonly unknown[]).includes(overlay.area)) && (overlay.layer === undefined || (OVERLAY_LAYERS as readonly unknown[]).includes(overlay.layer))))
       problems.push(['extensions.badOverlay'])
   }
   return problems.length ? { problems } : { manifest: raw as Manifest, problems }
