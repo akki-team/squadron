@@ -45,6 +45,12 @@ export const WINDOWS = ['floating', 'maximized', 'fullscreen'] as const
 
 export type ManifestPanel = { id: string; title: Text; page: string; window?: (typeof WINDOWS)[number] }
 
+export const OVERLAY_AREAS = ['window', 'header'] as const
+
+export type ManifestOverlay = { page: string; area?: (typeof OVERLAY_AREAS)[number] }
+
+export type Overlay = ManifestOverlay & { extension: string }
+
 export const PAGE_THEME = ['bg-main', 'surface-1', 'surface-2', 'surface-3', 'border', 'border-focus', 'text', 'text-strong', 'text-muted', 'text-dim', 'ink', 'accent', 'accent-link', 'ok-text', 'err-text', 'sans', 'mono']
 
 export const OPTION_KINDS = ['toggle', 'select', 'text', 'number'] as const
@@ -75,7 +81,7 @@ export type Manifest = {
   logo?: string
   wasm?: string
   permissions?: Permissions
-  contributes?: { args?: string[]; skills?: string[]; items?: ExtensionItem[]; tools?: ExtensionTool[]; secrets?: ExtensionSecret[]; accounts?: Accounts; panels?: ManifestPanel[]; settings?: Settings; theme?: Record<string, string>; forge?: Forge }
+  contributes?: { args?: string[]; skills?: string[]; items?: ExtensionItem[]; tools?: ExtensionTool[]; secrets?: ExtensionSecret[]; accounts?: Accounts; panels?: ManifestPanel[]; settings?: Settings; theme?: Record<string, string>; overlay?: ManifestOverlay; forge?: Forge }
 }
 
 export type Found = { dir: string; linked: boolean; manifest: unknown; error: string | null; logo?: string | null }
@@ -308,6 +314,9 @@ export function validate(raw: unknown, taken: string[] = []): { manifest?: Manif
     const theme = contributes.theme ?? {}
     if (!isObject(theme) || Object.entries(theme).some(([k, v]) => !/^[a-z0-9-]+$/.test(k) || typeof v !== 'string' || !COLOR.test(v.trim())))
       problems.push(['extensions.badTheme'])
+    const overlay = contributes.overlay
+    if (overlay !== undefined && !(isObject(overlay) && Object.keys(overlay).every((k) => k === 'page' || k === 'area') && inside(overlay.page, '.html') && (overlay.area === undefined || (OVERLAY_AREAS as readonly unknown[]).includes(overlay.area))))
+      problems.push(['extensions.badOverlay'])
   }
   return problems.length ? { problems } : { manifest: raw as Manifest, problems }
 }
@@ -503,6 +512,11 @@ export const updatesOf = (list: Extension[], entries: CatalogEntry[], origins: R
     return !!here && originOf(origins, c.id) === c.source && newer(c.version, here.version)
   })
 
-export const themesOf = (extensions: Extension[]) => active(extensions).filter((m) => Object.keys(m.manifest.contributes?.theme ?? {}).length)
+export const themesOf = (extensions: Extension[]) => active(extensions).filter((m) => Object.keys(m.manifest.contributes?.theme ?? {}).length || m.manifest.contributes?.overlay)
 
 export const themeOf = (extensions: Extension[], id: string) => themesOf(extensions).find((m) => m.id === id)?.manifest.contributes?.theme ?? {}
+
+export const overlayOf = (extensions: Extension[], id: string): Overlay | null => {
+  const overlay = themesOf(extensions).find((m) => m.id === id)?.manifest.contributes?.overlay
+  return overlay ? { ...overlay, extension: id } : null
+}

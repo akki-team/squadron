@@ -67,6 +67,7 @@ export default {
   badProjects: 'permissions.projects doit valoir ["read"].',
   badUsage: 'permissions.usage doit valoir ["read"].',
   badSecrets: 'contributes.secrets doit être une liste de { "id": "token", "label": { "en": "…" } }, chaque id une fois, avec un "url" facultatif en https://.',
+  badOverlay: 'contributes.overlay doit être { "page": "overlay.html" } avec une page dans le dossier de l’extension, et "area" valant "window" ou "header".',
   badPanels: 'contributes.panels doit être une liste de { "id": "…", "title": { "en": "…" }, "page": "panel/index.html" }, chaque id une fois, avec une page dans le dossier de l’extension.',
   panelOf: 'Extension {name}',
   unknownPanel: 'Élément {item} : l’extension n’a pas de panneau {panel}.',
