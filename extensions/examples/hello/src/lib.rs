@@ -17,6 +17,8 @@ fn show(count: u32) {
         ),
         64,
     );
+    let five = count > 0 && count % 5 == 0;
+    let _ = host::set_waiting("count", u32::from(five), Some(&format!("reached {count}")), None);
     host::panel_post("main", &format!(r#"{{"count":{count}}}"#));
 }
 

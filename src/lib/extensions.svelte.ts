@@ -13,7 +13,7 @@ import { ask, message } from './asking.svelte'
 import { notify } from './notify.svelte'
 import { errorText, locale, t } from './i18n/index.svelte'
 import { layout, setPanel } from './layout.svelte'
-import { active, AGENTS, EXEC_SECRETS, execOf, argsOf, PROJECTS, USAGE, ARGS, catalogOf, EXEC, SKILLS, skillsOf, type Source, grantsOf, itemsOf, keyedItem, spotlightOf, load, NET, panelsOf, promptOf, text, themeOf, overlayOf, toolsOf, updatesOf, type Account, type CatalogEntry, type Category, type OptionValue, type Found, type Item, type Extension, type Panel, type Text } from './extensions'
+import { active, AGENTS, EXTENSION_SLOTS, EXEC_SECRETS, execOf, argsOf, PROJECTS, USAGE, ARGS, catalogOf, EXEC, SKILLS, skillsOf, type Source, grantsOf, itemsOf, keyedItem, spotlightOf, load, NET, panelsOf, promptOf, text, themeOf, overlayOf, toolsOf, updatesOf, type Account, type CatalogEntry, type Category, type OptionValue, type Found, type Item, type Extension, type Panel, type Text } from './extensions'
 import type { Slot } from './slots'
 import { workdir, type Agent } from './stream'
 import { waitingKind } from './activity'
@@ -21,13 +21,19 @@ import { type as typeInTerminal } from './terminals.svelte'
 import { settings } from './settings.svelte'
 import { revealFile } from './editor.svelte'
 
-export const extensions = $state({ list: [] as Extension[], sources: [] as string[], origins: {} as Record<string, string>, accounts: {} as Record<string, Account[]>, options: {} as Record<string, Record<string, OptionValue>>, errors: {} as Record<string, string>, unloaded: [] as string[], shown: {} as Record<string, { badge?: string | null; label?: string | null; vignette?: { html: string; width: number } | null }> })
+export const extensions = $state({ list: [] as Extension[], sources: [] as string[], origins: {} as Record<string, string>, accounts: {} as Record<string, Account[]>, options: {} as Record<string, Record<string, OptionValue>>, errors: {} as Record<string, string>, unloaded: [] as string[], shown: {} as Record<string, { badge?: string | null; label?: string | null; vignette?: { html: string; width: number } | null; waiting?: Waiting | null }> })
+
+type Waiting = { count: number; detail: string; project: string | null }
 
 export const shownLabel = (key: string) => extensions.shown[key]?.label
 
 export const badgeOf = (key: string) => extensions.shown[key]?.badge
 
 export const vignetteOf = (key: string) => extensions.shown[key]?.vignette
+
+export const extensionWaits = () => EXTENSION_SLOTS.flatMap((slot) => itemsOf(extensions.list, slot)).flatMap((item) => (extensions.shown[item.key]?.waiting ? [{ item, ...extensions.shown[item.key].waiting! }] : []))
+
+export const waitCount = (project?: string) => extensionWaits().reduce((n, w) => n + (project === undefined || w.project === project ? w.count : 0), 0)
 
 const info = (agent: Agent) => ({ id: agent.id, name: agent.name, project: agent.project, dir: workdir(agent) })
 
@@ -343,6 +349,11 @@ listen<{ extension: string; call: string; [key: string]: unknown }>('extensions-
   if (p.call === 'set-badge' || p.call === 'set-label') {
     const key = `${p.extension}.${p.item}`
     extensions.shown[key] = { ...extensions.shown[key], [p.call === 'set-badge' ? 'badge' : 'label']: (p.value as string | null) ?? null }
+  }
+  if (p.call === 'set-waiting') {
+    const key = `${p.extension}.${p.item}`
+    const count = Number(p.count)
+    extensions.shown[key] = { ...extensions.shown[key], waiting: count ? { count, detail: String(p.detail ?? ''), project: (p.project as string | null) ?? null } : null }
   }
   if (p.call === 'set-vignette') {
     const key = `${p.extension}.${p.item}`

@@ -158,6 +158,8 @@ interface host {
   set-label: func(item: string, label: option<string>);
   /// Draws `html` in place of the badge of one of the extension's buttons, 18 px high and `width` px wide, 1 to 120, or removes it when `html` is empty. HTML and CSS only, 16 KB at most: no script, no network, no click, images and fonts as `data:` URLs. The page gets the variables of extension pages and replaces the one drawn before. Since 1.20.0.
   set-vignette: func(item: string, html: string, width: u32) -> result<_, string>;
+  /// Says that `count` things wait for the user behind one of the extension's items, or that nothing does when `count` is 0. They add to the count of the Overview tab and get a row in the Overview, with `detail`, one line of 60 characters at most, and a button that runs the item. With `project`, the path of a project, they also add to that project's tab, which rings like a project with a waiting agent. Since 1.20.0.
+  set-waiting: func(item: string, count: u32, detail: option<string>, project: option<string>) -> result<_, string>;
   /// The extension's own storage, kept across restarts.
   state-get: func(key: string) -> option<string>;
   state-set: func(key: string, value: option<string>);

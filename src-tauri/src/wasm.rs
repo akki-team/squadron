@@ -50,6 +50,7 @@ const POOL: usize = 4;
 const MAX_TOOL_IMAGE: u64 = 5 << 20;
 const MAX_TOOL_FILES: u64 = 20 << 20;
 const MAX_VIGNETTE: usize = 16 << 10;
+const MAX_DETAIL: usize = 60;
 const TOOL_FILES: usize = 8;
 const AUTHORIZE: Duration = Duration::from_secs(300);
 const POLLED: [&str; 3] = ["lists", "runs", "pull"];
@@ -705,6 +706,28 @@ impl squadron::api::host::Host for Host {
         self.tell(
             "set-vignette",
             json!({"item": item, "html": html, "width": width}),
+        );
+        Ok(())
+    }
+
+    fn set_waiting(
+        &mut self,
+        item: String,
+        count: u32,
+        detail: Option<String>,
+        project: Option<String>,
+    ) -> Result<(), String> {
+        if detail
+            .as_ref()
+            .is_some_and(|d| d.chars().count() > MAX_DETAIL || d.contains(['\n', '\r']))
+        {
+            return Err(format!(
+                "A waiting detail is one line of {MAX_DETAIL} characters at most."
+            ));
+        }
+        self.tell(
+            "set-waiting",
+            json!({"item": item, "count": count, "detail": detail, "project": project}),
         );
         Ok(())
     }
@@ -3407,6 +3430,31 @@ mod tests {
             (Some("<b>3</b>"), Some(40))
         );
         assert_eq!(told[1]["html"], "");
+    }
+
+    #[test]
+    fn says_what_waits_with_a_one_line_detail() {
+        use squadron::api::host::Host as _;
+        let (mut host, told) = self::host(&[], |_, _| Ok(Value::Null));
+        host.set_waiting("mail".into(), 3, Some("to sort".into()), None)
+            .unwrap();
+        host.set_waiting("mail".into(), 0, None, Some("/p/app".into()))
+            .unwrap();
+        assert!(
+            host.set_waiting("mail".into(), 1, Some("a\nb".into()), None)
+                .is_err()
+        );
+        assert!(
+            host.set_waiting("mail".into(), 1, Some("x".repeat(MAX_DETAIL + 1)), None)
+                .is_err()
+        );
+        let told = told.lock().unwrap();
+        assert_eq!(told.len(), 2);
+        assert_eq!(
+            (told[0]["count"].as_u64(), told[0]["detail"].as_str()),
+            (Some(3), Some("to sort"))
+        );
+        assert_eq!(told[1]["project"], "/p/app");
     }
 
     #[test]
