@@ -1,5 +1,10 @@
 # Nouveautés
 
+## 0.71.0 · 2026-11-30
+
+### Agents
+- Quand un agent lance un agent sur un autre projet, ouvrir ce projet affiche la conversation du nouvel agent.
+
 ## 0.70.0 · 2026-11-30
 
 ### Zone de saisie

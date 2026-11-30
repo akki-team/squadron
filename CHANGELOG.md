@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.71.0 · 2026-11-30
+
+### Agents
+- When an agent starts an agent on another project, opening that project shows the new agent's conversation.
+
 ## 0.70.0 · 2026-11-30
 
 ### Composer
