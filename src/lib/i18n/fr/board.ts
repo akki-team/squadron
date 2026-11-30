@@ -149,7 +149,7 @@ export default {
   dossierNone: 'Pas encore de dossier',
   dossierUpdate: 'Mettre à jour',
   dossierWrite: 'L’écrire',
-  dossierTally: '{done} faits · {failing} en échec · {open} ouverts',
+  dossierTally: 'faits {done} · en échec {failing} · ouverts {open}',
   dossierState: 'État',
   dossierNext: 'Suite',
   dossierDecisions: 'Décisions',

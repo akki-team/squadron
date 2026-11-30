@@ -147,7 +147,7 @@ export default {
   dossierNone: 'No dossier yet',
   dossierUpdate: 'Update',
   dossierWrite: 'Write it',
-  dossierTally: '{done} done · {failing} failing · {open} open',
+  dossierTally: 'done {done} · failing {failing} · open {open}',
   dossierState: 'State',
   dossierNext: 'Next',
   dossierDecisions: 'Decisions',

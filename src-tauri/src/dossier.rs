@@ -62,6 +62,8 @@ const DROP: [&str; 12] = [
 
 const MAX_INPUT: usize = 150_000;
 
+pub const BRIEFING: &str = "You continue the Kanban task ";
+
 fn keep_for(tool: &str) -> usize {
     match tool {
         "Bash" => 1500,
@@ -100,6 +102,15 @@ fn text_of(content: &Value) -> String {
     }
 }
 
+fn own(text: &str) -> &str {
+    if !text.starts_with(BRIEFING) {
+        return text;
+    }
+    text.split_once("# The user now says\n\n")
+        .map(|(_, said)| said)
+        .unwrap_or("")
+}
+
 pub fn condense(jsonl: &str) -> String {
     let mut tools: HashMap<String, String> = HashMap::new();
     let mut lines = Vec::new();
@@ -113,14 +124,14 @@ pub fn condense(jsonl: &str) -> String {
         let content = &event["message"]["content"];
         match event["type"].as_str() {
             Some("user") => match content {
-                Value::String(s) if !s.starts_with('<') => lines.push(format!("USER: {s}")),
+                Value::String(s) if !s.starts_with('<') => lines.push(format!("USER: {}", own(s))),
                 Value::Array(blocks) => {
                     for b in blocks {
                         match b["type"].as_str() {
                             Some("text") => {
                                 let t = b["text"].as_str().unwrap_or_default();
                                 if !t.starts_with('<') {
-                                    lines.push(format!("USER: {t}"));
+                                    lines.push(format!("USER: {}", own(t)));
                                 }
                             }
                             Some("tool_result") => {
@@ -330,6 +341,17 @@ mod tests {
             text,
             "USER: Fix the VAT rounding\nASSISTANT: Reading the totals.\nTOOL Read: src/totals.ts\nTOOL Bash: pnpm test\nTOOL Bash: git push\nRESULT: 37 passed, 3 failed\nRESULT (error): rejected"
         );
+    }
+
+    #[test]
+    fn keeps_only_the_user_words_of_a_resume_briefing() {
+        let said = format!(
+            "{BRIEFING}\"T\" in a fresh session\n\n# Dossier\nDecisions:\n- (agent) x\n\n# The user now says\n\nGo on"
+        );
+        let text = condense(&line(
+            serde_json::json!({"type": "user", "message": {"content": said}}),
+        ));
+        assert_eq!(text, "USER: Go on");
     }
 
     #[test]
