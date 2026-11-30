@@ -17,7 +17,7 @@ export type ExtensionAction =
   | { 'panel.open': string }
   | { 'artifact.share': ShareAction }
 
-export type ExtensionItem = { slot: Slot; id: string; label: Text; hint?: Text; icon?: string; action: ExtensionAction; words?: string[]; spotlight?: boolean }
+export type ExtensionItem = { slot: Slot; id: string; label: Text; hint?: Text; icon?: string; action: ExtensionAction; words?: string[]; spotlight?: boolean; keys?: string }
 
 export type ExtensionTool = { name: string; description: string; command?: string; input?: Record<string, unknown> }
 
@@ -124,6 +124,8 @@ const isName = (v: unknown): v is Text => isText(v) && Object.values(v).every((s
 
 export const text = (value: Text, locale: Locale) => value[locale] || value.en
 
+export const promptOf = (value: string, agent: { id: string; dir: string }) => value.replaceAll('{agent.id}', agent.id).replaceAll('{agent.dir}', agent.dir)
+
 const inside = (path: unknown, extension: string) =>
   typeof path === 'string' && path.endsWith(extension) && !path.startsWith('/') && !path.split(/[\\/]/).some((p) => !p || p === '..')
 
@@ -227,8 +229,21 @@ function accountsOk(value: unknown) {
 
 const PROGRAM = /^[\w.+-]+$/
 
-const execOk = (p: unknown) =>
-  typeof p === 'string' ? PROGRAM.test(p) : isObject(p) && typeof p.program === 'string' && PROGRAM.test(p.program) && (p.secrets === undefined || typeof p.secrets === 'boolean')
+const MODIFIERS = ['Ctrl', 'Alt', 'Shift', 'Meta']
+
+export const keysOk = (v: unknown) => {
+  if (typeof v !== 'string') return false
+  const parts = v.split('+')
+  const key = parts.pop()!
+  const order = parts.map((p) => MODIFIERS.indexOf(p))
+  if (!/^(\S|F\d{1,2}|Space|Enter|Tab|Backspace|Delete|Insert|Home|End|PageUp|PageDown|Arrow(Up|Down|Left|Right))$/.test(key) || /[a-z]/.test(key.length === 1 ? key : '')) return false
+  if (order.some((o, i) => o < 0 || (i && o <= order[i - 1]))) return false
+  return /^F([1-9]|1\d|2[0-4])$/.test(key) || order.some((o) => o !== 2)
+}
+
+const programOk = (p: unknown) => typeof p === 'string' && (PROGRAM.test(p) || (p.startsWith('./') && p.slice(2).split('/').every((s) => PROGRAM.test(s) && s !== '.' && s !== '..')))
+
+const execOk = (p: unknown) => (typeof p === 'string' ? programOk(p) : isObject(p) && programOk(p.program) && (p.secrets === undefined || typeof p.secrets === 'boolean'))
 
 export function validate(raw: unknown, taken: string[] = []): { manifest?: Manifest; problems: Problem[] } {
   if (!isObject(raw)) return { problems: [['extensions.notObject']] }
@@ -286,6 +301,7 @@ export function validate(raw: unknown, taken: string[] = []): { manifest?: Manif
         if (item.icon !== undefined && item.icon !== LOGO && !ICONS.includes(item.icon as string)) problems.push(['extensions.badIcon', { ...at, icons: [...ICONS, LOGO].join(', ') }])
         if (item.words !== undefined && (!Array.isArray(item.words) || !item.words.every(oneLine))) problems.push(['extensions.badWords', at])
         if (item.spotlight !== undefined && typeof item.spotlight !== 'boolean') problems.push(['extensions.badSpotlight', at])
+        if (item.keys !== undefined && (!keysOk(item.keys) || item.slot === 'artifact.actions')) problems.push(['extensions.badKeys', at])
         const wrong = actionProblem(item.action, item.slot as Slot, wasm, panelIds)
         if (wrong) problems.push([wrong[0], { ...at, ...wrong[1] }])
       })
@@ -383,6 +399,8 @@ export const spotlightOf = (extensions: Extension[]): Item[] =>
   EXTENSION_SLOTS.filter((slot) => slot !== 'artifact.actions')
     .flatMap((slot) => itemsOf(extensions, slot))
     .filter((i) => i.spotlight !== false)
+
+export const keyedItem = (extensions: Extension[], keys: string) => (keys ? spotlightOf(extensions).find((i) => i.keys === keys) : undefined)
 
 export const needsAgent = (item: ExtensionItem) => NEEDS_AGENT.some((kind) => kind in item.action)
 

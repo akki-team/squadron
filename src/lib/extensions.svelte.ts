@@ -13,18 +13,21 @@ import { ask, message } from './asking.svelte'
 import { notify } from './notify.svelte'
 import { errorText, locale, t } from './i18n/index.svelte'
 import { layout, setPanel } from './layout.svelte'
-import { active, AGENTS, EXEC_SECRETS, execOf, argsOf, PROJECTS, USAGE, ARGS, catalogOf, EXEC, SKILLS, skillsOf, type Source, grantsOf, itemsOf, spotlightOf, load, NET, panelsOf, text, themeOf, overlayOf, toolsOf, updatesOf, type Account, type CatalogEntry, type Category, type OptionValue, type Found, type Item, type Extension, type Panel, type Text } from './extensions'
+import { active, AGENTS, EXEC_SECRETS, execOf, argsOf, PROJECTS, USAGE, ARGS, catalogOf, EXEC, SKILLS, skillsOf, type Source, grantsOf, itemsOf, keyedItem, spotlightOf, load, NET, panelsOf, promptOf, text, themeOf, overlayOf, toolsOf, updatesOf, type Account, type CatalogEntry, type Category, type OptionValue, type Found, type Item, type Extension, type Panel, type Text } from './extensions'
 import type { Slot } from './slots'
 import { workdir, type Agent } from './stream'
 import { waitingKind } from './activity'
 import { type as typeInTerminal } from './terminals.svelte'
 import { settings } from './settings.svelte'
+import { revealFile } from './editor.svelte'
 
-export const extensions = $state({ list: [] as Extension[], sources: [] as string[], origins: {} as Record<string, string>, accounts: {} as Record<string, Account[]>, options: {} as Record<string, Record<string, OptionValue>>, errors: {} as Record<string, string>, unloaded: [] as string[], shown: {} as Record<string, { badge?: string | null; label?: string | null }> })
+export const extensions = $state({ list: [] as Extension[], sources: [] as string[], origins: {} as Record<string, string>, accounts: {} as Record<string, Account[]>, options: {} as Record<string, Record<string, OptionValue>>, errors: {} as Record<string, string>, unloaded: [] as string[], shown: {} as Record<string, { badge?: string | null; label?: string | null; vignette?: { html: string; width: number } | null }> })
 
 export const shownLabel = (key: string) => extensions.shown[key]?.label
 
 export const badgeOf = (key: string) => extensions.shown[key]?.badge
+
+export const vignetteOf = (key: string) => extensions.shown[key]?.vignette
 
 const info = (agent: Agent) => ({ id: agent.id, name: agent.name, project: agent.project, dir: workdir(agent) })
 
@@ -122,6 +125,8 @@ export const extensionItems = (slot: Slot) => itemsOf(extensions.list, slot)
 
 export const spotlightItems = () => spotlightOf(extensions.list)
 
+export const itemForKeys = (keys: string) => keyedItem(extensions.list, keys)
+
 export const shareTool = (extension: string, tool: string, input: unknown, agent: Agent) =>
   invoke<string>('extensions_wasm_tool', { id: extension, name: tool, input: JSON.stringify(input), agent: info(agent) })
 
@@ -141,7 +146,7 @@ export async function runItem(item: Item, { project, agent }: Context) {
   if ('run' in action)
     return invoke('extensions_wasm_run', { id: item.extension, action: action.run, agent: agent && info(agent) }).catch((e) => message(errorText(e), { kind: 'error', title: item.extension }))
   if (!agent || 'artifact.share' in action) return
-  if ('prompt.insert' in action) pointed[agent.id] = [...(pointed[agent.id] ?? []), action['prompt.insert']]
+  if ('prompt.insert' in action) pointed[agent.id] = [...(pointed[agent.id] ?? []), promptOf(action['prompt.insert'], info(agent))]
   else {
     const extension = extensions.list.find((m) => m.id === item.extension)
     if (!item.allowed && !(extension && (await requestApproval(extension)))) return
@@ -339,9 +344,14 @@ listen<{ extension: string; call: string; [key: string]: unknown }>('extensions-
     const key = `${p.extension}.${p.item}`
     extensions.shown[key] = { ...extensions.shown[key], [p.call === 'set-badge' ? 'badge' : 'label']: (p.value as string | null) ?? null }
   }
+  if (p.call === 'set-vignette') {
+    const key = `${p.extension}.${p.item}`
+    extensions.shown[key] = { ...extensions.shown[key], vignette: p.html ? { html: String(p.html), width: Number(p.width) } : null }
+  }
   if ((p.call === 'agents' || p.call === 'archive-agent') && getCurrentWindow().label === 'main') answerHost(String(p.reply), p.call, String(p.agent))
   if (p.call === 'insert-prompt' && String(p.agent) !== shownAgent()) console.warn(`${p.extension}: insert-prompt only reaches the agent on screen`)
   if (p.call === 'insert-prompt' && find(String(p.agent)) && String(p.agent) === shownAgent()) pointed[String(p.agent)] = [...(pointed[String(p.agent)] ?? []), String(p.text)]
+  if (p.call === 'open-in-editor' && getCurrentWindow().label === 'main') openInEditor(p.extension, String(p.agent), String(p.path), (p.line as number | null) ?? undefined)
   if (p.call === 'open-account' && getCurrentWindow().label === 'main') openAccountForm(p.extension, String(p.form), (p.account as string | null) ?? null, (p.values as Record<string, string>) ?? {})
   if (p.call === 'open-link' && getCurrentWindow().label === 'main') invoke('open_link', { url: String(p.url) }).catch(() => {})
   if (p.call === 'authorized' && getCurrentWindow().label === 'main') invoke('extensions_wasm_event', { id: p.extension, name: 'account.authorized', agent: null, data: String(p.data) }).catch(() => {})
@@ -350,6 +360,12 @@ listen<{ extension: string; call: string; [key: string]: unknown }>('extensions-
   if (p.call === 'set-agent-chips' && getCurrentWindow().label === 'main') setChips(p.extension, String(p.agent), String(p.chips))
   if (p.call === 'notify') await notify('extensions', String(p.title), String(p.body), { settings: `ext:${p.extension}` })
 })
+
+function openInEditor(extension: string, id: string, path: string, line?: number) {
+  const agent = find(id)
+  if (!agent || agent.id !== shownAgent()) return console.warn(`${extension}: open-in-editor only opens in the project of the agent on screen`)
+  revealFile(agent.project, path, line)
+}
 
 function setChips(extension: string, id: string, json: string) {
   const agent = find(id)

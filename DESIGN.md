@@ -228,6 +228,9 @@ Brand on the left (in dev, a "dev · {instance}" badge, 180px at most, the insta
 ### Extension overlay
 A theme extension's `contributes.overlay` page (`ExtensionOverlay`) sits over the whole window, or the 54px header with `area: header`, at z-index 45: above the app, under dialogs and menus. With `layer: behind`, at z-index 34 under the header (35), whose `--bg-app` background turns transparent over the same `.app` background: the page shows between the header's buttons and tabs, and nowhere the app paints its own background. Transparent iframe, no clicks, hidden from assistive tech, removed under `prefers-reduced-motion`.
 
+### Extension vignette
+`ExtensionVignette`: what an extension draws with `set-vignette` in place of the `.count` badge of its `agent.tools` button, an 18px high iframe of the width it gives (1 to 120px), transparent, no clicks, no script. The extension chooses its look; the page gets the variables of extension pages, not the DM fonts.
+
 ### Conversation
 - **User message**: light bubble on the right, 540px max, padding 12px 16px.
 - **Message not read yet**: under the bubble, 11.5px `--text-dim` line (like "Sent via remote control") as long as Claude Code has not picked it up during an action, followed by the "Stop it and read now" link 600 `--accent-link` (`--accent-soft` on hover) that interrupts the current action.

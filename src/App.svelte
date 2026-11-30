@@ -21,7 +21,8 @@
   import { showWindow, tray } from './lib/tray'
   import Customize from './lib/Customize.svelte'
   import { loadLayout } from './lib/layout-slots.svelte'
-  import { checkUpdates, currentOverlay, loadExtensions } from './lib/extensions.svelte'
+  import { checkUpdates, currentOverlay, itemForKeys, loadExtensions, runItem } from './lib/extensions.svelte'
+  import { combo } from './lib/shortcuts'
   import ExtensionOverlay from './lib/ExtensionOverlay.svelte'
 import './lib/extensionFeed.svelte'
 import './lib/extensionWindows.svelte'
@@ -195,13 +196,24 @@ import './lib/extensionWindows.svelte'
   function shortcuts(event: KeyboardEvent) {
     if (ui.customizing && event.key === 'Escape') return (ui.customizing = false)
     if (ui.projects && event.key === 'Escape' && !document.querySelector('dialog[open]')) return (ui.projects = false)
-    if ((event.target as HTMLElement).closest?.('.xterm, .cm-editor')) return
+    const target = event.target as HTMLElement
+    if (target.closest?.('.xterm, .cm-editor')) return target.closest('.composer-field') ? extensionKeys(event) : undefined
     const action = shortcut(event)
-    if (!action || (action !== 'quit' && document.querySelector('dialog[open]'))) return
+    if (!action) return extensionKeys(event)
+    if (action !== 'quit' && document.querySelector('dialog[open]')) return
     const inside = !projects.overview ? project : undefined
     if (SCOPED.includes(action) && !inside) return
     if (action !== 'interrupt') event.preventDefault()
     run(action, { project: inside, agent: inside && selected(inside.path) })
+  }
+
+  function extensionKeys(event: KeyboardEvent) {
+    const item = itemForKeys(combo(event))
+    if (!item || shortcut(event) || document.querySelector('dialog[open]')) return
+    event.preventDefault()
+    if (event.repeat) return
+    const inside = !projects.overview ? project : undefined
+    runItem(item, { project: inside, agent: inside && selected(inside.path) })
   }
 </script>
 

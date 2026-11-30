@@ -1,14 +1,14 @@
 {
   "id": "hello",
-  "version": "1.3.0",
-  "squadron": ">=0.66.0",
+  "version": "1.4.0",
+  "squadron": ">=0.70.0",
   "api": 1,
   "name": { "en": "Hello", "fr": "Hello" },
   "description": { "en": "Example extension written in Rust", "fr": "Extension d’exemple écrite en Rust" },
   "wasm": "target/wasm32-wasip2/release/hello.wasm",
   "contributes": {
     "items": [
-      { "slot": "agent.tools", "id": "count", "label": { "en": "Count", "fr": "Compter" }, "icon": "plus", "action": { "run": "count" } },
+      { "slot": "agent.tools", "id": "count", "label": { "en": "Count", "fr": "Compter" }, "icon": "plus", "keys": "Ctrl+Alt+H", "action": { "run": "count" } },
       { "slot": "agent.tools", "id": "panel", "label": { "en": "Hello panel", "fr": "Panneau Hello" }, "icon": "grid", "action": { "panel.open": "main" } },
       { "slot": "agent.menu", "id": "greet", "label": { "en": "Greet the agent", "fr": "Saluer l’agent" }, "action": { "run": "greet" } },
       { "slot": "agent.menu", "id": "draft", "label": { "en": "New agent from Hello", "fr": "Nouvel agent depuis Hello" }, "action": { "run": "draft" } }

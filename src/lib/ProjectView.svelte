@@ -24,7 +24,8 @@
   import Icon from './Icon.svelte'
   import ItemIcon from './ItemIcon.svelte'
   import ExtensionPanel from './ExtensionPanel.svelte'
-  import { badgeOf, extensionItem, extensionPanel, runItem } from './extensions.svelte'
+  import { badgeOf, extensionItem, extensionPanel, runItem, vignetteOf } from './extensions.svelte'
+  import ExtensionVignette from './ExtensionVignette.svelte'
   import { detailOf, labelOf, shown } from './layout-slots.svelte'
   import { shown as runsShown } from './pipelines.svelte'
   import Runs from './Runs.svelte'
@@ -195,7 +196,7 @@
                 >
                   <ItemIcon icon={item.icon} extension={item.extension} />
                   {labelOf('agent.tools', id)}
-                  {#if badgeOf(id)}<span class="count">{badgeOf(id)}</span>{/if}
+                  {#if vignetteOf(id)}<ExtensionVignette {...vignetteOf(id)!} />{:else if badgeOf(id)}<span class="count">{badgeOf(id)}</span>{/if}
                 </button>
               {:else if id === 'editor'}
                 <button class="btn btn-ghost" aria-pressed={panel === 'editor'} title={t('shell.editorTitle', { key: hint('editor') })} onclick={() => toggle('editor')}>

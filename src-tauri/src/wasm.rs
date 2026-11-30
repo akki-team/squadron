@@ -49,6 +49,7 @@ const POSTED: usize = 4 << 20;
 const POOL: usize = 4;
 const MAX_TOOL_IMAGE: u64 = 5 << 20;
 const MAX_TOOL_FILES: u64 = 20 << 20;
+const MAX_VIGNETTE: usize = 16 << 10;
 const TOOL_FILES: usize = 8;
 const AUTHORIZE: Duration = Duration::from_secs(300);
 const POLLED: [&str; 3] = ["lists", "runs", "pull"];
@@ -280,6 +281,7 @@ struct Host {
     limits: StoreLimits,
     file: PathBuf,
     data: PathBuf,
+    root: PathBuf,
     state: State,
     allowed: Vec<String>,
     emit: Emit,
@@ -459,6 +461,10 @@ impl Host {
         };
         let program = if program == "claude" {
             (self.hooks.claude)()
+        } else if program.starts_with("./") {
+            bundled(&self.root, &program)?
+                .to_string_lossy()
+                .into_owned()
         } else {
             program
         };
@@ -689,6 +695,20 @@ impl squadron::api::host::Host for Host {
         self.tell("set-label", json!({"item": item, "value": label}));
     }
 
+    fn set_vignette(&mut self, item: String, html: String, width: u32) -> Result<(), String> {
+        if html.len() > MAX_VIGNETTE {
+            return Err(format!("A vignette is {} KB at most.", MAX_VIGNETTE >> 10));
+        }
+        if !(1..=120).contains(&width) {
+            return Err("A vignette is 1 to 120 px wide.".into());
+        }
+        self.tell(
+            "set-vignette",
+            json!({"item": item, "html": html, "width": width}),
+        );
+        Ok(())
+    }
+
     fn state_get(&mut self, key: String) -> Option<String> {
         self.state.lock().unwrap().get(&key).cloned()
     }
@@ -793,6 +813,29 @@ impl squadron::api::host::Host for Host {
 
     fn open_file(&mut self, path: String) -> Result<(), String> {
         crate::open_attachment(inside_data(&self.data, &home(&path))?)
+    }
+
+    fn open_in_editor(
+        &mut self,
+        agent: String,
+        path: String,
+        line: Option<u32>,
+    ) -> Result<(), String> {
+        let path = path.replace('\\', "/");
+        if path.is_empty()
+            || !Path::new(&path)
+                .components()
+                .all(|c| matches!(c, std::path::Component::Normal(_)))
+        {
+            return Err(format!(
+                "{path} must be relative to the project folder, made of plain names."
+            ));
+        }
+        self.tell(
+            "open-in-editor",
+            json!({"agent": agent, "path": path, "line": line}),
+        );
+        Ok(())
     }
 
     fn tool_file(&mut self, path: String) -> Result<(), String> {
@@ -1554,6 +1597,7 @@ struct Maker {
     answers: Answers,
     file: PathBuf,
     data: PathBuf,
+    root: PathBuf,
     hooks: Hooks,
     kept: Arc<Mutex<Kept>>,
     state: State,
@@ -1569,6 +1613,7 @@ impl Maker {
             state: self.state.clone(),
             file: self.file.clone(),
             data: self.data.clone(),
+            root: self.root.clone(),
             allowed: allowed.to_vec(),
             emit: self.emit.clone(),
             answers: self.answers.clone(),
@@ -1783,6 +1828,18 @@ fn resolve(dir: &str, wasm: &str) -> Result<PathBuf, String> {
     Ok(path)
 }
 
+fn bundled(root: &Path, program: &str) -> Result<PathBuf, String> {
+    let root = root.canonicalize().map_err(|e| e.to_string())?;
+    let path = root
+        .join(program)
+        .canonicalize()
+        .map_err(|_| format!("{program} is missing from the extension folder."))?;
+    if !path.starts_with(&root) {
+        return Err(format!("{program} must stay inside the extension folder."));
+    }
+    Ok(path)
+}
+
 fn trapped(e: wasmtime::Error) -> String {
     format!("The extension stopped: {e:#}")
 }
@@ -1917,6 +1974,7 @@ impl Runtime {
             answers: self.answers.clone(),
             file,
             data: self.data_of(&spec.id),
+            root: PathBuf::from(&spec.dir),
             hooks: self.hooks.clone(),
             kept: Arc::default(),
             state: Arc::new(Mutex::new(state)),
@@ -2481,6 +2539,7 @@ mod tests {
             limits: StoreLimitsBuilder::new().build(),
             file: std::env::temp_dir().join(format!("squadron-wasm-{}.json", uuid::Uuid::new_v4())),
             data: std::env::temp_dir().join(format!("squadron-data-{}", uuid::Uuid::new_v4())),
+            root: std::env::temp_dir().join(format!("squadron-root-{}", uuid::Uuid::new_v4())),
             state: State::default(),
             allowed: allowed.iter().map(|a| a.to_string()).collect(),
             emit: Arc::new(move |v: Value| {
@@ -3329,6 +3388,44 @@ mod tests {
     }
 
     #[test]
+    fn draws_a_bounded_vignette_and_removes_it() {
+        use squadron::api::host::Host as _;
+        let (mut host, told) = self::host(&[], |_, _| Ok(Value::Null));
+        host.set_vignette("count".into(), "<b>3</b>".into(), 40)
+            .unwrap();
+        host.set_vignette("count".into(), String::new(), 1).unwrap();
+        assert!(host.set_vignette("count".into(), "x".into(), 0).is_err());
+        assert!(host.set_vignette("count".into(), "x".into(), 121).is_err());
+        assert!(
+            host.set_vignette("count".into(), "x".repeat(MAX_VIGNETTE + 1), 40)
+                .is_err()
+        );
+        let told = told.lock().unwrap();
+        assert_eq!(told.len(), 2);
+        assert_eq!(
+            (told[0]["html"].as_str(), told[0]["width"].as_u64()),
+            (Some("<b>3</b>"), Some(40))
+        );
+        assert_eq!(told[1]["html"], "");
+    }
+
+    #[test]
+    fn opens_only_a_plain_path_of_the_project_in_the_editor() {
+        use squadron::api::host::Host as _;
+        let (mut host, told) = self::host(&[], |_, _| Ok(Value::Null));
+        host.open_in_editor("a1".into(), "src\\main.rs".into(), Some(12))
+            .unwrap();
+        for bad in ["", "../x", "/etc/passwd", "a/../../b", "./a"] {
+            assert!(host.open_in_editor("a1".into(), bad.into(), None).is_err());
+        }
+        let told = told.lock().unwrap();
+        assert_eq!(told.len(), 1);
+        assert_eq!(told[0]["call"], "open-in-editor");
+        assert_eq!(told[0]["path"], "src/main.rs");
+        assert_eq!(told[0]["line"], 12);
+    }
+
+    #[test]
     fn feeds_the_standard_input_and_runs_squadron_s_claude() {
         let (mut host, _) = self::host(&["exec:wc", "exec:claude"], |_, _| Ok(Value::Null));
         use squadron::api::host::Host as _;
@@ -3344,6 +3441,37 @@ mod tests {
         host.hooks.claude = Arc::new(|| "echo".into());
         let out = host.exec("claude".into(), vec!["hi".into()], None).unwrap();
         assert_eq!(out.stdout.trim(), "hi");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn runs_a_program_of_the_extension_folder_and_nothing_outside() {
+        use squadron::api::host::Host as _;
+        use std::os::unix::fs::PermissionsExt;
+        let (mut host, _) = self::host(
+            &["exec:./bin/hi.sh", "exec:./bin/out.sh", "exec:./gone.sh"],
+            |_, _| Ok(Value::Null),
+        );
+        let bin = host.root.join("bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        let script = bin.join("hi.sh");
+        std::fs::write(&script, "#!/bin/sh\necho hi $1\n").unwrap();
+        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let outside = host.root.with_extension("outside.sh");
+        std::fs::write(&outside, "#!/bin/sh\necho out\n").unwrap();
+        std::os::unix::fs::symlink(&outside, bin.join("out.sh")).unwrap();
+        let out = host
+            .exec("./bin/hi.sh".into(), vec!["there".into()], None)
+            .unwrap();
+        assert_eq!(out.stdout.trim(), "hi there");
+        assert!(host.exec("./bin/out.sh".into(), vec![], None).is_err());
+        assert!(host.exec("./gone.sh".into(), vec![], None).is_err());
+        assert!(
+            host.exec("./bin/../bin/hi.sh".into(), vec![], None)
+                .is_err()
+        );
+        let _ = std::fs::remove_dir_all(&host.root);
+        let _ = std::fs::remove_file(&outside);
     }
 
     #[test]

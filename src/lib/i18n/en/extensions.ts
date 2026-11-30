@@ -20,6 +20,7 @@ export default {
   badHint: 'Item {item}: the hint must be a text like { "en": "…" }.',
   badWords: 'Item {item}: words must be a list of one-line texts.',
   badSpotlight: 'Item {item}: spotlight must be true or false.',
+  badKeys: 'Item {item}: keys is written like Ctrl+Shift+G or F9, with Ctrl, Alt or Meta unless it is a function key, and not in the Share menu.',
   badIcon: 'Item {item}: the icon must be one of {icons}.',
   badAction: 'Item {item}: the action must be one of terminal.run, prompt.insert, url.open, squadron, run or panel.open, with a text.',
   needsAgent: 'Item {item}: {action} needs an agent, so it can only go in agent.tools or agent.menu.',

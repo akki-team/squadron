@@ -38,7 +38,8 @@
   import { pointed, refresh as refreshArtifacts, shelf } from './artifacts.svelte'
   import TerminalPanel from './TerminalPanel.svelte'
   import { type as typeInTerminal } from './terminals.svelte'
-  import { badgeOf, extensionItem, extensionPanel, runItem } from './extensions.svelte'
+  import { badgeOf, extensionItem, extensionPanel, runItem, vignetteOf } from './extensions.svelte'
+  import ExtensionVignette from './ExtensionVignette.svelte'
   import ExtensionPanel from './ExtensionPanel.svelte'
   import { run } from './shells.svelte'
   import CommentChip from './CommentChip.svelte'
@@ -1004,7 +1005,7 @@
               >
                 <ItemIcon icon={item.icon} extension={item.extension} />
                 {labelOf('agent.tools', id)}
-                {#if badgeOf(id)}<span class="count">{badgeOf(id)}</span>{/if}
+                {#if vignetteOf(id)}<ExtensionVignette {...vignetteOf(id)!} />{:else if badgeOf(id)}<span class="count">{badgeOf(id)}</span>{/if}
               </button>
             {:else}
               {@render (id === 'editor' ? editorTool : id === 'terminal' ? terminalTool : id === 'diff' ? diffTool : id === 'pulls' ? pullsTool : id === 'runs' ? runsTool : id === 'browser' ? browserTool : kanbanTool)()}
