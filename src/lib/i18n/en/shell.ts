@@ -229,6 +229,7 @@ export default {
   filesUncommitted: 'Project files · colors show what is not committed yet',
   filesChangedByAgents: 'Project files · colors show what the agents changed',
   projectFiles: 'Project files',
+  resizeFiles: 'Resize the file list',
   openFiles: 'Open files',
   unsaved: 'unsaved',
   changedBy: 'Changed by {names}. Your edits are saved to the file on disk: the agent works from your version the next time it reads it.',
