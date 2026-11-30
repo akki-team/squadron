@@ -12,6 +12,7 @@
   import { citedFiles, filesIn } from './mention.svelte'
   import { invoke } from '@tauri-apps/api/core'
   import { urlsIn } from './urls'
+  import { typed } from './dictation'
 
   function fenceLines(view: EditorView) {
     const doc = view.state.doc
@@ -57,6 +58,26 @@
       return marks
     },
     provide: (field) => EditorView.decorations.from(field),
+  })
+
+  type Live = { from: number; to: number; lead: number; frozen: number }
+  const setLive = StateEffect.define<Live | null>()
+  const liveMark = Decoration.mark({ class: 'cm-live' })
+  const live = StateField.define<Live | null>({
+    create: () => null,
+    update(range, tr) {
+      for (const change of tr.effects) if (change.is(setLive)) return change.value
+      return range && { ...range, from: tr.changes.mapPos(range.from, -1), to: tr.changes.mapPos(range.to, 1) }
+    },
+    provide: (field) =>
+      EditorView.decorations.from(field, (range) => {
+        if (!range) return Decoration.none
+        const split = range.from + range.lead + range.frozen
+        return Decoration.set([
+          ...(range.frozen ? [dictatedMark.range(range.from + range.lead, split)] : []),
+          ...(range.to > split ? [liveMark.range(split, range.to)] : []),
+        ])
+      }),
   })
 
   const chips = new WeakMap<HTMLElement, ReturnType<typeof mount>>()
@@ -249,6 +270,7 @@
           syntaxHighlighting(classHighlighter),
           fences,
           dictated,
+          live,
           linkChips,
           EditorView.atomicRanges.of((view) => view.plugin(linkChips)?.decorations ?? Decoration.none),
           chipping.of(fileChips(files)),
@@ -297,8 +319,57 @@
     view.dispatch({ selection: { anchor: Math.min(from, end), head: Math.min(to, end) }, scrollIntoView: true })
   }
 
+  let typing: null | { goal: string; frozen: number; shown: string; lead: string; original: string; frame: number; last: number; carry: number } = null
+
+  function type(now: number) {
+    const range = view?.state.field(live)
+    if (!view || !typing || !range) return
+    const t = typing
+    t.frame = 0
+    const ms = t.last ? Math.min(64, now - t.last) : 16
+    t.last = now
+    ;[t.shown, t.carry] = typed(t.shown, t.goal, ms, t.carry)
+    const text = t.shown && t.lead + t.shown
+    view.dispatch({
+      changes: { from: range.from, to: range.to, insert: text },
+      selection: { anchor: range.from + text.length },
+      effects: setLive.of({ from: range.from, to: range.from + text.length, lead: t.shown ? t.lead.length : 0, frozen: Math.min(t.shown.length, t.frozen) }),
+      annotations: Transaction.addToHistory.of(false),
+      scrollIntoView: true,
+    })
+    if (t.shown !== t.goal) t.frame = requestAnimationFrame(type)
+    else t.last = 0
+  }
+
+  export function hear(done: string, partial: string) {
+    if (!view) return
+    if (!typing) {
+      const { from, to } = view.state.selection.main
+      const before = view.state.sliceDoc(Math.max(0, from - 1), from)
+      typing = { goal: '', frozen: 0, shown: '', lead: before && !/\s/.test(before) ? ' ' : '', original: view.state.sliceDoc(from, to), frame: 0, last: 0, carry: 0 }
+      view.dispatch({ effects: setLive.of({ from, to, lead: 0, frozen: 0 }) })
+    }
+    typing.goal = [done, partial].filter(Boolean).join(' ')
+    typing.frozen = done.length
+    typing.frame ||= requestAnimationFrame(type)
+  }
+
+  export function unhear() {
+    const range = view?.state.field(live)
+    if (!view || !typing) return
+    cancelAnimationFrame(typing.frame)
+    const { original } = typing
+    typing = null
+    view.dispatch({
+      ...(range && { changes: { from: range.from, to: range.to, insert: original }, selection: { anchor: range.from, head: range.from + original.length } }),
+      effects: setLive.of(null),
+      annotations: Transaction.addToHistory.of(false),
+    })
+  }
+
   export function dictate(text: string) {
     if (!view) return
+    unhear()
     const { from, to } = view.state.selection.main
     const before = view.state.sliceDoc(Math.max(0, from - 1), from)
     const after = view.state.sliceDoc(to, to + 1)
@@ -367,6 +438,10 @@
   .composer-field :global(.cm-dictated) {
     text-decoration: underline dotted var(--text-faint);
     text-underline-offset: 4px;
+  }
+
+  .composer-field :global(.cm-live) {
+    color: var(--text-dim);
   }
 
   .composer-field :global(.cm-placeholder) {
