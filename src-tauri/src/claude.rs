@@ -394,6 +394,10 @@ impl Session {
         self.alive.load(Ordering::SeqCst)
     }
 
+    pub fn pid(&self) -> u32 {
+        self.pid
+    }
+
     pub fn busy(&self) -> bool {
         self.busy.load(Ordering::SeqCst)
     }

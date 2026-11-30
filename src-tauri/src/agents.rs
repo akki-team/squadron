@@ -79,6 +79,17 @@ impl Agents {
             .store(on && cfg!(target_os = "linux"), Ordering::Relaxed);
     }
 
+    pub fn pids(&self) -> HashMap<u32, String> {
+        self.list
+            .lock()
+            .unwrap()
+            .iter()
+            .filter_map(|(id, a)| {
+                Some((a.session.as_ref().filter(|s| s.alive())?.pid(), id.clone()))
+            })
+            .collect()
+    }
+
     pub fn refresh_all(&self) {
         for agent in self.list.lock().unwrap().values_mut() {
             agent.stale |= agent.session.as_ref().is_some_and(Session::alive);

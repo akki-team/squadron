@@ -1970,6 +1970,17 @@ fn system_load(cpu: State<system::Cpu>) -> Option<system::Load> {
 }
 
 #[tauri::command]
+async fn system_processes(app: AppHandle) -> Option<system::Processes> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let agents = app.state::<Agents>().pids();
+        app.state::<system::Sampler>().processes(&agents)
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
+#[tauri::command]
 fn package_manager_busy() -> bool {
     system::package_manager_busy()
 }
@@ -3283,6 +3294,7 @@ pub fn run() {
         .manage(Terminals::default())
         .manage(sudo::Sudo::default())
         .manage(system::Cpu::default())
+        .manage(system::Sampler::default())
         .manage(dictation::Dictation::default())
         .invoke_handler({
             let commands: fn(tauri::ipc::Invoke) -> bool = tauri::generate_handler![
@@ -3307,6 +3319,7 @@ pub fn run() {
             plugin_flags,
             plugin_run,
             system_load,
+            system_processes,
             package_manager_busy,
             squadron_changelog,
             stop_turn,
