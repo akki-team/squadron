@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.69.0 · 2026-11-30
+
+### Editor
+- Right-click the file tree of the Editor panel to create a file or a folder, rename (F2) or delete (Del), and drag a file or folder onto another folder to move it: open tabs follow, unsaved edits are kept.
+- The file tree of the Editor panel can be resized by dragging its right edge.
+
+### Diff
+- The file list of the Diff panel can be resized by dragging its right edge.
+
+### Extensions
+- Each extension page lists its release notes, newest first, marking the installed version and the ones not installed yet.
+- Theme extensions can lay their own animated page over the window or the header.
+
+### Updates
+- Updates show every Squadron version since yours, and About marks the versions new since your previous one.
+
 ## 0.68.1 · 2026-11-27
 
 ### Fixes

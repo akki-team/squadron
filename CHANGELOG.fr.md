@@ -1,5 +1,21 @@
 # Nouveautés
 
+## 0.69.0 · 2026-11-30
+
+### Éditeur
+- Clic droit dans l’arborescence du panneau Éditeur pour créer un fichier ou un dossier, renommer (F2) ou supprimer (Suppr), et glisser un fichier ou un dossier sur un autre dossier pour le déplacer : les onglets ouverts suivent, les modifications non enregistrées sont conservées.
+- L’arborescence du panneau Éditeur se redimensionne en faisant glisser son bord droit.
+
+### Diff
+- La liste des fichiers du panneau Diff se redimensionne en faisant glisser son bord droit.
+
+### Extensions
+- La page de chaque extension liste ses notes de version, de la plus récente à la plus ancienne, en marquant la version installée et celles pas encore installées.
+- Les extensions de thème peuvent poser leur propre page animée sur la fenêtre ou l’en-tête.
+
+### Mises à jour
+- Les mises à jour montrent toutes les versions de Squadron depuis la vôtre, et À propos marque celles qui sont nouvelles depuis votre version précédente.
+
 ## 0.68.1 · 2026-11-27
 
 ### Correctifs
