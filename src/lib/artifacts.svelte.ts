@@ -3,7 +3,7 @@ import { emit, emitTo, listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { find, send, show } from './agents.svelte'
 import type { ArtifactInfo } from './artifacts'
-import { subagentOf, type Agent, type Subagent } from './stream'
+import { subagentOf, type Agent, type Comment, type Subagent } from './stream'
 
 export const shelf = $state<{ root: string; of: Record<string, ArtifactInfo[]> }>({ root: '', of: {} })
 
@@ -18,6 +18,7 @@ export async function refresh(agent: string) {
 listen<string>('artifacts-changed', ({ payload }) => refresh(payload))
 
 export const pointed = $state<Record<string, string[]>>({})
+export const noted = $state<Record<string, { comments: Comment[]; files: string[] }[]>>({})
 
 export type Progress = { done: number; total: number; message: string }
 
@@ -92,12 +93,12 @@ if (main()) {
   emitTo('main', 'artifact-bands-wanted')
 }
 
-listen<{ agent: string; kind: 'point' | 'share' | 'show'; text: string; hint?: string }>('artifact-do', ({ payload: { agent, kind, text, hint } }) => {
+listen<{ agent: string; kind: 'note' | 'share' | 'show'; text: string; hint?: string; comments?: Comment[]; files?: string[] }>('artifact-do', ({ payload: { agent, kind, text, hint, comments = [], files = [] } }) => {
   if (!main()) return
   const found = find(agent)
   if (kind === 'show' && found) answer(found)
   else if (kind === 'share') send(agent, text, [], [], '', hint)
-  else pointed[agent] = [...(pointed[agent] ?? []), text]
+  else if (kind === 'note') noted[agent] = [...(noted[agent] ?? []), { comments, files }]
 })
 
 export function answer(agent: Agent) {

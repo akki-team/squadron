@@ -35,7 +35,7 @@
   import ArtifactsPanel from './ArtifactsPanel.svelte'
   import BrowserPanel from './BrowserPanel.svelte'
   import { docsOf } from './artifacts'
-  import { pointed, refresh as refreshArtifacts, shelf } from './artifacts.svelte'
+  import { noted, pointed, refresh as refreshArtifacts, shelf } from './artifacts.svelte'
   import TerminalPanel from './TerminalPanel.svelte'
   import { type as typeInTerminal } from './terminals.svelte'
   import { badgeOf, extensionItem, extensionPanel, runItem, vignetteOf } from './extensions.svelte'
@@ -289,6 +289,13 @@
     if (!quotes?.length) return
     delete pointed[agent.id]
     untrack(() => quotes.forEach(point))
+  })
+  const addNotes = (added: Comment[], files: string[]) => (comments.push(...added), attach(files), composer.focus())
+  $effect(() => {
+    const batches = noted[agent.id]
+    if (!batches?.length) return
+    delete noted[agent.id]
+    untrack(() => batches.forEach((b) => addNotes(b.comments, b.files)))
   })
   let persona = $state(false)
   const mcpGroups = $derived(groups(agent.tools ?? []).filter((g) => g.kind === 'mcp'))
@@ -1500,11 +1507,11 @@
   {:else if extensionPanel(panel)}
     <ExtensionPanel panel={extensionPanel(panel)!} {agent} onclose={() => setPanel(agent.project, null)} />
   {:else if panel === 'browser'}
-    <BrowserPanel {agent} onnote={(added, files) => (comments.push(...added), attach(files), composer.focus())} onclose={() => setPanel(agent.project, null)} />
+    <BrowserPanel {agent} onnote={addNotes} onclose={() => setPanel(agent.project, null)} />
   {:else if panel === 'artifacts' && shared.length}
     <ArtifactsPanel
       {agent}
-      onpoint={point}
+      onnote={addNotes}
       onclose={() => setPanel(agent.project, null)}
     />
   {/if}

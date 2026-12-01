@@ -4,7 +4,7 @@
   import { browser, type BrowserTab } from './browser.svelte'
   import { ask } from './asking.svelte'
   import { errorText, t } from './i18n/index.svelte'
-  import BrowserNotes, { type Note } from './BrowserNotes.svelte'
+  import BrowserNotes, { type Note, type Picked } from './BrowserNotes.svelte'
   import SidePanel from './SidePanel.svelte'
   import type { Agent, Comment } from './stream'
 
@@ -227,8 +227,9 @@
       <canvas bind:this={canvas} class:frozen aria-hidden="true"></canvas>
       {#if annotating && frozen && canvas}
         <BrowserNotes
-          {tab}
           {canvas}
+          page={{ url: tab.url, title: tab.title, tab: tab.id }}
+          pick={(x, y, w, h) => invoke<Picked | null>('browser_pick', { tab: tab!.id, x, y, w, h })}
           bind:notes
           onfail={fail}
           onclose={() => (annotating = false)}

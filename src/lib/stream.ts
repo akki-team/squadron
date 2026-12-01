@@ -88,13 +88,14 @@ export function pageNotes(comments: Comment[] = []) {
   const pages = new Map<string, Comment[]>()
   for (const c of comments) if (c.page) pages.set(`${c.page.tab} ${c.page.url}`, [...(pages.get(`${c.page.tab} ${c.page.url}`) ?? []), c])
   return [...pages.values()].map((notes) => {
-    const { title, url, tab } = notes[0].page!
+    const { title, url, tab, shot } = notes[0].page!
     const lines = notes.map(({ note, page: p }) => {
       const html = p!.html.replace(/\s+/g, ' ')
-      const where = p!.selector ? ` — ${p!.what}, \`${p!.selector}\` (${p!.ref})\n   \`${html.length > 300 ? `${html.slice(0, 300)}…` : html}\`` : ''
+      const where = p!.selector ? ` — ${p!.what}, \`${p!.selector}\`${p!.ref ? ` (${p!.ref})` : ''}\n   \`${html.length > 300 ? `${html.slice(0, 300)}…` : html}\`` : ''
       return `${p!.n}. ${note.trim() || '(no comment)'}${where}`
     })
-    return `My notes on the page “${title || url}” (${url}), tab ${tab}, numbered as on the annotated screenshot:\n${lines.join('\n')}`
+    const on = tab ? `the page “${title || url}” (${url}), tab ${tab}` : `the artifact “${title}” (${url} in $SQUADRON_ARTIFACTS)`
+    return `My notes on ${on}, numbered${shot ? ' as on the annotated screenshot' : ''}:\n${lines.join('\n')}`
   })
 }
 
