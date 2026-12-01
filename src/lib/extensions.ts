@@ -35,7 +35,18 @@ export type Forge = { remotes: string[]; links: string[]; calls: string[]; verdi
 
 export const FIELD_KINDS = ['text', 'host', 'secret', 'captured'] as const
 
-export type AccountField = { id: string; label: Text; hint?: Text; url?: string; kind?: (typeof FIELD_KINDS)[number]; copy?: string[] }
+export type AccountField = { id: string; label: Text; hint?: Text; url?: string; kind?: (typeof FIELD_KINDS)[number]; copy?: string[]; group?: Text }
+
+export function fieldGroups(fields: AccountField[]) {
+  return fields
+    .filter((f) => f.kind !== 'captured')
+    .reduce<{ group?: Text; fields: AccountField[] }[]>((all, f) => {
+      const last = all.at(-1)
+      if (last?.group && f.group && JSON.stringify(last.group) === JSON.stringify(f.group)) last.fields.push(f)
+      else all.push({ group: f.group, fields: [f] })
+      return all
+    }, [])
+}
 
 export type Accounts = { label: Text; fields: AccountField[]; check?: boolean }
 
@@ -225,7 +236,7 @@ function forgeOk(value: unknown) {
 function accountsOk(value: unknown) {
   if (!isObject(value) || !isText(value.label) || !Array.isArray(value.fields) || !value.fields.length || (value.check !== undefined && typeof value.check !== 'boolean')) return false
   const fields = value.fields
-  if (!fields.every((f) => isObject(f) && typeof f.id === 'string' && ID.test(f.id) && isText(f.label) && helpOk(f) && (f.kind === undefined || (FIELD_KINDS as readonly unknown[]).includes(f.kind)) && copiesOk(f.copy)))
+  if (!fields.every((f) => isObject(f) && typeof f.id === 'string' && ID.test(f.id) && isText(f.label) && helpOk(f) && (f.kind === undefined || (FIELD_KINDS as readonly unknown[]).includes(f.kind)) && copiesOk(f.copy) && (f.group === undefined || isText(f.group))))
     return false
   return new Set(fields.map((f) => f.id)).size === fields.length && fields.filter((f) => f.kind === 'host').length <= 1
 }

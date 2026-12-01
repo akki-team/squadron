@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { active, argsOf, catalogOf, categoriesOf, categoryOf, fits, grantsOf, itemsOf, keyedItem, keysOk, load, needsAgent, newer, OFFICIAL, overlayOf, ownerOf, panelOpening, panelsOf, promptOf, shownOf, skillsOf, spotlightOf, updatesOf, themeOf, themesOf, toolsOf, validate } from './extensions'
+import { active, argsOf, catalogOf, categoriesOf, categoryOf, fieldGroups, fits, grantsOf, itemsOf, keyedItem, keysOk, load, needsAgent, newer, OFFICIAL, overlayOf, ownerOf, panelOpening, panelsOf, promptOf, shownOf, skillsOf, spotlightOf, updatesOf, themeOf, themesOf, toolsOf, validate } from './extensions'
 
 const lando = {
   id: 'lando',
@@ -40,6 +40,17 @@ describe('extensions', () => {
     expect(ownerOf('https://github.com/me/ext')).toBe('me')
     expect(ownerOf('https://gitlab.com/team/ext')).toBe('gitlab.com/team')
     expect(ownerOf('https://acme.com/squadron/index.json')).toBe('acme.com/squadron')
+  })
+
+  it('puts consecutive account fields of the same group together, without captured fields', () => {
+    const oauth = { en: 'OAuth client' }
+    const f = (id: string, extra = {}) => ({ id, label: { en: id }, ...extra })
+    const groups = fieldGroups([f('email'), f('client-id', { group: oauth }), f('client-secret', { kind: 'secret', group: { en: 'OAuth client' } }), f('token', { kind: 'captured' }), f('note')])
+    expect(groups.map((g) => [g.group?.en ?? null, g.fields.map((x) => x.id)])).toEqual([
+      [null, ['email']],
+      ['OAuth client', ['client-id', 'client-secret']],
+      [null, ['note']],
+    ])
   })
 
   it('accepts a complete manifest', () => {
@@ -362,6 +373,7 @@ describe('extensions', () => {
     expect(with_({ label: { en: 'Sites' }, check: true, fields: [field('site', 'host')] })).toEqual(['extensions.checkNeedsWasm'])
     expect(with_({ label: { en: 'Sites' }, check: false, fields: [field('site', 'host')] })).toEqual([])
     expect(with_({ label: { en: 'Calendars' }, fields: [field('email'), field('refresh-token', 'captured')] })).toEqual([])
+    expect(with_({ label: { en: 'Mail' }, fields: [field('email'), { ...field('client-id'), group: { en: 'OAuth client' } }] })).toEqual([])
     for (const bad of [
       { fields: [field('site', 'host')] },
       { label: { en: 'Sites' }, fields: [] },
@@ -376,6 +388,7 @@ describe('extensions', () => {
       { label: { en: 'Sites' }, fields: [{ ...field('a'), copy: ['read:user', 'read:user'] }] },
       { label: { en: 'Sites' }, fields: [{ ...field('a'), copy: ['read\nuser'] }] },
       { label: { en: 'Sites' }, fields: [{ ...field('a'), copy: [' '] }] },
+      { label: { en: 'Sites' }, fields: [{ ...field('a'), group: 'OAuth' }] },
       [field('a')],
     ])
       expect(with_(bad)).toEqual(['extensions.badAccounts'])
