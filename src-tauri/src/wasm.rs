@@ -21,7 +21,7 @@ use crate::extensions::Account as Stored;
 use crate::extensions::Kind;
 use squadron::api::types::{
     Account, AgentActivity, AgentState, BytesResponse, ClaudeUsage, Group, Output, Project,
-    Request, Response, SavedFile, UsageWindow,
+    ProjectTab, Request, Response, SavedFile, UsageWindow,
 };
 
 pub const READ_AGENTS: &str = "agents:read";
@@ -153,6 +153,27 @@ struct Listed {
     shown: bool,
     branch: Option<String>,
     archivable: bool,
+}
+
+#[derive(Deserialize)]
+struct Tab {
+    dir: String,
+    name: String,
+    color: Option<String>,
+    pinned: bool,
+    agents: u32,
+}
+
+impl From<Tab> for ProjectTab {
+    fn from(t: Tab) -> Self {
+        ProjectTab {
+            dir: t.dir,
+            name: t.name,
+            color: activity::color(t.color),
+            pinned: t.pinned,
+            agents: t.agents,
+        }
+    }
 }
 
 impl From<activity::Project> for Project {
@@ -962,6 +983,13 @@ impl squadron::api::host::Host for Host {
         let list: Vec<Listed> =
             serde_json::from_value(self.ask("agents", json!({}))?).map_err(|e| e.to_string())?;
         Ok(list.into_iter().map(AgentState::from).collect())
+    }
+
+    fn project_tabs(&mut self) -> Result<Vec<ProjectTab>, String> {
+        self.may(READ_AGENTS)?;
+        let list: Vec<Tab> = serde_json::from_value(self.ask("project-tabs", json!({}))?)
+            .map_err(|e| e.to_string())?;
+        Ok(list.into_iter().map(ProjectTab::from).collect())
     }
 
     fn archive_agent(&mut self, agent: String) -> Result<(), String> {
@@ -2818,12 +2846,16 @@ mod tests {
             ("agents", _) => Ok(
                 json!([{"id": "a1", "name": "RING-1", "project": "/p", "dir": "/p/w", "status": "done", "since": 1_700_000_000_000u64, "pinned": false, "remote": false, "shown": false, "branch": "ring-1", "archivable": true}]),
             ),
+            ("project-tabs", _) => Ok(
+                json!([{"dir": "/p", "name": "Ring", "color": "#60a5fa", "pinned": true, "agents": 1}, {"dir": "/q", "name": "Mail", "color": "red", "pinned": false, "agents": 0}]),
+            ),
             ("archive-agent", Some("a1")) => Ok(Value::Null),
             _ => Err("RING-2 stays: it works.".into()),
         };
 
         let (mut denied, told) = host(&["exec:git"], window);
         assert!(denied.agents().unwrap_err().contains("agents:read"));
+        assert!(denied.project_tabs().unwrap_err().contains("agents:read"));
         assert!(
             denied
                 .archive_agent("a1".into())
@@ -2837,6 +2869,13 @@ mod tests {
         assert_eq!(agents[0].agent.dir, "/p/w");
         assert_eq!(agents[0].branch.as_deref(), Some("ring-1"));
         assert!(agents[0].archivable);
+        let tabs = host.project_tabs().unwrap();
+        assert_eq!(
+            tabs.iter()
+                .map(|t| (t.dir.as_str(), t.color.as_deref(), t.pinned, t.agents))
+                .collect::<Vec<_>>(),
+            [("/p", Some("#60a5fa"), true, 1), ("/q", None, false, 0)]
+        );
         host.archive_agent("a1".into()).unwrap();
         assert_eq!(
             host.archive_agent("a2".into()).unwrap_err(),
@@ -2852,6 +2891,7 @@ mod tests {
             calls,
             [
                 (json!("agents"), Value::Null),
+                (json!("project-tabs"), Value::Null),
                 (json!("archive-agent"), json!("a1")),
                 (json!("archive-agent"), json!("a2"))
             ]

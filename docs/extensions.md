@@ -676,6 +676,12 @@ An extension that calls it needs Squadron 0.75 and declares `"squadron": ">=0.75
 
 - **`host::save-file(name, bytes) -> result<string, string>`**: writes `bytes` to `name` in the extension's data folder and gives its path, as `saved-file.path` of `download`, to pass to `open-file`. `name` follows the rules of `download` (a relative path of plain names, none starting with `.`); 200 MB at most; an existing file is replaced, through a temporary file renamed once written. For bytes the WASM decoded itself, such as a Gmail attachment that the API returns in base64url inside JSON.
 
+### Project tabs (API 1.24)
+
+An extension that calls it needs Squadron 0.75 and declares `"squadron": ">=0.75.0"`; an older Squadron does not load it.
+
+- **`host::project-tabs() -> result<list<project-tab>, string>`**, with `agents: ["read"]`: the projects whose folder exists, in the order of their tabs, pinned ones first, those without an open agent included. Each `project-tab` gives `dir` (the folder, as `agent.project` gives it and `open-new-agent-in` takes it), `name`, `color` (`#rrggbb` when the user chose one), `pinned` (the project's tab, not an agent) and `agents` (its open agents, archived ones aside). Unlike `projects` (`projects: ["read"]`), it gives the folder, which `agents: ["read"]` already reveals.
+
 ### Skills (`contributes.skills`)
 
 `"skills": ["skills/share"]` : des dossiers de l'extension, chacun avec un `SKILL.md`, qui deviennent des skills de tous les agents, nommés `<extension>:<dossier>`. Ils passent par la même popup d'accord (« Donne à vos agents les skills share »). Squadron les recopie dans `<config>/extensions-plugins/<id>/`, avec un `.claude-plugin/plugin.json`, et lance Claude Code avec `--plugin-dir` sur ce dossier. Comme les options, ils valent pour les agents lancés ou relancés après l'accord.
