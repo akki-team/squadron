@@ -88,6 +88,7 @@ export type Config = {
   pages_pinned: string[]
   pages_windowed: string[]
   background: boolean
+  artifacts_window: boolean
   tour_offered: boolean
   dictation: DictationConfig
 }
@@ -152,6 +153,7 @@ export const settings = $state<Config>({
   pages_pinned: [],
   pages_windowed: [],
   background: false,
+  artifacts_window: false,
   tour_offered: false,
   dictation: { engine: 'local', server_url: '', server_model: 'whisper-1', input: '', words: [], project_words: {} },
 })

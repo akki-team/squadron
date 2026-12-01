@@ -1,11 +1,10 @@
 <script lang="ts">
   import { copyText } from './clipboard'
   import { invoke } from '@tauri-apps/api/core'
-  import { WebviewWindow } from '@tauri-apps/api/webviewWindow'
   import { save } from '@tauri-apps/plugin-dialog'
   import { persist, send } from './agents.svelte'
   import { artifactUrl, docsOf, fileName, fillShare, sharePrompt, SLIDES, type ArtifactInfo, type Doc } from './artifacts'
-  import { answer, bands, finish, refresh, setWork, shelf, workKey, type Work } from './artifacts.svelte'
+  import { answer, bands, finish, popOut, refresh, setWork, shelf, workKey, type Work } from './artifacts.svelte'
   import { cleanupErrors, dueAt, extensionName, keepLabel, release, ruleOf } from './cleanup.svelte'
   import { ask, message as tell } from './asking.svelte'
   import { time } from './format'
@@ -190,22 +189,6 @@
     onshare(sharePrompt(artifact, `${shelf.root}/${agent.id}/${artifact.id}`, slides))
   }
 
-  async function popOut() {
-    const label = `artifacts-${agent.id}`
-    const shown = await WebviewWindow.getByLabel(label)
-    if (shown) shown.setFocus()
-    else
-      new WebviewWindow(label, {
-        url: `index.html?${new URLSearchParams({ agent: agent.id, name: agent.name })}`,
-        title: `${t('agent.artifactsTitle')} · ${agent.name}`,
-        width: 1000,
-        height: 820,
-        minWidth: 480,
-        minHeight: 360,
-      })
-    onclose()
-  }
-
   async function remove(item: ArtifactInfo | Doc) {
     if (item.kind === 'doc') {
       agent.hiddenDocs = [...(agent.hiddenDocs ?? []), item.link]
@@ -375,7 +358,7 @@
       </div>
     {/if}
     {#if !windowed}
-      <button class="btn btn-ghost window" aria-label={t('conversation.openInWindow')} title={t('conversation.openInWindow')} onclick={popOut}>
+      <button class="btn btn-ghost window" aria-label={t('conversation.openInWindow')} title={t('conversation.openInWindow')} onclick={() => (popOut(agent), onclose())}>
         <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="14" height="14" rx="2" /><path d="M10 3h11v11" /></svg>
       </button>
     {/if}

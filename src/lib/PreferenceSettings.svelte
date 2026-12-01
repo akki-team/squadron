@@ -236,6 +236,10 @@
     <input class="switch" type="checkbox" role="switch" checked={settings.background} onchange={(e) => change({ background: e.currentTarget.checked })} />
   </label>
   <label class="option">
+    <span class="label"><strong>{t('settings.artifactsWindow')}</strong><small>{t('settings.artifactsWindowHint')}</small></span>
+    <input class="switch" type="checkbox" role="switch" checked={settings.artifacts_window} onchange={(e) => change({ artifacts_window: e.currentTarget.checked })} />
+  </label>
+  <label class="option">
     <span class="label"><strong>{t('settings.artifactsExpire')}</strong><small>{t('settings.artifactsExpireHint')}</small></span>
     <select class="field" value={settings.artifacts_after_days} onchange={(e) => change({ artifacts_after_days: Number(e.currentTarget.value) })}>
       {#each KEEP as [days, text] (days)}<option value={days}>{t(text, { count: days })}</option>{/each}
