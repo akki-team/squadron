@@ -4,6 +4,7 @@
   import { text } from './extensions'
   import { extensionItem, pagePanel } from './extensions.svelte'
   import { locale, t } from './i18n/index.svelte'
+  import { projects } from './projects.svelte'
   import Icon from './Icon.svelte'
   import { popOut } from './extensionWindows.svelte'
   import PageIcon from './PageIcon.svelte'
@@ -24,6 +25,7 @@
       <div class="acts">
         <button class="btn btn-ghost" title={t('shell.pageWindowHint')} onclick={() => popOut(panel)}><Icon name="external" />{t('shell.pageWindow')}</button>
         <button class="btn btn-ghost" onclick={() => (ui.settings = `ext:${item.extension}`)}><Icon name="gear" />{t('settings.title')}</button>
+        <button class="close" aria-label={t('common.close')} title={t('common.close')} onclick={() => ((projects.usage = false), (projects.page = null))}>×</button>
       </div>
     </div>
     <ExtensionPanel {panel} bare />
@@ -69,5 +71,21 @@
   .btn-ghost {
     height: 32px;
     gap: 6px;
+  }
+
+  .close {
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    background: var(--surface-2);
+    color: var(--text-2);
+  }
+
+  .close:hover {
+    background: var(--surface-4);
+    color: var(--text-strong);
   }
 </style>
