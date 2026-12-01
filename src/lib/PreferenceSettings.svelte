@@ -232,10 +232,6 @@
 <h3>{t('settings.groupSquadron')}</h3>
 <div class="options">
   <label class="option">
-    <span class="label"><strong>{t('settings.usage')}</strong><small>{t('settings.usageHint')}</small></span>
-    <input class="switch" type="checkbox" role="switch" checked={settings.usage} onchange={(e) => change({ usage: e.currentTarget.checked })} />
-  </label>
-  <label class="option">
     <span class="label"><strong>{t('settings.background')}</strong><small>{t('settings.backgroundHint')}</small></span>
     <input class="switch" type="checkbox" role="switch" checked={settings.background} onchange={(e) => change({ background: e.currentTarget.checked })} />
   </label>

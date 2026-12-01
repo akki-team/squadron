@@ -1015,7 +1015,7 @@
               >
                 <ItemIcon icon={item.icon} extension={item.extension} />
                 {labelOf('agent.tools', id)}
-                {#if vignetteOf(id)}<ExtensionVignette {...vignetteOf(id)!} />{:else if badgeOf(id)}<span class="count">{badgeOf(id)}</span>{/if}
+                {#if vignetteOf(id)}<ExtensionVignette {...vignetteOf(id)!} />{:else if badgeOf(id, agent.project)}<span class="count">{badgeOf(id, agent.project)}</span>{/if}
               </button>
             {:else}
               {@render (id === 'editor' ? editorTool : id === 'terminal' ? terminalTool : id === 'diff' ? diffTool : id === 'pulls' ? pullsTool : id === 'runs' ? runsTool : id === 'browser' ? browserTool : kanbanTool)()}
@@ -1448,7 +1448,7 @@
                     {:else}
                     {#if id === 'archive'}<span class="rule" aria-hidden="true"></span>{/if}
                     <button type="button" role="menuitem" disabled={id === 'fork' && !agent.sessionId} onmouseenter={() => (sub = null)} onclick={() => ((menuOpen = false), MENU[id] ? MENU[id]() : runItem(extensionItem('agent.menu', id)!, { project, agent }))}>
-                      <strong>{id === 'remote' && agent.remote ? t('agent.turnOffRemote') : labelOf('agent.menu', id)}{#if badgeOf(id)}&nbsp;· {badgeOf(id)}{/if}</strong>
+                      <strong>{id === 'remote' && agent.remote ? t('agent.turnOffRemote') : labelOf('agent.menu', id)}{#if badgeOf(id, agent.project)}&nbsp;· {badgeOf(id, agent.project)}{/if}</strong>
                       <span>{id === 'remote' && agent.remote ? t('agent.turnOffRemoteDetail') : detailOf('agent.menu', id)}</span>
                     </button>
                     {/if}

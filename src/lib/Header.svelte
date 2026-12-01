@@ -12,11 +12,10 @@
   import { badgeOf, extensionItem, extensionWaits, runItem, waitCount } from './extensions.svelte'
   import ExtensionPages from './ExtensionPages.svelte'
   import { hint, saveSettings, settings } from './settings.svelte'
-  import { editProject, ordered, orderProjects, projects, toggleUsage } from './projects.svelte'
+  import { editProject, ordered, orderProjects, projects } from './projects.svelte'
   import { showPulls } from './linked.svelte'
   import { t } from './i18n/index.svelte'
   import Trans from './Trans.svelte'
-  import Icon from './Icon.svelte'
 
   let { onadd }: { onadd: () => void } = $props()
 
@@ -316,11 +315,6 @@
 
   <div class="end" data-tauri-drag-region bind:clientWidth={endWidth}>
     <ExtensionPages />
-    {#if settings.usage}
-      <button class="usebtn" aria-pressed={projects.usage && !projects.page} title={t('stats.openTitle')} onclick={toggleUsage}>
-        <Icon name="usage" /><span class="prlabel">{t('stats.title')}</span>
-      </button>
-    {/if}
     {#if pullTotal}
       <div class="anchor" data-menu>
         <button
@@ -442,23 +436,6 @@
     border-radius: 4px;
     box-shadow: inset 0 0 0 1px var(--wait-border);
     color: var(--accent-soft);
-  }
-
-  .usebtn {
-    height: 30px;
-    padding: 0 10px 0 9px;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    border-radius: 4px;
-    box-shadow: inset 0 0 0 1px var(--border-strong);
-    color: var(--text-2);
-  }
-
-  .usebtn:hover,
-  .usebtn[aria-pressed='true'] {
-    background: var(--surface-5);
-    color: var(--text-strong);
   }
 
   .prlabel {

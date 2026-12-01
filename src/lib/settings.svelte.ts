@@ -81,7 +81,6 @@ export type Config = {
   chips_scope: 'all' | 'selected'
   ago_style: 'days' | 'weeks' | 'date'
   theme: string
-  usage: boolean
   pages_mode: PagesMode
   pages_logos: boolean
   pages_badges: boolean
@@ -147,7 +146,6 @@ export const settings = $state<Config>({
   chips_scope: 'all',
   ago_style: 'days',
   theme: '',
-  usage: true,
   pages_mode: 'button',
   pages_logos: true,
   pages_badges: true,
