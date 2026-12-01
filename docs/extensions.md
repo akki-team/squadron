@@ -643,7 +643,7 @@ Claude Code resizes the images. It inlines a PDF as a `document` only when its h
 
 ### Usage statistics (API 1.21)
 
-- **`host::usage-stats()`**, with `usage: ["stats"]`: the JSON of the Usage page, so that it can live in an extension. The main window answers `usage-stats` (`extensionFeed.svelte.ts`) with `usage_stats` (`hours`, `sessions`, `bigs`, project folders and session titles in clear), `plugins` (`id`, `name`, `enabled`, `hooks` for enabled ones, from `plugin_details`) and `compact_window`. Read only: disabling a plugin or setting the auto-compact stays in Squadron. The Rust host waits 120 s instead of 10, the first call reading every transcript.
+- **`host::usage-stats()`**, with `usage: ["stats"]`: token usage statistics across every Claude Code session on the machine, read from the transcripts (what the Usage extension shows). The main window answers `usage-stats` (`extensionFeed.svelte.ts`) with `usage_stats` (`hours`, `sessions`, `bigs`, project folders and session titles in clear), `plugins` (`id`, `name`, `enabled`, `hooks` for enabled ones, from `plugin_details`) and `compact_window`. Read only: disabling a plugin or setting the auto-compact stays in Squadron. The Rust host waits 120 s instead of 10, the first call reading every transcript.
 
 ### Skills (`contributes.skills`)
 
