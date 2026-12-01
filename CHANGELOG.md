@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.73.0 · 2026-12-01
+
+### Composer
+- Ticket blocks in the message box, inserted by an extension or pasted, show as chips like in the conversation: click one to open the ticket, ✕ removes it, and the full ticket goes with your message.
+
+### Extensions
+- Extension logos appear in the Overview rows, on their system notifications and on the ticket chips of your messages.
+- Extension pages have a close button.
+
+### Interface
+- The Overview tab can be hidden from Settings › Preferences › Tab bar.
+
 ## 0.72.0 · 2026-12-01
 
 ### Artifacts
