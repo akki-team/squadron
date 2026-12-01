@@ -864,21 +864,22 @@ impl squadron::api::host::Host for Host {
         let file = data_file(&self.data, &name)?;
         let sent = self.send(request, MAX_DOWNLOAD, DOWNLOAD)?;
         let body = scrub_bytes(sent.body, &sent.used);
-        let dir = file.parent().ok_or("No data folder.")?;
-        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-        let part = dir.join(format!(".{}.part", uuid::Uuid::new_v4().simple()));
-        std::fs::write(&part, &body)
-            .and_then(|_| std::fs::rename(&part, &file))
-            .map_err(|e| {
-                let _ = std::fs::remove_file(&part);
-                e.to_string()
-            })?;
+        write_data(&file, &body)?;
         Ok(SavedFile {
             status: sent.status,
             headers: sent.headers,
             path: self.located(&file),
             size: body.len() as u64,
         })
+    }
+
+    fn save_file(&mut self, name: String, bytes: Vec<u8>) -> Result<String, String> {
+        if bytes.len() > MAX_DOWNLOAD {
+            return Err("The file is over 200 MB.".into());
+        }
+        let file = data_file(&self.data, &name)?;
+        write_data(&file, &bytes)?;
+        Ok(self.located(&file))
     }
 
     fn open_file(&mut self, path: String) -> Result<(), String> {
@@ -1234,6 +1235,18 @@ fn checked(raw: &str, allowed: &[String]) -> Result<reqwest::Url, String> {
         ));
     }
     Ok(url)
+}
+
+fn write_data(file: &Path, bytes: &[u8]) -> Result<(), String> {
+    let dir = file.parent().ok_or("No data folder.")?;
+    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    let part = dir.join(format!(".{}.part", uuid::Uuid::new_v4().simple()));
+    std::fs::write(&part, bytes)
+        .and_then(|_| std::fs::rename(&part, file))
+        .map_err(|e| {
+            let _ = std::fs::remove_file(&part);
+            e.to_string()
+        })
 }
 
 fn data_file(data: &Path, name: &str) -> Result<PathBuf, String> {
@@ -3565,6 +3578,12 @@ mod tests {
         assert!(inside_data(&data, &data.join("../").join(outside.file_name().unwrap())).is_err());
         assert!(inside_data(&data, &outside).is_err());
         assert!(inside_data(&data, &data.join("gone.txt")).is_err());
+        write_data(&data_file(&data, "mail/a/report.pdf").unwrap(), b"%PDF").unwrap();
+        assert_eq!(
+            std::fs::read(data.join("mail/a/report.pdf")).unwrap(),
+            b"%PDF"
+        );
+        assert_eq!(std::fs::read_dir(data.join("mail/a")).unwrap().count(), 1);
     }
 
     #[test]
