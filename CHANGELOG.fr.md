@@ -1,5 +1,18 @@
 # Nouveautés
 
+## 0.73.0 · 2026-12-01
+
+### Zone de saisie
+- Les blocs de ticket dans la zone de saisie, insérés par une extension ou collés, s’affichent en pastilles comme dans la conversation : un clic ouvre le ticket, ✕ le retire, et le ticket complet part avec votre message.
+
+### Extensions
+- Les logos des extensions apparaissent dans les lignes de la Vue d’ensemble, sur leurs notifications système et sur les pastilles de ticket de vos messages.
+- Les pages d’extension ont un bouton de fermeture.
+- Un clic sur un lien `https://` dans une page d’extension l’ouvre dans votre navigateur.
+
+### Interface
+- L’onglet Vue d’ensemble peut être masqué depuis Réglages › Préférences › Barre d’onglets.
+
 ## 0.72.0 · 2026-12-01
 
 ### Artefacts
