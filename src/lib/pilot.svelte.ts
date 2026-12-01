@@ -14,7 +14,7 @@ import { all, arrangeSlot, hidden, labelOf } from './layout-slots.svelte'
 import { defaultsFor, editProject, inspect, projects, set, setCards, type Project } from './projects.svelte'
 import { saveSettings, settings } from './settings.svelte'
 import { SLOTS, type Slot } from './slots'
-import { inRound, judge, lookUpAll, openPull, pullOf, REVIEW_PROMPT, reviewPrompt, reviews, threadRoots, type Pull, type Remark } from './pulls.svelte'
+import { inRound, judge, lookUpAll, lookUpLists, openPull, pullOf, REVIEW_PROMPT, reviewPrompt, reviews, threadRoots, type Pull, type Remark } from './pulls.svelte'
 import { workdir, type Agent, type Options } from './stream'
 import { english, t } from './i18n/index.svelte'
 import { PANEL_MAX_HTML, panelHeight } from './infopanel'
@@ -393,7 +393,7 @@ const tools: Record<string, (caller: Agent, args: Record<string, any>) => unknow
     const title = typeof args.title === 'string' && args.title.trim() ? args.title : undefined
     const description = typeof args.description === 'string' && args.description.trim() ? args.description : undefined
     await invoke('update_pull', { dir: project.path, number, title, description })
-    lookUpAll(true)
+    lookUpLists(project.path, true).then(() => lookUpAll())
     const changed = [title && 'title', description && 'description'].filter(Boolean).join(' and ')
     return `Changed the ${changed} of pull request #${number}.`
   },

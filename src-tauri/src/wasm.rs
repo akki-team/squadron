@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{Arc, Condvar, LazyLock, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 use wasmtime::component::{Component, HasSelf, Linker, ResourceTable, TypedFunc};
 use wasmtime::{Config, Engine, Store, StoreLimits, StoreLimitsBuilder};
@@ -1490,6 +1490,53 @@ fn many<T: Send>(
     answers.into_iter().map(|(_, a)| a).collect()
 }
 
+type Pauses = HashMap<String, (Instant, Duration)>;
+
+static PAUSES: LazyLock<Mutex<Pauses>> = LazyLock::new(Mutex::default);
+const PAUSE: Duration = Duration::from_secs(60);
+const LONGEST_PAUSE: Duration = Duration::from_secs(15 * 60);
+
+fn pause_left(pauses: &Pauses, key: &str, now: Instant) -> Option<Duration> {
+    pauses
+        .get(key)
+        .map(|(until, _)| until.saturating_duration_since(now))
+        .filter(|left| !left.is_zero())
+}
+
+fn note_answer(
+    pauses: &mut Pauses,
+    key: &str,
+    status: u16,
+    retry_after: Option<&str>,
+    now: Instant,
+) {
+    if status != 429 {
+        pauses.remove(key);
+        return;
+    }
+    let wait = retry_after
+        .and_then(|v| v.trim().parse::<u64>().ok())
+        .map(|secs| Duration::from_secs(secs).min(LONGEST_PAUSE))
+        .unwrap_or_else(|| {
+            pauses
+                .get(key)
+                .map_or(PAUSE, |(_, last)| (*last * 2).min(LONGEST_PAUSE))
+        });
+    pauses.insert(key.to_string(), (now + wait, wait));
+}
+
+fn paused_answer(left: Duration) -> Sent {
+    let secs = left.as_secs().max(1);
+    Sent {
+        status: 429,
+        headers: vec![("retry-after".into(), secs.to_string())],
+        body: json!({ "message": format!("Rate limit exceeded: Squadron waits {secs} s before asking again.") })
+            .to_string()
+            .into_bytes(),
+        used: Vec::new(),
+    }
+}
+
 struct Sent {
     status: u16,
     headers: Vec<(String, String)>,
@@ -1516,6 +1563,14 @@ fn send(
         .collect();
     let url = checked(&request.url, &hosts)?;
     let host = url.host_str().unwrap_or_default().to_string();
+    let pause_key = request
+        .headers
+        .iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case("authorization"))
+        .map_or_else(|| host.clone(), |(_, value)| format!("{host} {value}"));
+    if let Some(left) = pause_left(&PAUSES.lock().unwrap(), &pause_key, Instant::now()) {
+        return Ok(paused_answer(left));
+    }
     let method = reqwest::Method::from_bytes(request.method.to_uppercase().as_bytes())
         .map_err(|_| format!("{} is not an HTTP method.", request.method))?;
     let resolve = |name: &str| lookup(name, &host, accounts, secret);
@@ -1557,7 +1612,7 @@ fn send(
                 let v = String::from_utf8_lossy(v.as_bytes()).into_owned();
                 (k.to_string(), scrub(v, &used))
             })
-            .collect();
+            .collect::<Vec<(String, String)>>();
         let mut body = Vec::new();
         while let Some(chunk) = answer.chunk().await.map_err(why)? {
             if body.len() + chunk.len() > max {
@@ -1565,8 +1620,20 @@ fn send(
             }
             body.extend_from_slice(&chunk);
         }
+        let status = answer.status().as_u16();
+        let retry_after = headers
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case("retry-after"))
+            .map(|(_, v)| v.as_str());
+        note_answer(
+            &mut PAUSES.lock().unwrap(),
+            &pause_key,
+            status,
+            retry_after,
+            Instant::now(),
+        );
         Ok(Sent {
-            status: answer.status().as_u16(),
+            status,
             headers,
             body,
             used,
@@ -2374,6 +2441,24 @@ fn pump(fed: &mpsc::Receiver<Admitted>, running: &Running, every: Duration) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pauses_an_account_after_a_429_until_it_answers_again() {
+        let mut pauses = Pauses::new();
+        let now = Instant::now();
+        note_answer(&mut pauses, "a", 429, None, now);
+        assert_eq!(pause_left(&pauses, "a", now), Some(PAUSE));
+        assert_eq!(pause_left(&pauses, "b", now), None);
+        note_answer(&mut pauses, "a", 429, None, now);
+        assert_eq!(pause_left(&pauses, "a", now), Some(PAUSE * 2));
+        assert_eq!(pause_left(&pauses, "a", now + PAUSE * 2), None);
+        note_answer(&mut pauses, "a", 429, Some(" 30 "), now);
+        assert_eq!(pause_left(&pauses, "a", now), Some(Duration::from_secs(30)));
+        note_answer(&mut pauses, "a", 429, Some("99999"), now);
+        assert_eq!(pause_left(&pauses, "a", now), Some(LONGEST_PAUSE));
+        note_answer(&mut pauses, "a", 200, None, now);
+        assert_eq!(pause_left(&pauses, "a", now), None);
+    }
     use std::process::Command;
 
     #[test]

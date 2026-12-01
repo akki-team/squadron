@@ -136,7 +136,7 @@ import './lib/extensionWindows.svelte'
       })
       lookForUpdate()
       setInterval(lookForUpdate, 10 * 60_000)
-      const lookUpPulls = () => (lookUpAll(), Promise.allSettled(projects.list.map((p) => lookUpLists(p.path))))
+      const lookUpPulls = () => Promise.allSettled(projects.list.map((p) => lookUpLists(p.path))).then(() => lookUpAll())
       lookUpPulls().then(() => (boot.pulls = true))
       setInterval(lookUpPulls, 3 * 60_000)
       setInterval(() => (followPullWaits(), followWaits()), 20_000)
