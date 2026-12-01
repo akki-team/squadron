@@ -44,10 +44,7 @@
 
   function go(item: Item) {
     open = editing = false
-    if (sample) return
-    if (!onScreen(item)) return openPage(item.key)
-    projects.usage = false
-    projects.page = null
+    if (!sample) openPage(item.key)
   }
 
   function outside(event: PointerEvent) {
