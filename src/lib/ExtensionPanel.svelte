@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
   import { locale, t } from './i18n/index.svelte'
   import { PAGE_THEME, text, type Panel } from './extensions'
   import { currentTheme, extensions, onPanelPost, panelClosed, openLink, panelHovered, panelMessage, setOption } from './extensions.svelte'
@@ -9,6 +10,7 @@
 
   let frame = $state<HTMLIFrameElement>()
   let loaded = $state(false)
+  const key = $derived(panel.key)
 
   const owner = $derived(extensions.list.find((m) => m.id === panel.extension)?.manifest?.name)
 
@@ -20,7 +22,7 @@
   }
 
   $effect(() => {
-    void panel.key
+    void key
     loaded = false
   })
 
@@ -37,7 +39,8 @@
   })
 
   $effect(() => {
-    const shown = panel
+    void key
+    const shown = untrack(() => panel)
     return () => {
       panelHovered[shown.extension] = false
       panelClosed(shown)
@@ -70,7 +73,7 @@
 <svelte:window onmessage={message} />
 
 {#snippet page()}
-  {#key panel.key}
+  {#key key}
     <iframe bind:this={frame} title={text(panel.title, locale())} src="{base}/{panel.extension}/{panel.page}" sandbox="allow-scripts" referrerpolicy="no-referrer" class:loaded onload={() => (theme(), options(), (loaded = true))}></iframe>
   {/key}
 {/snippet}
