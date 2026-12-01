@@ -19,7 +19,7 @@ export type NotifyEvent = (typeof AGENT_EVENTS)[number] | (typeof OTHER_EVENTS)[
 
 const WAITING: NotifyEvent[] = ['question', 'permission', 'plan', 'password']
 
-export type Target = { agent?: string; pulls?: string; settings?: SettingsTab }
+export type Target = { agent?: string; pulls?: string; settings?: SettingsTab; page?: { extension: string; item: string; data: unknown } }
 
 const main = () => getCurrentWindow().label === 'main'
 
@@ -34,9 +34,9 @@ async function allowed() {
   return (await isPermissionGranted()) || (await requestPermission()) === 'granted'
 }
 
-async function deliver(title: string, body: string, target: Target, sound: boolean) {
+async function deliver(title: string, body: string, target: Target, sound: boolean, icon?: string) {
   if (!(await allowed())) return
-  sendNotification({ title, body, extra: target })
+  sendNotification({ title, body, icon, extra: target })
   if (sound) chime()
 }
 
@@ -51,10 +51,10 @@ async function timely(agent?: Agent) {
   return true
 }
 
-export async function notify(event: NotifyEvent, title: string, body: string, target: Target = {}, agent?: Agent) {
+export async function notify(event: NotifyEvent, title: string, body: string, target: Target = {}, agent?: Agent, icon?: string) {
   if (!wanted(event) || !(await timely(agent))) return
   const ringing = WAITING.includes(event) && settings.tab_ring === 'sound'
-  await deliver(title, body, target, settings.notify_sound.includes(event) && !ringing)
+  await deliver(title, body, target, settings.notify_sound.includes(event) && !ringing, icon)
 }
 
 export async function notifyRun(title: string, body: string, target: Target = {}) {
@@ -73,10 +73,11 @@ async function open(target: Target) {
   await window.show().catch(() => {})
   await window.setFocus().catch(() => {})
   const agent = target.agent ? find(target.agent) : undefined
-  if (agent || target.pulls) ui.settings = null
+  if (agent || target.pulls || target.page) ui.settings = null
   if (agent) show(agent)
   if (target.pulls) showPulls(target.pulls)
   if (target.settings) ui.settings = target.settings
+  if (target.page) await import('./extensions.svelte').then((m) => m.openClicked(target.page!))
 }
 
 type Seen = { status: Status; ask: string; goal: string; password: boolean; started: number }

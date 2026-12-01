@@ -6,7 +6,7 @@ import { activityOf, agentChanges, groupOf, projectChanges, projectOf, usageOf, 
 import { agents, archived, archiveShown, claudeApi, shownQuietly, find, limits, show, shownAgent, type Archived } from './agents.svelte'
 import { boot, finished } from './boot.svelte'
 import { active, grantsOf, panelOpening, panelsOf } from './extensions'
-import { extensions, openPanel, panelHovered, panelSent } from './extensions.svelte'
+import { draftIn, extensions, openPanel, pagePanel, panelHovered, panelSent } from './extensions.svelte'
 import { gestures, raiseMain } from './extensionWindows.svelte'
 import { layout } from './layout.svelte'
 import type { Details, Installed } from './plugins'
@@ -85,16 +85,30 @@ function clicked(extension: string) {
 }
 
 function onScreen(extension: string) {
+  if (projects.usage) return pagePanel(projects.page)?.extension === extension
   const kind = layout.panels[projects.current]
-  return !projects.overview && !projects.usage && !projects.board && !projects.pulls && !!shownAgent() && !!kind?.startsWith(`extension:${extension}.`)
+  return !projects.overview && !projects.board && !projects.pulls && !!shownAgent() && !!kind?.startsWith(`extension:${extension}.`)
 }
 
 const fromWindow = (extension: string) =>
   Object.values(gestures).some((g) => g.extension === extension && g.focused && g.hovered && g.visible) && Date.now() - (panelSent[extension] ?? 0) < GESTURE
 
-async function showAgent(extension: string, id: string) {
+function gesture(extension: string, call: string) {
   const windowed = fromWindow(extension)
-  if (!windowed && (!onScreen(extension) || !clicked(extension))) throw new Error('show-agent works right after the user clicked in one of the extension’s panels or panel windows, while the pointer is still over it.')
+  if (!windowed && (!onScreen(extension) || !clicked(extension))) throw new Error(`${call} works right after the user clicked in one of the extension’s panels, pages or panel windows, while the pointer is still over it.`)
+  return windowed
+}
+
+async function newAgentIn(extension: string, project: string, draft: string, fields: string) {
+  const windowed = gesture(extension, 'open-new-agent-in')
+  if (!projects.list.some((p) => p.path === project && p.exists)) throw new Error(`No project has the folder ${project}.`)
+  if (windowed) await raiseMain()
+  settle()
+  draftIn(extension, draft, project, '', fields)
+}
+
+async function showAgent(extension: string, id: string) {
+  const windowed = gesture(extension, 'show-agent')
   const agent = find(id)
   if (agent && windowed) await raiseMain()
   shownQuietly.until = Date.now() + GESTURE
@@ -137,6 +151,7 @@ const CALLS: Record<string, (extension: string, args: Record<string, unknown>) =
   usage: () => usage(),
   'usage-stats': () => usageStats(),
   'show-agent': (extension, args) => showAgent(extension, String(args.agent)).then(() => null),
+  'open-new-agent-in': (extension, args) => newAgentIn(extension, String(args.project), String(args.draft), String(args.fields)).then(() => null),
   'panel-open': (extension, args) => openFromHost(extension, String(args.panel)).then(() => null),
 }
 
