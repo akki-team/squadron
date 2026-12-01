@@ -1,5 +1,11 @@
 # Nouveautés
 
+## 0.74.0 · 2026-12-01
+
+### Extensions
+- Les formulaires de compte des extensions affichent un champ par ligne, peuvent regrouper des champs sous un titre et résument la connexion en une seule ligne.
+- Une page d’extension ne reste plus vide après l’ajout d’un compte depuis cette page.
+
 ## 0.73.0 · 2026-12-01
 
 ### Zone de saisie
