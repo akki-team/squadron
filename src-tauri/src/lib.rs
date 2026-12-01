@@ -473,6 +473,7 @@ struct Config {
     pages_pinned: Vec<String>,
     pages_windowed: Vec<String>,
     background: bool,
+    artifacts_window: bool,
     tour_offered: bool,
     dictation: dictation::Config,
 }
@@ -545,6 +546,7 @@ impl Default for Config {
             pages_pinned: Vec::new(),
             pages_windowed: Vec::new(),
             background: false,
+            artifacts_window: false,
             tour_offered: false,
             dictation: Default::default(),
         }

@@ -35,7 +35,7 @@
   import ArtifactsPanel from './ArtifactsPanel.svelte'
   import BrowserPanel from './BrowserPanel.svelte'
   import { docsOf } from './artifacts'
-  import { noted, pointed, refresh as refreshArtifacts, shelf } from './artifacts.svelte'
+  import { noted, pointed, popOut as popOutArtifacts, refresh as refreshArtifacts, shelf } from './artifacts.svelte'
   import TerminalPanel from './TerminalPanel.svelte'
   import { type as typeInTerminal } from './terminals.svelte'
   import { badgeOf, extensionItem, extensionPanel, runItem, vignetteOf } from './extensions.svelte'
@@ -1182,7 +1182,7 @@
                 aria-pressed={panel === 'artifacts'}
                 title={t(panel === 'artifacts' ? 'agent.artifactsClose' : 'agent.artifactsOpen')}
                 data-item={id}
-                onclick={() => toggle('artifacts')}
+                onclick={() => (settings.artifacts_window ? popOutArtifacts(agent) : toggle('artifacts'))}
               >
                 <Icon name="artifact" size={16} />{t('agent.artifacts', { count: shared.length })}<span class="go" aria-hidden="true">›</span>
               </button>

@@ -7,6 +7,7 @@ import { ask } from './asking.svelte'
 import { calls, prompt, workdir, type Agent, type Comment } from './stream'
 import { pushedTo } from './pushed'
 import { byHead } from './rounds'
+import { markOf, stale, type Known } from './pullcache'
 import type { Linked } from './linked.svelte'
 import { t, type Key } from './i18n/index.svelte'
 import { can, coverage, forgeName, providedLinks } from './forges.svelte'
@@ -321,31 +322,52 @@ export const needsYou = (project: string) => {
   const found = lists[project]
   return found ? found.review.filter((p) => waitsFor(project, p)).length + found.mine.filter((p) => p.changes_requested).length : 0
 }
-const checked: Record<string, number> = {}
+const known: Record<string, Known> = {}
+const asking = new Map<string, Promise<Pull | null>>()
 
-export async function lookUp(dir: string, force = false) {
-  if (!force && Date.now() - (checked[dir] ?? 0) < 60_000) return
-  checked[dir] = Date.now()
+function listedIn(project: string, same: (pull: Pull) => boolean) {
+  const found = lists[project]
+  if (!found || found.error) return undefined
+  return [...found.mine, ...found.review, ...found.others].find(same) ?? null
+}
+
+function cached(key: string, listed: Pull | null | undefined, force: boolean, fetch: () => Promise<Pull | null>) {
+  if (!force && !stale(known[key], listed, Date.now())) return Promise.resolve(known[key].pull)
+  let pending = asking.get(key)
+  if (!pending) {
+    pending = fetch()
+      .then((pull) => ((known[key] = { pull, mark: markOf(listed), at: Date.now() }), pull))
+      .finally(() => asking.delete(key))
+    asking.set(key, pending)
+  }
+  return pending
+}
+
+const onBranch = (agent: Agent, branch: string, force: boolean) => {
+  const dir = workdir(agent)
+  return cached(`${dir}@${branch}`, listedIn(agent.project, (p) => p.branch === branch), force, () => invoke<Pull | null>('pull_request', { dir, branch }))
+}
+
+async function lookUp(agent: Agent, force = false) {
+  const dir = workdir(agent)
   try {
-    pulls[dir] = await invoke<Pull | null>('pull_request', { dir })
+    const branch = await invoke<string | null>('git_branch', { path: dir })
+    pulls[dir] = branch ? await onBranch(agent, branch, force) : null
   } catch {
     pulls[dir] = null
   }
 }
 
 export const owned = $state<Record<string, Pull>>({})
-const ownChecked: Record<string, number> = {}
 
 async function lookUpOwned(agent: Agent, force = false) {
-  if (!force && Date.now() - (ownChecked[agent.id] ?? 0) < 60_000) return
-  ownChecked[agent.id] = Date.now()
   const ref = pushedTo(agent, providedLinks)
   try {
     const found = !ref
       ? null
       : 'url' in ref
-        ? (await invoke<Linked>('linked_pull', { url: ref.url, projects: [] })).pull
-        : await invoke<Pull | null>('pull_request', { dir: workdir(agent), branch: ref.branch })
+        ? await cached(ref.url, listedIn(agent.project, (p) => p.url === ref.url), force, async () => (await invoke<Linked>('linked_pull', { url: ref.url, projects: [] })).pull)
+        : await onBranch(agent, ref.branch, force)
     if (found) owned[agent.id] = found
     else delete owned[agent.id]
   } catch {
@@ -377,12 +399,12 @@ export async function openPull(agent: Agent, fields: { branch: string; base: str
 }
 
 export function lookUpAgent(agent: Agent, force = false) {
-  lookUp(workdir(agent), force)
+  lookUp(agent, force)
   lookUpOwned(agent, force)
 }
 
 export const lookUpAll = (force = false) => {
-  new Set(agents.list.map(workdir)).forEach((dir) => lookUp(dir, force))
+  new Map(agents.list.map((agent) => [workdir(agent), agent])).forEach((agent) => lookUp(agent, force))
   agents.list.forEach((agent) => lookUpOwned(agent, force))
 }
 
@@ -459,7 +481,8 @@ export async function post(dir: string, pull: Pull, list: Comment[], summary = '
   } catch (e) {
     return { done: sent.length, said: false, error: String(e), sent }
   } finally {
-    lookUp(dir, true)
+    const agent = agents.list.find((a) => workdir(a) === dir)
+    if (agent) lookUp(agent, true)
   }
 }
 
@@ -509,7 +532,8 @@ export async function askMerge(pull: Pull, note = ''): Promise<MergeChoice | nul
 
 export async function merge(dir: string, pull: Pull, choice: MergeChoice) {
   await invoke('merge_pull', { dir, number: pull.number, method: choice.method, deleteBranch: choice.delete_branch })
-  lookUpAll(true)
+  await lookUpLists(dir, true)
+  lookUpAll()
 }
 
 export const REVIEW_PROMPT = 'Leave out style nitpicks.\n\nEnd with a short summary of the pull request and of your main concerns.'

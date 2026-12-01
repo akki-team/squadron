@@ -1,7 +1,9 @@
 import { invoke } from '@tauri-apps/api/core'
 import { emit, emitTo, listen } from '@tauri-apps/api/event'
+import { WebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { find, send, show } from './agents.svelte'
+import { t } from './i18n/index.svelte'
 import type { ArtifactInfo } from './artifacts'
 import { subagentOf, type Agent, type Comment, type Subagent } from './stream'
 
@@ -119,4 +121,19 @@ export async function migrate(agent: Agent) {
   }
   agent.artifacts = undefined
   await refresh(agent.id)
+}
+
+export async function popOut(agent: Agent) {
+  const label = `artifacts-${agent.id}`
+  const shown = await WebviewWindow.getByLabel(label)
+  if (shown) shown.setFocus()
+  else
+    new WebviewWindow(label, {
+      url: `index.html?${new URLSearchParams({ agent: agent.id, name: agent.name })}`,
+      title: `${t('agent.artifactsTitle')} · ${agent.name}`,
+      width: 1000,
+      height: 820,
+      minWidth: 480,
+      minHeight: 360,
+    })
 }
