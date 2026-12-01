@@ -38,6 +38,7 @@ export type Config = {
   tab_ring: TabRing
   tab_order: TabOrder
   tab_hours: number
+  overview_tab: boolean
   keys: Record<string, string>
   editors: App[]
   pilot: boolean
@@ -80,7 +81,6 @@ export type Config = {
   chips_scope: 'all' | 'selected'
   ago_style: 'days' | 'weeks' | 'date'
   theme: string
-  usage: boolean
   pages_mode: PagesMode
   pages_logos: boolean
   pages_badges: boolean
@@ -103,6 +103,7 @@ export const settings = $state<Config>({
   tab_ring: 'shake',
   tab_order: 'manual',
   tab_hours: 4,
+  overview_tab: true,
   keys: {},
   editors: [],
   pilot: true,
@@ -145,7 +146,6 @@ export const settings = $state<Config>({
   chips_scope: 'all',
   ago_style: 'days',
   theme: '',
-  usage: true,
   pages_mode: 'button',
   pages_logos: true,
   pages_badges: true,

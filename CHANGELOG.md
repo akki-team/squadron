@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.72.0 · 2026-12-01
+
+### Artifacts
+- Annotate artifacts like browser pages: point at elements or circle areas, comment them, and add the annotated screenshot to the message.
+- Adding artifact notes to the message brings the conversation back, from the panel or from the separate artifacts window.
+- A Preferences switch, Open artifacts in a window, makes the Artifacts chip open the agent's artifacts in their own window.
+
+### Extensions
+- The Usage page is now the Usage extension: install it from Settings › Extensions.
+- API 1.21.0: host::usage-stats gives extensions with usage: ["stats"] the token usage statistics and the installed plugins.
+
+### Pull requests
+- Fewer requests to the forges: agent pull requests are asked again only when the open lists change, a 429 pauses the account, and a followed pull request skips its diff stats.
+
 ## 0.71.1 · 2026-11-30
 
 ### Updates

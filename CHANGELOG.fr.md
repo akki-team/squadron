@@ -1,5 +1,19 @@
 # Nouveautés
 
+## 0.72.0 · 2026-12-01
+
+### Artefacts
+- Annotez les artefacts comme les pages du navigateur : pointez des éléments ou entourez des zones, commentez-les et ajoutez la capture annotée au message.
+- Ajouter les notes d’un artefact au message ramène à la conversation, depuis le panneau ou depuis la fenêtre séparée des artefacts.
+- Un interrupteur des Préférences, Ouvrir les artefacts dans une fenêtre, fait ouvrir les artefacts de l’agent dans leur propre fenêtre par la puce Artefacts.
+
+### Extensions
+- La page Usage devient l’extension Usage : installez-la depuis Réglages › Extensions.
+- API 1.21.0 : host::usage-stats donne aux extensions avec usage: ["stats"] les statistiques de consommation de tokens et les plugins installés.
+
+### Pull requests
+- Moins de requêtes aux forges : les pull requests des agents ne sont redemandées que quand les listes ouvertes changent, un 429 met le compte en pause et une pull request suivie ne charge plus ses statistiques de diff.
+
 ## 0.71.1 · 2026-11-30
 
 ### Mises à jour

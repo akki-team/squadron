@@ -82,8 +82,6 @@ export default {
   keysBody: 'Alt ← and → go back and forth. Every shortcut can be changed in Settings › Shortcuts.',
   limitsTitle: 'Plan limits',
   limitsBody: 'Your session and weekly limits stay in view.',
-  usageTitle: 'Usage',
-  usageBody: 'What used your tokens, day by day, and what to change to spend less.',
   sprojectsTitle: 'Project settings',
   sprojectsBody: 'Permission rules, defaults for new agents, CI and reviews, per project.',
   sagentsTitle: 'Agent definitions',

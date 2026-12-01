@@ -12,11 +12,10 @@
   import { badgeOf, extensionItem, extensionWaits, runItem, waitCount } from './extensions.svelte'
   import ExtensionPages from './ExtensionPages.svelte'
   import { hint, saveSettings, settings } from './settings.svelte'
-  import { editProject, ordered, orderProjects, projects, toggleUsage } from './projects.svelte'
+  import { editProject, ordered, orderProjects, projects } from './projects.svelte'
   import { showPulls } from './linked.svelte'
   import { t } from './i18n/index.svelte'
   import Trans from './Trans.svelte'
-  import Icon from './Icon.svelte'
 
   let { onadd }: { onadd: () => void } = $props()
 
@@ -231,19 +230,21 @@
   </div>
 
   <nav aria-label={t('shell.projects')} use:sortable={{ enabled: visible.length > 1, onplace: drop }}>
-    <button
-      class="tab overview"
-      aria-current={projects.overview ? 'page' : undefined}
-      title={t('shell.overviewTitle', { key: hint('jump') })}
-      onclick={() => ((projects.usage = false), (projects.overview = true))}
-    >
-      <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"
-        ><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg
+    {#if settings.overview_tab}
+      <button
+        class="tab overview"
+        aria-current={projects.overview ? 'page' : undefined}
+        title={t('shell.overviewTitle', { key: hint('jump') })}
+        onclick={() => ((projects.usage = false), (projects.overview = true))}
       >
-      {t('shell.overview')}
-      {#if waitingAgents().length + waitCount()}<span class="badge outline">{waitingAgents().length + waitCount()}</span>{/if}
-    </button>
-    <span class="divider" aria-hidden="true"></span>
+        <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"
+          ><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg
+        >
+        {t('shell.overview')}
+        {#if waitingAgents().length + waitCount()}<span class="badge outline">{waitingAgents().length + waitCount()}</span>{/if}
+      </button>
+      <span class="divider" aria-hidden="true"></span>
+    {/if}
     {#each visible as project (project.path)}
       <button
         animate:flip={{ duration: dropped ? 0 : 260 }}
@@ -314,11 +315,6 @@
 
   <div class="end" data-tauri-drag-region bind:clientWidth={endWidth}>
     <ExtensionPages />
-    {#if settings.usage}
-      <button class="usebtn" aria-pressed={projects.usage && !projects.page} title={t('stats.openTitle')} onclick={toggleUsage}>
-        <Icon name="usage" /><span class="prlabel">{t('stats.title')}</span>
-      </button>
-    {/if}
     {#if pullTotal}
       <div class="anchor" data-menu>
         <button
@@ -440,23 +436,6 @@
     border-radius: 4px;
     box-shadow: inset 0 0 0 1px var(--wait-border);
     color: var(--accent-soft);
-  }
-
-  .usebtn {
-    height: 30px;
-    padding: 0 10px 0 9px;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    border-radius: 4px;
-    box-shadow: inset 0 0 0 1px var(--border-strong);
-    color: var(--text-2);
-  }
-
-  .usebtn:hover,
-  .usebtn[aria-pressed='true'] {
-    background: var(--surface-5);
-    color: var(--text-strong);
   }
 
   .prlabel {
