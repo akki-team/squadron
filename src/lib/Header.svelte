@@ -231,19 +231,21 @@
   </div>
 
   <nav aria-label={t('shell.projects')} use:sortable={{ enabled: visible.length > 1, onplace: drop }}>
-    <button
-      class="tab overview"
-      aria-current={projects.overview ? 'page' : undefined}
-      title={t('shell.overviewTitle', { key: hint('jump') })}
-      onclick={() => ((projects.usage = false), (projects.overview = true))}
-    >
-      <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"
-        ><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg
+    {#if settings.overview_tab}
+      <button
+        class="tab overview"
+        aria-current={projects.overview ? 'page' : undefined}
+        title={t('shell.overviewTitle', { key: hint('jump') })}
+        onclick={() => ((projects.usage = false), (projects.overview = true))}
       >
-      {t('shell.overview')}
-      {#if waitingAgents().length + waitCount()}<span class="badge outline">{waitingAgents().length + waitCount()}</span>{/if}
-    </button>
-    <span class="divider" aria-hidden="true"></span>
+        <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"
+          ><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg
+        >
+        {t('shell.overview')}
+        {#if waitingAgents().length + waitCount()}<span class="badge outline">{waitingAgents().length + waitCount()}</span>{/if}
+      </button>
+      <span class="divider" aria-hidden="true"></span>
+    {/if}
     {#each visible as project (project.path)}
       <button
         animate:flip={{ duration: dropped ? 0 : 260 }}

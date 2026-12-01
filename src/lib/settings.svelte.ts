@@ -38,6 +38,7 @@ export type Config = {
   tab_ring: TabRing
   tab_order: TabOrder
   tab_hours: number
+  overview_tab: boolean
   keys: Record<string, string>
   editors: App[]
   pilot: boolean
@@ -103,6 +104,7 @@ export const settings = $state<Config>({
   tab_ring: 'shake',
   tab_order: 'manual',
   tab_hours: 4,
+  overview_tab: true,
   keys: {},
   editors: [],
   pilot: true,

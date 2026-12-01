@@ -102,6 +102,10 @@
 
 <h3>{t('settings.tabBar')}</h3>
 <div class="options">
+  <label class="option">
+    <span class="label"><strong>{t('settings.overviewTab')}</strong><small>{t(settings.overview_tab ? 'settings.overviewTabHint' : 'settings.overviewTabHidden')}</small></span>
+    <input class="switch" type="checkbox" role="switch" checked={settings.overview_tab} onchange={(e) => change({ overview_tab: e.currentTarget.checked })} />
+  </label>
   <div class="option">
     <span class="label"><strong>{t('settings.workingTabEffect')}</strong><small>{effect && t(effect[2], { seconds: effect[3] })}</small></span>
     <span class="sample effect-{settings.tab_effect}"><span class="dot" aria-hidden="true"></span>Orbit</span>
