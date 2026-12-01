@@ -5,22 +5,25 @@
 
 <script lang="ts">
   import { invoke } from '@tauri-apps/api/core'
-  import type { BrowserTab } from './browser.svelte'
   import { t } from './i18n/index.svelte'
   import { layout, resizeNotes } from './layout.svelte'
   import { base64 } from './paste'
-  import type { Comment } from './stream'
+  import type { Comment, PageNote } from './stream'
 
   let {
-    tab,
+    pick,
+    page,
     canvas,
+    shot = true,
     notes = $bindable(),
     onsend,
     onclose,
     onfail,
   }: {
-    tab: BrowserTab
+    pick: (x: number, y: number, w: number, h: number) => Promise<Picked | null>
+    page: Pick<PageNote, 'url' | 'title' | 'tab'>
     canvas: HTMLCanvasElement
+    shot?: boolean
     notes: Note[]
     onsend: (comments: Comment[], image: string, done: boolean) => void
     onclose: () => void
@@ -88,7 +91,7 @@
     if (aiming) return
     aiming = true
     const [x, y] = at(e)
-    invoke<Picked | null>('browser_pick', { tab: tab.id, x, y, w: 0, h: 0 })
+    pick(x, y, 0, 0)
       .then((p) => (hovered = p), () => (hovered = null))
       .finally(() => (aiming = false))
   }
@@ -103,7 +106,7 @@
     notes.push({ path, comment: '' })
     folded = false
     const note = notes[notes.length - 1]
-    note.picked = await invoke<Picked | null>('browser_pick', { tab: tab.id, x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y }).catch((e) => (onfail(e), null))
+    note.picked = await pick(x, y, Math.max(...xs) - x, Math.max(...ys) - y).catch((e) => (onfail(e), null))
     fields[notes.indexOf(note)]?.focus()
   }
 
@@ -154,15 +157,15 @@
     if (!notes.length || sending) return
     sending = true
     try {
-      const image = await capture()
-      const page = { url: tab.url, title: tab.title, tab: tab.id, shot: image || undefined }
+      const image = shot ? await capture() : ''
+      const where = { ...page, shot: image || undefined }
       const comments = notes.map((note, i) => ({
         path: '',
         line: 0,
         removed: false,
         code: '',
         note: note.comment.trim(),
-        page: { ...page, n: sent + i + 1, what: note.picked ? what(note.picked) : '', selector: note.picked?.selector ?? '', ref: note.picked?.ref ?? '', html: note.picked?.html ?? '' },
+        page: { ...where, n: sent + i + 1, what: note.picked ? what(note.picked) : '', selector: note.picked?.selector ?? '', ref: note.picked?.ref ?? '', html: note.picked?.html ?? '' },
       }))
       onsend(comments, image, done)
       sent += notes.length

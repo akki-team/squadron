@@ -16,21 +16,28 @@
   import { detailOf, labelOf, shown } from './layout-slots.svelte'
   import Markdown from './Markdown.svelte'
   import Select from './Select.svelte'
+  import BrowserNotes, { type Note, type Picked } from './BrowserNotes.svelte'
   import SidePanel from './SidePanel.svelte'
-  import type { Agent } from './stream'
+  import type { Agent, Comment } from './stream'
 
   let {
     agent,
     windowed = false,
-    onpoint,
+    onnote,
     onshare = (text, hint) => send(agent.id, text, [], [], '', hint),
     onanswer = () => answer(agent),
     onclose,
-  }: { agent: Agent; windowed?: boolean; onpoint: (text: string) => void; onshare?: (text: string, hint?: string) => void; onanswer?: () => void; onclose: () => void } = $props()
+  }: { agent: Agent; windowed?: boolean; onnote: (comments: Comment[], files: string[]) => void; onshare?: (text: string, hint?: string) => void; onanswer?: () => void; onclose: () => void } = $props()
 
   let selected = $state<{ id: string; at: number } | null>(null)
   let copied = $state('')
-  let pointing = $state(false)
+  let annotating = $state(false)
+  let frozen = $state(false)
+  let notes = $state<Note[]>([])
+  let canvas = $state<HTMLCanvasElement>()
+  let page = $state('')
+  let asks = 0
+  const waiting = new Map<number, (picked: Picked | null) => void>()
   let markdown = $state('')
   let frame = $state<HTMLIFrameElement>()
   let menu = $state(false)
@@ -58,7 +65,8 @@
 
   $effect(() => {
     void openId
-    pointing = false
+    annotating = false
+    notes = []
     menu = false
     more = false
   })
@@ -144,20 +152,37 @@
     }
   }
 
-  function aim(on: boolean) {
-    pointing = on
-    frame?.contentWindow?.postMessage({ squadron: 'pick', on }, '*')
+  async function annotate(on: boolean) {
+    if (!on || !frame || !canvas) return void (annotating = false)
+    const b = frame.getBoundingClientRect()
+    const image = await invoke<ArrayBuffer | number[]>('artifact_picture', { rect: [b.x, b.y, b.width, b.height] })
+      .then((data) => createImageBitmap(new Blob([data instanceof ArrayBuffer ? data : new Uint8Array(data)], { type: 'image/jpeg' })))
+      .catch(() => null)
+    ;[canvas.width, canvas.height] = image ? [image.width, image.height] : [Math.round(b.width), Math.round(b.height)]
+    if (image) canvas.getContext('2d')?.drawImage(image, 0, 0)
+    image?.close()
+    frozen = !!image
+    annotating = true
+  }
+
+  function aimAt(x: number, y: number, w: number, h: number) {
+    const target = frame?.contentWindow
+    if (!target) return Promise.resolve(null)
+    const id = ++asks
+    return new Promise<Picked | null>((done) => {
+      waiting.set(id, done)
+      target.postMessage({ squadron: 'pick', id, x, y, w, h }, '*')
+      setTimeout(() => waiting.delete(id) && done(null), 1000)
+    })
   }
 
   function message(e: MessageEvent) {
     if (!frame || e.source !== frame.contentWindow || !open || open.kind === 'doc') return
     if (e.data?.squadron === 'open') return void invoke('open_link', { url: String(e.data.url) }).catch(() => {})
-    if (e.data?.squadron === 'pick-off') pointing = false
     if (e.data?.squadron !== 'picked') return
-    pointing = false
-    const { selector, html, page } = e.data as { selector: string; html: string; page: string }
-    if (windowed) copy('point', '')
-    onpoint(`${t('agent.artifactPointed', { title: open.title, page: page || open.entry, selector: String(selector) })}\n\n\`\`\`html\n${String(html)}\n\`\`\``)
+    page = String(e.data.page ?? '')
+    waiting.get(e.data.id)?.(e.data.picked ?? null)
+    waiting.delete(e.data.id)
   }
 
   function choose(id: string) {
@@ -297,7 +322,7 @@
       <button class="btn btn-ghost danger" onclick={() => remove(open)}>{t('agent.artifactHide')}</button>
     {:else if open}
       {#if open.kind === 'html'}
-        <button class="btn btn-ghost" aria-pressed={pointing} title={t('agent.artifactPointTitle')} onclick={() => aim(!pointing)}>{pointing ? t('agent.artifactPointing') : copied === 'point' ? t('agent.artifactPointSent', { name: agent.name }) : t('agent.artifactPoint')}</button>
+        <button class="btn btn-ghost" aria-pressed={annotating} title={t('browser.annotateTitle', { name: agent.name })} onclick={() => annotate(!annotating)}>{copied === 'point' ? t('agent.artifactPointSent', { name: agent.name }) : t('browser.annotate')}</button>
       {/if}
       {@render shareMenu()}
       <div class="anchor" data-more>
@@ -419,7 +444,7 @@
     </div>
   {/if}
 
-  <div class="view" class:pointing>
+  <div class="view">
     {#if open?.kind === 'doc'}
       <div class="remote">
         <p>{t('agent.artifactRemote')}</p>
@@ -433,8 +458,22 @@
         src={artifactUrl(agent.id, open)}
         sandbox="allow-scripts allow-forms allow-modals"
         referrerpolicy="no-referrer"
-        onload={() => pointing && aim(true)}
       ></iframe>
+      {#if open.kind === 'html'}
+        <canvas bind:this={canvas} class:on={annotating} aria-hidden="true"></canvas>
+        {#if annotating && canvas}
+          <BrowserNotes
+            {canvas}
+            pick={aimAt}
+            shot={frozen}
+            page={{ url: `${open.id}/${page || open.entry}`, title: open.title, tab: '' }}
+            bind:notes
+            onfail={(e) => tell(errorText(e), { kind: 'error' })}
+            onclose={() => (annotating = false)}
+            onsend={(comments, image, done) => (onnote(comments, image ? [image] : []), windowed && copy('point', ''), done && (windowed ? (annotating = false) : onclose()))}
+          />
+        {/if}
+      {/if}
     {/if}
   </div>
 </SidePanel>
@@ -451,6 +490,7 @@
   }
 
   .view {
+    position: relative;
     flex: 1;
     min-height: 0;
     display: flex;
@@ -471,9 +511,16 @@
     background: #fff;
   }
 
-  .pointing iframe {
-    outline: 2px solid var(--accent);
-    outline-offset: -2px;
+  canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: none;
+  }
+
+  canvas.on {
+    display: block;
   }
 
   .band {

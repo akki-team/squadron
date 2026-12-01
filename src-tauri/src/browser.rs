@@ -784,6 +784,12 @@ impl Browser {
         native::snapshot(&self.view(tab)?, full, clip, width, quality).await
     }
 
+    pub async fn area(view: &tauri::Webview, clip: [f64; 4]) -> Result<Vec<u8>, String> {
+        Ok(native::snapshot(view, false, Some(clip), None, 90)
+            .await?
+            .bytes)
+    }
+
     pub async fn picture(&self, tab: &str) -> Result<Vec<u8>, String> {
         Ok(native::snapshot(&self.view(tab)?, false, None, None, 90)
             .await?

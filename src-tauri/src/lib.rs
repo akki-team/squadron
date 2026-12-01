@@ -2732,6 +2732,16 @@ async fn browser_picture(
 }
 
 #[tauri::command]
+async fn artifact_picture(
+    webview: tauri::Webview,
+    rect: [f64; 4],
+) -> Result<tauri::ipc::Response, String> {
+    browser::Browser::area(&webview, rect)
+        .await
+        .map(tauri::ipc::Response::new)
+}
+
+#[tauri::command]
 async fn browser_dialog(
     browser: State<'_, browser::Browser>,
     tab: String,
@@ -3518,6 +3528,7 @@ pub fn run() {
             browser_close,
             browser_place,
             browser_picture,
+            artifact_picture,
             browser_dialog,
             browser_pick,
             attachment_preview,

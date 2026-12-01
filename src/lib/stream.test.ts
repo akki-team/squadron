@@ -322,13 +322,20 @@ describe('stream', () => {
   })
 
   it('groups browser notes by page, with what only the agent needs', () => {
-    const page = { url: 'https://x.fr/', title: 'X', tab: 't1', what: 'button “Pay”', selector: '#pay', ref: 'e3', html: '<button\n  id="pay">Pay</button>' }
+    const page = { url: 'https://x.fr/', title: 'X', tab: 't1', what: 'button “Pay”', selector: '#pay', ref: 'e3', html: '<button\n  id="pay">Pay</button>', shot: '/a/shot.png' }
     const comments = [
       { path: '', line: 0, removed: false, code: '', note: 'Too small', page: { ...page, n: 1 } },
       { path: '', line: 0, removed: false, code: '', note: ' ', page: { ...page, n: 2, what: '', selector: '', ref: '', html: '' } },
     ]
     expect(prompt('Fix', comments)).toBe(
       'My notes on the page “X” (https://x.fr/), tab t1, numbered as on the annotated screenshot:\n1. Too small — button “Pay”, `#pay` (e3)\n   `<button id="pay">Pay</button>`\n2. (no comment)\n\nFix',
+    )
+  })
+
+  it('names the artifact of artifact notes, and the screenshot only when there is one', () => {
+    const page = { url: 'plan/index.html', title: 'Plan', tab: '', n: 1, what: 'h1 “Plan”', selector: 'body > h1', ref: '', html: '<h1>Plan</h1>' }
+    expect(prompt('', [{ path: '', line: 0, removed: false, code: '', note: 'Bigger', page }])).toBe(
+      'My notes on the artifact “Plan” (plan/index.html in $SQUADRON_ARTIFACTS), numbered:\n1. Bigger — h1 “Plan”, `body > h1`\n   `<h1>Plan</h1>`',
     )
   })
 
