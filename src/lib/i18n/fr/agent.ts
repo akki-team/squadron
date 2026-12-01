@@ -255,6 +255,8 @@ export default {
   dropToAttach: 'Déposez ici pour joindre à votre message à {agent}',
   filesSent: 'Fichiers envoyés avec votre message',
   commentsSent: 'Commentaires sur le diff, envoyés avec votre message',
+  ticketsSent: 'Tickets, envoyés avec votre message',
+  removeTicket: 'Retirer {key}',
   argumentsOf: 'Arguments de /{command}',
   commands: 'Commandes',
   files: 'Fichiers',

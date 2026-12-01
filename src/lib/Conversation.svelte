@@ -1,8 +1,7 @@
 <script lang="ts">
   import { copyImage, copyText } from './clipboard'
   import { ticketBlocks } from './ticketBlocks'
-  import { brand } from './extension-pages.svelte'
-  import ExtensionLogo from './ExtensionLogo.svelte'
+  import TicketChip from './TicketChip.svelte'
   import { SvelteSet } from 'svelte/reactivity'
   import { clock, forkPoint, readNow, SSH_KEY, SUDO, VALUES } from './agents.svelte'
   import { namesOf } from './catalogs.svelte'
@@ -307,11 +306,6 @@ import { fences } from './codepaste'
   }
 </script>
 
-{#snippet ticketChip(block: ReturnType<typeof ticketBlocks>['blocks'][number])}
-  {@const from = brand(block.source)}
-  {#if from.logo || block.source !== 'jira'}<ExtensionLogo {...from} size={14} />{:else}<span class="logo" aria-hidden="true">J</span>{/if}<strong>{block.key}</strong>{#if block.title}<span class="title">{block.title}</span>{/if}
-{/snippet}
-
 {#snippet back(key: string)}
   {#if tall.has(key)}
     <div class="back"><button class="btn btn-ghost" type="button" onclick={toTop}><Icon name="arrow-up" size={12} />{t('conversation.backToTop')}</button></div>
@@ -386,17 +380,7 @@ import { fences } from './codepaste'
         {/if}
         {#if said.blocks.length}
           <div class="tickets">
-            {#each said.blocks as block, b (b)}
-              {#if block.url}
-                <button class="ticket-chip" title={t('conversation.openTicket', { key: block.key })} onclick={() => invoke('open_link', { url: block.url })}>
-                  {@render ticketChip(block)}
-                </button>
-              {:else}
-                <span class="ticket-chip">
-                  {@render ticketChip(block)}
-                </span>
-              {/if}
-            {/each}
+            {#each said.blocks as block, b (b)}<TicketChip ticket={block} light />{/each}
           </div>
         {/if}
         {#each pageNotes(entry.comments) as block, b (b)}
@@ -783,47 +767,6 @@ import { fences } from './codepaste'
 
   .said + .tickets {
     margin-top: 9px;
-  }
-
-  .ticket-chip {
-    max-width: 100%;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 3px 10px 3px 5px;
-    border-radius: 12px;
-    background: var(--accent-ink);
-    color: var(--accent-soft);
-    font-size: 12px;
-  }
-
-  button.ticket-chip:hover {
-    background: var(--wait-btn);
-  }
-
-  .ticket-chip strong {
-    flex: none;
-    font: 600 12px var(--mono);
-  }
-
-  .ticket-chip .title {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .ticket-chip .logo {
-    flex: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 14px;
-    height: 14px;
-    border-radius: 3px;
-    background: var(--jira);
-    color: #fff;
-    font: 700 9px var(--sans);
   }
 
   .user {
