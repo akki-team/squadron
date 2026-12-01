@@ -198,7 +198,7 @@
                   >
                     <ItemIcon icon={item.icon} extension={item.extension} />
                     {labelOf('agent.tools', id)}
-                    {#if vignetteOf(id)}<ExtensionVignette {...vignetteOf(id)!} />{:else if badgeOf(id)}<span class="count">{badgeOf(id)}</span>{/if}
+                    {#if vignetteOf(id)}<ExtensionVignette {...vignetteOf(id)!} />{:else if badgeOf(id, project.path)}<span class="count">{badgeOf(id, project.path)}</span>{/if}
                   </button>
                 {:else if id === 'editor'}
                   <button class="btn btn-ghost" aria-pressed={panel === 'editor'} title={t('shell.editorTitle', { key: hint('editor') })} onclick={() => toggle('editor')}>

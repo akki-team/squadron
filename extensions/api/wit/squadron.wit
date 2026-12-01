@@ -1,4 +1,4 @@
-package squadron:api@1.21.0;
+package squadron:api@1.22.0;
 
 interface types {
   /// The agent a call is about.
@@ -148,12 +148,16 @@ interface host {
 
   /// Writes a line to Squadron's log.
   log: func(message: string);
-  /// Shows a notification.
+  /// Shows a notification. Since Squadron 0.72.0, its title starts with the extension's name and, on Linux, it shows the extension's logo.
   notify: func(title: string, body: string);
+  /// Like `notify`, and a click on the notification opens `page`, one of the extension's `header.pages` items, then sends the event `notification.clicked` with `{ "page": "…", "data": … }`. `data` is JSON, 4 KB at most. Since 1.22.0.
+  notify-page: func(title: string, body: string, page: string, data: option<string>) -> result<_, string>;
   /// Adds text to the message the user is writing to an agent. Since 1.7.0, only to the agent on screen.
   insert-prompt: func(agent: string, text: string);
   /// Shows a short badge on one of the extension's items, or removes it.
   set-badge: func(item: string, badge: option<string>);
+  /// Like `set-badge`, for the agents of the project `project`, its folder as `agents` gives it, and its project view only: there it replaces the badge of `set-badge`, which comes back once this one is removed. Since 1.22.0.
+  set-project-badge: func(item: string, project: string, badge: option<string>);
   /// Replaces the label of one of the extension's items, or restores the manifest's.
   set-label: func(item: string, label: option<string>);
   /// Draws `html` in place of the badge of one of the extension's buttons, 18 px high and `width` px wide, 1 to 120, or removes it when `html` is empty. HTML and CSS only, 16 KB at most: no script, no network, no click, images and fonts as `data:` URLs. The page gets the variables of extension pages and replaces the one drawn before. Since 1.20.0.
@@ -197,6 +201,8 @@ interface host {
   settings-post: func(message: string);
   /// Opens the New agent window in the project of `agent`, the agent on screen since 1.7.0, filled from `draft`, and returns the id of the draft. `draft` is a JSON object, each key optional: `name`, `text` (the first message), `goal` (Done when), `context` (added after the first message when the agent starts, never shown in the window), `link` (`{ "key": "…", "title": "…", "url": "https://…" }`, shown at the top, with ✕ to unlink, then the first chip of the agent; since 1.15.0 it also takes `tone` and `logo` as `set-agent-chips` does), `choices` (`{ "label": "…", "items": [{ "id": "…", "label": "…", "on": true }] }`, checkboxes), `status` (`{ "state": "running", "done" or "error", "text": "…" }`). Labels and texts are strings or `{ "en": "…", "fr": "…" }`. Since 1.5.0.
   open-new-agent: func(agent: string, draft: string) -> string;
+  /// Like `open-new-agent`, in the project `project`, its folder as `agents` gives it, even without an open agent. Only within 2 s of a message from one of the extension's panels or pages, while it is on screen, holds the focus and has the pointer over it, as `show-agent`, and once a second at most with it. Since 1.22.0.
+  open-new-agent-in: func(project: string, draft: string) -> result<string, string>;
   /// Fills the open draft `id` with the keys of `draft`. `name`, `text` and `goal` stay as the user left them once they edited them. Since 1.5.0.
   update-new-agent: func(id: string, draft: string);
   /// Puts the extension's chips on the row of `agent` in the agent list, in place of those it put before; `[]` removes them. `chips` is a JSON list of 8 at most, each `{ "key": "…", "title": "…" }` with optional `url` (`https://…`, opened on click), `tone` (`ok`, `err` or `info`, a coloured dot before the key) and `logo` (`false` to leave the extension's logo out). The row shows one chip at a time, turning through those of every extension, and stops on a chip with `tone` `err`. Since 1.15.0.
@@ -213,7 +219,7 @@ interface host {
   usage: func() -> result<claude-usage, string>;
   /// Claude Code's statistics over the last 92 days, as JSON: `hours`, a list of `[hour, totals]` with the hour in seconds since 1970 and its tokens by kind, source, project folder, model, context size and call; `sessions`, with their project folder, title, tokens and dates; `bigs`, the large outputs Claude read again; `plugins`, the installed plugins with `enabled` and their number of `hooks`; and `compact_window`, the auto-compact threshold set in Squadron, 0 by default. The first call can take a minute while Squadron reads the transcripts. Needs `usage: ["stats"]` in `permissions`. Since 1.21.0.
   usage-stats: func() -> result<string, string>;
-  /// Brings an agent to the front in Squadron, an archived one in the archive of its project, read only. Only within 2 s of a message from one of the extension's panels, while that panel is on screen, holds the focus and has the pointer over it, once a second at most. It never acts on the agent. Needs `agents: ["show"]` in `permissions`. Since 1.7.0.
+  /// Brings an agent to the front in Squadron, an archived one in the archive of its project, read only. Only within 2 s of a message from one of the extension's panels, while that panel is on screen (since 1.22.0, also its page of `header.pages`), holds the focus and has the pointer over it, once a second at most. It never acts on the agent. Needs `agents: ["show"]` in `permissions`. Since 1.7.0.
   show-agent: func(agent: string) -> result<_, string>;
   /// Like `fetch`, and on a 2xx response whose body is a JSON object, keeps the string at each top-level key of `fields` as the field of the `account` it names, a field of kind `captured` in `contributes.accounts`, in the system keyring. `fields` is a list of (key, field id), for example `[("refresh_token", "refresh-token")]`. The extension gets `[secret]` in place of those strings, and uses them later as `{{<account>.<field>}}`. A key missing from the response leaves the field as it was. An account with a `host` field captures only from that host. Since 1.16.0.
   fetch-capture: func(request: request, account: string, fields: list<tuple<string, string>>) -> result<response, string>;
@@ -236,7 +242,7 @@ world squadron-core {
   use types.{agent};
   import host;
 
-  /// Something happened: `started` once the extension is loaded, `agent.done` when an agent finished its turn, `agent.waiting` when it waits for the user, `panel.message` when one of its panels called `squadron.send`, with `{ "panel": "…", "message": … }`, `timer` when the delay of `set-timer` is over, `accounts.changed` when the user added, changed or removed one of its accounts, `options.changed` with the values of `options` when the user changed one, `settings.message` when its settings page called `squadron.send`, with `{ "message": … }`, `new-agent.regenerate` when the user clicked Regenerate or changed the choices of a draft, with `{ "draft": "…", "choices": ["…"] }`, `new-agent.started` with `{ "draft": "…" }` and the agent that started, `new-agent.closed` with `{ "draft": "…" }` when the window closed without starting one, `panel.closed` with `{ "panel": "…" }` when one of its panels closed, `account.form` when a form of `open-account` closed, `account.authorized` when an authorization of `authorize` ended. Without `agents: ["read"]` or `exec`, every event gives an agent whose `dir` is empty and whose `project` is the opaque id, and `agent.waiting` gives `{ "kind": "permission" or "question" }`. With `agents: ["activity"]`: `agent.status` with the `agent-activity` of an agent that changed, `agent.started` with it and `by`, `agent.archived` with it, `agent.message` with `{ "from": "…", "to": "…", "count": 1 }` when an agent sent messages to another. With `projects: ["read"]`: `project.added`, `project.changed` and `project.archived` with the `project`, `groups.changed` with `{ "groups": [ … ] }`. With `usage: ["read"]`: `usage` with the `claude-usage`. These come at most once a second, the latest state of each agent or project only. `data` is JSON.
+  /// Something happened: `started` once the extension is loaded, `agent.done` when an agent finished its turn, `agent.waiting` when it waits for the user, `panel.message` when one of its panels called `squadron.send`, with `{ "panel": "…", "message": … }`, `timer` when the delay of `set-timer` is over, `accounts.changed` when the user added, changed or removed one of its accounts, `options.changed` with the values of `options` when the user changed one, `settings.message` when its settings page called `squadron.send`, with `{ "message": … }`, `new-agent.regenerate` when the user clicked Regenerate or changed the choices of a draft, with `{ "draft": "…", "choices": ["…"] }`, `new-agent.started` with `{ "draft": "…" }` and the agent that started, `new-agent.closed` with `{ "draft": "…" }` when the window closed without starting one, `panel.closed` with `{ "panel": "…" }` when one of its panels closed, `account.form` when a form of `open-account` closed, `account.authorized` when an authorization of `authorize` ended, `notification.clicked` when the user clicked a notification of `notify-page`. Without `agents: ["read"]` or `exec`, every event gives an agent whose `dir` is empty and whose `project` is the opaque id, and `agent.waiting` gives `{ "kind": "permission" or "question" }`. With `agents: ["activity"]`: `agent.status` with the `agent-activity` of an agent that changed, `agent.started` with it and `by`, `agent.archived` with it, `agent.message` with `{ "from": "…", "to": "…", "count": 1 }` when an agent sent messages to another. With `projects: ["read"]`: `project.added`, `project.changed` and `project.archived` with the `project`, `groups.changed` with `{ "groups": [ … ] }`. With `usage: ["read"]`: `usage` with the `claude-usage`. These come at most once a second, the latest state of each agent or project only. `data` is JSON.
   export on-event: func(name: string, agent: option<agent>, data: string);
   /// One of the extension's items with the action `{ "run": "<action>" }` was clicked.
   export run: func(action: string, agent: option<agent>) -> result<_, string>;

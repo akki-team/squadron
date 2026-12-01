@@ -10,7 +10,7 @@ import { draftClosed, drafts } from './drafts.svelte'
 import { parseChips, parseDraft, withChips } from './newAgentDraft'
 import { projects } from './projects.svelte'
 import { ask, message } from './asking.svelte'
-import { notify } from './notify.svelte'
+import { notify, type Target } from './notify.svelte'
 import { errorText, locale, t } from './i18n/index.svelte'
 import { layout, setPanel } from './layout.svelte'
 import { active, AGENTS, EXTENSION_SLOTS, EXEC_SECRETS, execOf, argsOf, PROJECTS, USAGE, ARGS, catalogOf, EXEC, SKILLS, skillsOf, type Source, grantsOf, itemsOf, keyedItem, spotlightOf, load, NET, panelsOf, promptOf, text, themeOf, overlayOf, toolsOf, updatesOf, type Account, type CatalogEntry, type Category, type OptionValue, type Found, type Item, type Extension, type Panel, type Text } from './extensions'
@@ -21,13 +21,13 @@ import { type as typeInTerminal } from './terminals.svelte'
 import { settings } from './settings.svelte'
 import { revealFile } from './editor.svelte'
 
-export const extensions = $state({ list: [] as Extension[], sources: [] as string[], origins: {} as Record<string, string>, accounts: {} as Record<string, Account[]>, options: {} as Record<string, Record<string, OptionValue>>, errors: {} as Record<string, string>, unloaded: [] as string[], shown: {} as Record<string, { badge?: string | null; label?: string | null; vignette?: { html: string; width: number } | null; waiting?: Waiting | null }> })
+export const extensions = $state({ list: [] as Extension[], sources: [] as string[], origins: {} as Record<string, string>, accounts: {} as Record<string, Account[]>, options: {} as Record<string, Record<string, OptionValue>>, errors: {} as Record<string, string>, unloaded: [] as string[], shown: {} as Record<string, { badge?: string | null; badges?: Record<string, string>; label?: string | null; vignette?: { html: string; width: number } | null; waiting?: Waiting | null }> })
 
 type Waiting = { count: number; detail: string; project: string | null }
 
 export const shownLabel = (key: string) => extensions.shown[key]?.label
 
-export const badgeOf = (key: string) => extensions.shown[key]?.badge
+export const badgeOf = (key: string, project?: string) => (project && extensions.shown[key]?.badges?.[project]) || extensions.shown[key]?.badge
 
 export const vignetteOf = (key: string) => extensions.shown[key]?.vignette
 
@@ -368,7 +368,11 @@ listen<{ extension: string; call: string; [key: string]: unknown }>('extensions-
   if (p.call === 'error') extensions.errors[p.extension] = String(p.error)
   if (p.call === 'panel-post') for (const post of posts) post({ extension: p.extension, panel: String(p.panel), message: String(p.message) })
   if (p.call === 'settings-post') for (const post of posts) post({ extension: p.extension, panel: SETTINGS_PAGE, message: String(p.message) })
-  if (p.call === 'set-badge' || p.call === 'set-label') {
+  if (p.call === 'set-badge' && typeof p.project === 'string') {
+    const key = `${p.extension}.${p.item}`
+    const { [p.project]: _, ...badges } = extensions.shown[key]?.badges ?? {}
+    extensions.shown[key] = { ...extensions.shown[key], badges: typeof p.value === 'string' ? { ...badges, [p.project]: p.value } : badges }
+  } else if (p.call === 'set-badge' || p.call === 'set-label') {
     const key = `${p.extension}.${p.item}`
     extensions.shown[key] = { ...extensions.shown[key], [p.call === 'set-badge' ? 'badge' : 'label']: (p.value as string | null) ?? null }
   }
@@ -391,27 +395,22 @@ listen<{ extension: string; call: string; [key: string]: unknown }>('extensions-
   if (p.call === 'open-new-agent' && getCurrentWindow().label === 'main') openDraft(p.extension, String(p.draft), String(p.agent), String(p.fields))
   if (p.call === 'update-new-agent' && drafts.open?.id === p.draft) drafts.open?.updates.push(parseDraft(String(p.fields)))
   if (p.call === 'set-agent-chips' && getCurrentWindow().label === 'main') setChips(p.extension, String(p.agent), String(p.chips))
-  if (p.call === 'notify') await notify('extensions', String(p.title), String(p.body), { settings: `ext:${p.extension}` }, undefined, () => notifyIcon(String(p.extension)))
+  if (p.call === 'notify') await notifyFrom(p.extension, String(p.title), String(p.body), typeof p.page === 'string' ? p.page : null, p.data)
 })
 
-const notifyIcons = new Map<string, { logo: string; path: Promise<string | undefined> }>()
-
-function notifyIcon(id: string) {
-  const logo = extensions.list.find((e) => e.id === id)?.logo
-  if (!logo) return Promise.resolve(undefined)
-  if (notifyIcons.get(id)?.logo !== logo)
-    notifyIcons.set(id, { logo, path: pngOf(logo).then((png) => invoke<string>('notification_icon', { id, png }), () => undefined) })
-  return notifyIcons.get(id)!.path
+async function notifyFrom(id: string, title: string, body: string, page: string | null, data: unknown) {
+  const extension = extensions.list.find((m) => m.id === id)
+  const name = extension?.manifest ? text(extension.manifest.name, locale()) : id
+  const logo = extension?.logo && extension.manifest?.logo ? `${extension.dir}/${extension.manifest.logo}` : undefined
+  const item = page ? extensionItem('header.pages', `${id}.${page}`) : undefined
+  if (page && !item) console.warn(`${id}: notify-page: no header.pages item ${page}`)
+  const target: Target = item ? { page: { extension: id, item: item.id, data } } : { settings: `ext:${id}` }
+  await notify('extensions', title.startsWith(name) ? title : `${name} · ${title}`, body, target, undefined, logo)
 }
 
-async function pngOf(src: string) {
-  const image = new Image()
-  image.src = src
-  await image.decode()
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 128
-  canvas.getContext('2d')!.drawImage(image, 0, 0, 128, 128)
-  return canvas.toDataURL('image/png').split(',')[1]
+export async function openClicked({ extension, item, data }: { extension: string; item: string; data: unknown }) {
+  await openPage(`${extension}.${item}`)
+  invoke('extensions_wasm_event', { id: extension, name: 'notification.clicked', agent: null, data: JSON.stringify({ page: item, data: data ?? null }) }).catch(() => {})
 }
 
 function openInEditor(extension: string, id: string, path: string, line?: number) {
@@ -440,6 +439,10 @@ function openDraft(extension: string, id: string, from: string, fields: string) 
   if (agent ? agent.id !== shownAgent() : !!shownAgent()) return
   const project = agent?.project ?? projects.current
   if (!project || !projects.list.some((p) => p.path === project && p.exists)) return
+  draftIn(extension, id, project, from, fields)
+}
+
+export function draftIn(extension: string, id: string, project: string, from: string, fields: string) {
   if (drafts.open) draftClosed(drafts.open)
   ui.creating = false
   projects.overview = projects.usage = projects.board = projects.pulls = false
