@@ -8,6 +8,7 @@
 ### Extensions
 - Extension logos appear in the Overview rows, on their system notifications and on the ticket chips of your messages.
 - Extension pages have a close button.
+- A click on an `https://` link in an extension page opens it in your browser.
 
 ### Interface
 - The Overview tab can be hidden from Settings › Preferences › Tab bar.

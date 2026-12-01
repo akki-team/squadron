@@ -8,6 +8,7 @@
 ### Extensions
 - Les logos des extensions apparaissent dans les lignes de la Vue d’ensemble, sur leurs notifications système et sur les pastilles de ticket de vos messages.
 - Les pages d’extension ont un bouton de fermeture.
+- Un clic sur un lien `https://` dans une page d’extension l’ouvre dans votre navigateur.
 
 ### Interface
 - L’onglet Vue d’ensemble peut être masqué depuis Réglages › Préférences › Barre d’onglets.
