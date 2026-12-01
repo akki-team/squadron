@@ -1,4 +1,4 @@
-package squadron:api@1.23.0;
+package squadron:api@1.24.0;
 
 interface types {
   /// The agent a call is about.
@@ -98,6 +98,18 @@ interface types {
     parent: option<string>,
   }
 
+  /// A project as its tab shows it, with its folder. Since 1.24.0.
+  record project-tab {
+    /// Its folder, as `agent.project` gives it and `open-new-agent-in` takes it.
+    dir: string,
+    name: string,
+    /// `#rrggbb`, when the user gave it a color.
+    color: option<string>,
+    pinned: bool,
+    /// Its open agents, archived ones aside.
+    agents: u32,
+  }
+
   /// An agent and what it is doing, without its folder, conversation, prompts, tool inputs or outputs, or costs. Since 1.7.0.
   record agent-activity {
     id: string,
@@ -144,7 +156,7 @@ interface types {
 }
 
 interface host {
-  use types.{account, agent-activity, agent-state, bytes-response, claude-usage, group, output, project, request, response, saved-file};
+  use types.{account, agent-activity, agent-state, bytes-response, claude-usage, group, output, project, project-tab, request, response, saved-file};
 
   /// Writes a line to Squadron's log.
   log: func(message: string);
@@ -179,6 +191,8 @@ interface host {
   panel-open: func(panel: string) -> result<_, string>;
   /// The agents open in Squadron, archived ones aside. Needs `agents: ["read"]` in `permissions`. Since 1.1.0.
   agents: func() -> result<list<agent-state>, string>;
+  /// The projects whose folder exists, in the order of their tabs, pinned ones first, even those without an open agent. Needs `agents: ["read"]` in `permissions`. Since 1.24.0.
+  project-tabs: func() -> result<list<project-tab>, string>;
   /// Archives an agent, as the user would. Refused while it works, waits for the user, is pinned, remote or shown. Needs `agents: ["archive"]` in `permissions`. Since 1.1.0.
   archive-agent: func(agent: string) -> result<_, string>;
   /// Sends the event `timer` in `seconds`, 10 at least, and replaces the one pending. Since 1.1.0.

@@ -8,7 +8,8 @@ import { agents, archivable, archive, find, persist, shownAgent } from './agents
 import { pointed } from './artifacts.svelte'
 import { draftClosed, drafts } from './drafts.svelte'
 import { parseChips, parseDraft, withChips } from './newAgentDraft'
-import { projects } from './projects.svelte'
+import { ordered, projects } from './projects.svelte'
+import { isDemo } from './demoId'
 import { ask, message } from './asking.svelte'
 import { notify, type Target } from './notify.svelte'
 import { errorText, locale, t } from './i18n/index.svelte'
@@ -40,6 +41,11 @@ const info = (agent: Agent) => ({ id: agent.id, name: agent.name, project: agent
 const told = (agent: Agent) => ({ ...info(agent), name: agent.autoName ? '' : agent.name })
 
 export const panelHovered: Record<string, boolean> = {}
+
+const projectTabs = () =>
+  ordered()
+    .filter((p) => p.exists && !isDemo(p.path))
+    .map((p) => ({ dir: p.path, name: p.name, color: p.color || null, pinned: p.pinned, agents: agents.list.filter((a) => a.project === p.path).length }))
 
 const stateOf = (agent: Agent) => ({
   ...info(agent),
@@ -393,7 +399,7 @@ listen<{ extension: string; call: string; [key: string]: unknown }>('extensions-
     const key = `${p.extension}.${p.item}`
     extensions.shown[key] = { ...extensions.shown[key], vignette: p.html ? { html: String(p.html), width: Number(p.width) } : null }
   }
-  if ((p.call === 'agents' || p.call === 'archive-agent') && getCurrentWindow().label === 'main') answerHost(String(p.reply), p.call, String(p.agent))
+  if ((p.call === 'agents' || p.call === 'project-tabs' || p.call === 'archive-agent') && getCurrentWindow().label === 'main') answerHost(String(p.reply), p.call, String(p.agent))
   if (p.call === 'insert-prompt' && String(p.agent) !== shownAgent()) console.warn(`${p.extension}: insert-prompt only reaches the agent on screen`)
   if (p.call === 'insert-prompt' && find(String(p.agent)) && String(p.agent) === shownAgent()) pointed[String(p.agent)] = [...(pointed[String(p.agent)] ?? []), String(p.text)]
   if (p.call === 'open-in-editor' && getCurrentWindow().label === 'main') openInEditor(p.extension, String(p.agent), String(p.path), (p.line as number | null) ?? undefined)
@@ -461,6 +467,7 @@ export function draftIn(extension: string, id: string, project: string, from: st
 async function answerHost(reply: string, call: string, id: string) {
   const answer = (value: unknown, error: string | null = null) => invoke('extensions_wasm_answer', { reply, value, error })
   if (call === 'agents') return answer(agents.list.map(stateOf))
+  if (call === 'project-tabs') return answer(projectTabs())
   const agent = find(id)
   if (!agent) return answer(null, `No open agent has the id ${id}.`)
   if (!archivable(agent)) return answer(null, `${agent.name} stays: it works, waits for the user, is pinned, remote or shown.`)
