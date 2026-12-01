@@ -54,6 +54,7 @@ const MAX_TOOL_IMAGE: u64 = 5 << 20;
 const MAX_TOOL_FILES: u64 = 20 << 20;
 const MAX_VIGNETTE: usize = 16 << 10;
 const MAX_DETAIL: usize = 60;
+const MAX_CLICK_DATA: usize = 4 << 10;
 const TOOL_FILES: usize = 8;
 const AUTHORIZE: Duration = Duration::from_secs(300);
 const POLLED: [&str; 3] = ["lists", "runs", "pull"];
@@ -338,6 +339,17 @@ impl Host {
             m.extend(a.clone());
         }
         (self.emit)(message);
+    }
+
+    fn once_a_second(&self, call: &str) -> Result<(), String> {
+        let mut kept = self.kept.lock().unwrap();
+        if kept.shown.is_some_and(|at| at.elapsed() < SHOW_EVERY) {
+            return Err(format!(
+                "{call} waits a second after show-agent or open-new-agent-in."
+            ));
+        }
+        kept.shown = Some(Instant::now());
+        Ok(())
     }
 
     fn may(&self, access: &str) -> Result<(), String> {
@@ -687,12 +699,44 @@ impl squadron::api::host::Host for Host {
         self.tell("notify", json!({"title": title, "body": body}));
     }
 
+    fn notify_page(
+        &mut self,
+        title: String,
+        body: String,
+        page: String,
+        data: Option<String>,
+    ) -> Result<(), String> {
+        let data = match data {
+            Some(d) if d.len() > MAX_CLICK_DATA => {
+                return Err(format!(
+                    "The data of a notification is {} KB at most.",
+                    MAX_CLICK_DATA >> 10
+                ));
+            }
+            Some(d) => serde_json::from_str::<Value>(&d)
+                .map_err(|e| format!("The data of a notification is not JSON: {e}"))?,
+            None => Value::Null,
+        };
+        self.tell(
+            "notify",
+            json!({"title": title, "body": body, "page": page, "data": data}),
+        );
+        Ok(())
+    }
+
     fn insert_prompt(&mut self, agent: String, text: String) {
         self.tell("insert-prompt", json!({"agent": agent, "text": text}));
     }
 
     fn set_badge(&mut self, item: String, badge: Option<String>) {
         self.tell("set-badge", json!({"item": item, "value": badge}));
+    }
+
+    fn set_project_badge(&mut self, item: String, project: String, badge: Option<String>) {
+        self.tell(
+            "set-badge",
+            json!({"item": item, "value": badge, "project": project}),
+        );
     }
 
     fn set_label(&mut self, item: String, label: Option<String>) {
@@ -949,6 +993,16 @@ impl squadron::api::host::Host for Host {
         id
     }
 
+    fn open_new_agent_in(&mut self, project: String, draft: String) -> Result<String, String> {
+        self.once_a_second("open-new-agent-in")?;
+        let id = uuid::Uuid::new_v4().to_string();
+        self.ask(
+            "open-new-agent-in",
+            json!({"project": project, "draft": id, "fields": draft}),
+        )?;
+        Ok(id)
+    }
+
     fn update_new_agent(&mut self, id: String, draft: String) {
         self.tell("update-new-agent", json!({"draft": id, "fields": draft}));
     }
@@ -1018,13 +1072,7 @@ impl squadron::api::host::Host for Host {
         if !activity::id(&agent) {
             return Err(format!("{agent} is not an agent id."));
         }
-        {
-            let mut kept = self.kept.lock().unwrap();
-            if kept.shown.is_some_and(|at| at.elapsed() < SHOW_EVERY) {
-                return Err("show-agent waits a second between two calls.".into());
-            }
-            kept.shown = Some(Instant::now());
-        }
+        self.once_a_second("show-agent")?;
         self.ask("show-agent", json!({"agent": agent})).map(|_| ())
     }
 
@@ -3564,6 +3612,64 @@ mod tests {
             (Some(3), Some("to sort"))
         );
         assert_eq!(told[1]["project"], "/p/app");
+    }
+
+    #[test]
+    fn badges_a_project_and_notifies_towards_a_page() {
+        use squadron::api::host::Host as _;
+        let (mut host, told) = self::host(&[], |_, _| Ok(Value::Null));
+        host.set_project_badge("sprint".into(), "/p/app".into(), Some("4".into()));
+        host.notify_page(
+            "PAY-412".into(),
+            "Léa".into(),
+            "inbox".into(),
+            Some(r#"{"key":"PAY-412"}"#.into()),
+        )
+        .unwrap();
+        host.notify_page("t".into(), "b".into(), "inbox".into(), None)
+            .unwrap();
+        assert!(
+            host.notify_page("t".into(), "b".into(), "inbox".into(), Some("{".into()))
+                .is_err()
+        );
+        let big = format!(r#""{}""#, "x".repeat(MAX_CLICK_DATA));
+        assert!(
+            host.notify_page("t".into(), "b".into(), "inbox".into(), Some(big))
+                .is_err()
+        );
+        let told = told.lock().unwrap();
+        assert_eq!(told.len(), 3);
+        assert_eq!(
+            (told[0]["call"].as_str(), told[0]["project"].as_str()),
+            (Some("set-badge"), Some("/p/app"))
+        );
+        assert_eq!(told[1]["data"]["key"], "PAY-412");
+        assert_eq!(
+            (told[2]["page"].as_str(), &told[2]["data"]),
+            (Some("inbox"), &Value::Null)
+        );
+    }
+
+    #[test]
+    fn opens_a_new_agent_in_a_project_once_a_second() {
+        use squadron::api::host::Host as _;
+        let (mut host, told) = self::host(&[SHOW_AGENTS], |call, _| match call {
+            "open-new-agent-in" => Err("Only right after a click.".into()),
+            _ => Ok(Value::Null),
+        });
+        assert_eq!(
+            host.open_new_agent_in("/p/app".into(), "{}".into()),
+            Err("Only right after a click.".into())
+        );
+        assert!(
+            host.show_agent("a1".into())
+                .unwrap_err()
+                .contains("a second")
+        );
+        let told = told.lock().unwrap();
+        assert_eq!(told.len(), 1);
+        assert_eq!(told[0]["project"], "/p/app");
+        assert_eq!(told[0]["fields"], "{}");
     }
 
     #[test]
