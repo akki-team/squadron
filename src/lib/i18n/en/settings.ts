@@ -197,6 +197,8 @@ export default {
   usageHint: 'A Usage button in the header and on the plan limits shows what used your tokens, across every project. Reads your Claude Code transcripts when you open it.',
   background: 'Keep running in the background',
   backgroundHint: 'Closing the window hides Squadron and its agents keep working. Its icon in the system tray, or launching Squadron again, brings the window back.',
+  artifactsWindow: 'Open artifacts in a window',
+  artifactsWindowHint: 'The Artifacts chip opens the agent’s artifacts in their own window instead of the side panel.',
   artifactsExpire: 'Clean up artifacts',
   artifactsExpireHint: 'Unchanged for that long: deleted with its shares. An extension or the artifact’s ⋯ menu can keep it longer.',
   archiveYear: 'After a year',
