@@ -82,8 +82,6 @@ export default {
   keysBody: 'Alt ← et → reviennent en arrière et repartent en avant. Chaque raccourci se change dans Réglages › Raccourcis.',
   limitsTitle: 'Limites du forfait',
   limitsBody: 'Vos limites de session et de semaine restent sous les yeux.',
-  usageTitle: 'Consommation',
-  usageBody: 'Ce qui a consommé vos tokens, jour par jour, et ce qui changerait la donne.',
   sprojectsTitle: 'Réglages des projets',
   sprojectsBody: 'Règles de permissions, réglages des nouveaux agents, CI et revues, projet par projet.',
   sagentsTitle: "Définitions d'agents",

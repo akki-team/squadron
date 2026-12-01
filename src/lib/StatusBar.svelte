@@ -11,8 +11,6 @@
   import { updatesOf } from './extensions'
   import { catalog, extensions } from './extensions.svelte'
   import { settings } from './settings.svelte'
-  import { projects, toggleUsage } from './projects.svelte'
-  import Icon from './Icon.svelte'
   import Processes from './Processes.svelte'
 
   type Load = { cpu: number; used: number; total: number }
@@ -149,32 +147,23 @@
     </button>
   {/if}
   <span class="spacer"></span>
-  {#if settings.usage}
-    <button class="limits" aria-pressed={projects.usage && !projects.page} title={t('stats.openTitle')} onclick={toggleUsage}>
-      {@render limitsOf()}
-      <Icon name="next" size={12} />
-    </button>
-  {:else}
-    {@render limitsOf()}
-  {/if}
+  <span class="limits">
+    {#each windows as [label, hint, limit] (label)}
+      {@const at = limit.resetsAt * 1000}
+      <span class="item" title={hint}>
+        {label}
+        {#if at > clock.now}
+          {@render meter(limit.utilization)}<span class="mono">{percent(limit.utilization)}</span>
+          <span class="reset">{resets(at, 'shell.resetsTime', 'shell.resetsDay')}</span>
+        {:else}
+          <span class="reset">{resets(at, 'shell.resetAtTime', 'shell.resetAtDay')}</span>
+        {/if}
+      </span>
+    {:else}
+      <span class="item reset">{t('shell.planUsageEmpty')}</span>
+    {/each}
+  </span>
 </footer>
-
-{#snippet limitsOf()}
-  {#each windows as [label, hint, limit] (label)}
-    {@const at = limit.resetsAt * 1000}
-    <span class="item" title={hint}>
-      {label}
-      {#if at > clock.now}
-        {@render meter(limit.utilization)}<span class="mono">{percent(limit.utilization)}</span>
-        <span class="reset">{resets(at, 'shell.resetsTime', 'shell.resetsDay')}</span>
-      {:else}
-        <span class="reset">{resets(at, 'shell.resetAtTime', 'shell.resetAtDay')}</span>
-      {/if}
-    </span>
-  {:else}
-    <span class="item reset">{t('shell.planUsageEmpty')}</span>
-  {/each}
-{/snippet}
 
 {#if ui.updates}<Updates onclose={() => (ui.updates = false)} />{/if}
 
@@ -271,26 +260,6 @@
     display: inline-flex;
     align-items: center;
     gap: 18px;
-    height: 20px;
-    margin-right: -8px;
-    padding: 0 8px;
-    border-radius: 3px;
-    color: inherit;
-    font: inherit;
-  }
-
-  .limits:hover,
-  .limits[aria-pressed='true'] {
-    background: var(--surface-2);
-  }
-
-  .limits > :global(.icon) {
-    margin-left: -10px;
-    color: var(--text-faint);
-  }
-
-  .limits:hover > :global(.icon) {
-    color: var(--text-2);
   }
 
   .spacer {
