@@ -148,7 +148,7 @@ interface host {
 
   /// Writes a line to Squadron's log.
   log: func(message: string);
-  /// Shows a notification. Since 1.22.0, its title starts with the extension's name and, on Linux, it shows the extension's logo.
+  /// Shows a notification. Since Squadron 0.72.0, its title starts with the extension's name and, on Linux, it shows the extension's logo.
   notify: func(title: string, body: string);
   /// Like `notify`, and a click on the notification opens `page`, one of the extension's `header.pages` items, then sends the event `notification.clicked` with `{ "page": "…", "data": … }`. `data` is JSON, 4 KB at most. Since 1.22.0.
   notify-page: func(title: string, body: string, page: string, data: option<string>) -> result<_, string>;
