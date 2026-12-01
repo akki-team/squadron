@@ -401,6 +401,7 @@ Pour qu'une extension parle à un service dont l'adresse dépend de l'utilisateu
   - `squadron.on(fonction)` : reçoit ce que le WASM envoie par `host::panel_post("<id>", "<json>")`.
   - Un message envoyé avant le chargement de la page se perd : la page envoie d'abord (`ready`), le WASM répond.
   - `squadron.options(fonction)` : reçoit les valeurs des options de l'extension au chargement puis à chaque changement ; `squadron.setOption(id, valeur)` en change une.
+  - Un clic sur un lien `https://` (`<a href="https://…">`, avec ou sans `target`) l'ouvre dans le navigateur du système, depuis Squadron 0.73. Les autres liens ne font rien.
 - **Thème** : Squadron pousse dans la page les variables `--bg-main`, `--surface-1` à `--surface-3`, `--border`, `--border-focus`, `--text`, `--text-strong`, `--text-muted`, `--text-dim`, `--ink`, `--accent`, `--accent-link`, `--ok-text`, `--err-text`, `--sans` et `--mono`, au chargement et à chaque changement de thème. C'est la liste garantie par l'API. `/_squadron/kit.css`, facultative, s'en sert pour le fond, le texte, les boutons (`button`, `button.primary`) et les champs.
 - **Limite** : modifier la page ne recharge pas le panneau. Il faut le fermer et le rouvrir.
 
@@ -654,6 +655,12 @@ An extension that calls these needs Squadron 0.72 and declares `"squadron": ">=0
 - **Notifications** (every version): the title starts with the extension's name, `Jira · …`, unless it already does, and on Linux the notification shows the extension's logo (the SVG file of `logo`, as the notification's icon). The app name stays Squadron's: the Tauri plugin builds the notification without exposing it, Windows takes an `AppUserModelID` registered by the installer, and macOS shows the app that sends it. The logo does not show on Windows nor macOS, where the plugin only passes an icon to Linux. The switch "Extensions can notify you" still decides.
 - **`host::notify-page(title, body, page, data)`**: like `notify`, and a click opens `page`, an item id of the extension's `header.pages`, as the menu would (in its window when the user moved it there), then sends the event `notification.clicked` with `{ "page", "data" }`. `data` is JSON, 4 KB at most, checked in Rust. The page may still be loading when the event comes: the WASM keeps what to show and posts it once the page says it is ready. An unknown `page` gives a notification whose click opens the extension's settings, with a warning in the console.
 - **`host::open-new-agent-in(project, draft)`**: `open-new-agent` in the project `project`, a folder as for `set-project-badge`, with or without an open agent. Since it moves the view, it is refused unless the gesture of `show-agent` holds (its panel, page or panel window focused and under the pointer, a message less than 2 s ago), and it shares its limit of one call a second. The draft's events (`new-agent.started`, `new-agent.closed`, `new-agent.regenerate`) come as for `open-new-agent`, and the window still waits for Start. An unknown folder is refused.
+
+### Links in pages (Squadron 0.73)
+
+No API change: the extension declares `"squadron": ">=0.73.0"`.
+
+- A left click on an `<a href="https://…">` in a panel, a page of `header.pages`, a panel window or the settings page opens the link in the system browser. `kit.js` catches the click and posts `{ squadron: 'open', url }`; the host frame opens it (`open_link`) only when it is `https://`, the frame holds the focus, and once a second at most. Other links do nothing, as before.
 
 ### Skills (`contributes.skills`)
 

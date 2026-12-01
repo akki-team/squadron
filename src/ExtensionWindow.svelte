@@ -34,6 +34,7 @@
   function message(e: MessageEvent) {
     if (!frame || e.source !== frame.contentWindow) return
     if (e.data?.squadron === 'extension') tell('message', { message: e.data.message ?? null })
+    if (e.data?.squadron === 'open' && document.activeElement === frame) tell('open', { url: e.data.url })
     if (e.data?.squadron === 'option') tell('option', { id: String(e.data.id), value: e.data.value ?? null })
   }
 

@@ -3,7 +3,7 @@ import { availableMonitors, getCurrentWindow } from '@tauri-apps/api/window'
 import { getAllWebviewWindows, WebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { find, shownAgent } from './agents.svelte'
 import { boundsKey, PAGE_THEME, panelsOf, text, windowOf, type OptionValue, type Panel } from './extensions'
-import { currentTheme, extensionItems, extensions, onPanelPost, panelClosed, panelMessage, setOption } from './extensions.svelte'
+import { currentTheme, extensionItems, extensions, onPanelPost, openLink, panelClosed, panelMessage, setOption } from './extensions.svelte'
 import { projects } from './projects.svelte'
 import { patchSettings, settings } from './settings.svelte'
 import { locale } from './i18n/index.svelte'
@@ -12,7 +12,7 @@ export type Gesture = { focused: boolean; hovered: boolean; visible: boolean }
 
 export type WindowState = { title: string; owner: string; page: string; extension: string; panel: string; theme: Record<string, string>; options: unknown; item: string | null; here: boolean }
 
-type FromWindow = { label: string; kind: 'ready' | 'message' | 'option' | 'state' | 'closed' | 'dock' | 'here'; gesture?: Gesture; message?: unknown; id?: string; value?: unknown }
+type FromWindow = { label: string; kind: 'ready' | 'message' | 'option' | 'open' | 'state' | 'closed' | 'dock' | 'here'; gesture?: Gesture; message?: unknown; id?: string; value?: unknown; url?: unknown }
 
 export const gestures: Record<string, Gesture & { extension: string }> = {}
 
@@ -114,6 +114,7 @@ if (main) {
     if (p.kind === 'message') {
       panelMessage(panel, (p.gesture?.visible && find(shownAgent() ?? '')) || null, p.message).catch(() => {})
     }
+    if (p.kind === 'open') openLink(p.url)
     if (p.kind === 'option' && typeof p.id === 'string') setOption(panel.extension, p.id, (p.value ?? null) as OptionValue | null).catch((err) => console.warn(err))
     const item = itemOf(panel)
     if (p.kind === 'here' && item) patchSettings({ pages_windowed: [...settings.pages_windowed.filter((k) => k !== item.key), ...(p.value ? [item.key] : [])] })
