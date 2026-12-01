@@ -1,4 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
+import { downloadDir, join } from '@tauri-apps/api/path'
+import { save } from '@tauri-apps/plugin-dialog'
 import { isDemo } from './demoId'
 import { listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
@@ -107,6 +109,28 @@ async function newAgentIn(extension: string, project: string, draft: string, fie
   draftIn(extension, draft, project, '', fields)
 }
 
+let saving = false
+
+function saveAs(extension: string, id: string, name: string) {
+  gesture(extension, 'save-as')
+  if (saving) throw new Error('A Save dialog is already open.')
+  saving = true
+  void (async () => {
+    let reply: Record<string, unknown>
+    try {
+      const path = await save({ defaultPath: await join(await downloadDir(), name) })
+      await invoke('extensions_save_as', { id: extension, file: id, path })
+      reply = path ? { path } : { cancelled: true }
+    } catch (e) {
+      invoke('extensions_save_as', { id: extension, file: id, path: null }).catch(() => {})
+      reply = { error: e instanceof Error ? e.message : String(e) }
+    }
+    saving = false
+    invoke('extensions_wasm_event', { id: extension, name: 'file.saved', agent: null, data: JSON.stringify({ id, ...reply }) }).catch(() => {})
+  })()
+  return null
+}
+
 async function showAgent(extension: string, id: string) {
   const windowed = gesture(extension, 'show-agent')
   const agent = find(id)
@@ -150,6 +174,7 @@ const CALLS: Record<string, (extension: string, args: Record<string, unknown>) =
   'all-agents': () => everyone(),
   usage: () => usage(),
   'usage-stats': () => usageStats(),
+  'save-as': (extension, args) => saveAs(extension, String(args.id), String(args.name)),
   'show-agent': (extension, args) => showAgent(extension, String(args.agent)).then(() => null),
   'open-new-agent-in': (extension, args) => newAgentIn(extension, String(args.project), String(args.draft), String(args.fields)).then(() => null),
   'panel-open': (extension, args) => openFromHost(extension, String(args.panel)).then(() => null),

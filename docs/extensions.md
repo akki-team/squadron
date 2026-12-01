@@ -682,6 +682,13 @@ An extension that calls it needs Squadron 0.75 and declares `"squadron": ">=0.75
 
 - **`host::project-tabs() -> result<list<project-tab>, string>`**, with `agents: ["read"]`: the projects whose folder exists, in the order of their tabs, pinned ones first, those without an open agent included. Each `project-tab` gives `dir` (the folder, as `agent.project` gives it and `open-new-agent-in` takes it), `name`, `color` (`#rrggbb` when the user chose one), `pinned` (the project's tab, not an agent) and `agents` (its open agents, archived ones aside). Unlike `projects` (`projects: ["read"]`), it gives the folder, which `agents: ["read"]` already reveals.
 
+### Save as, reveal a file (API 1.25)
+
+An extension that calls them needs Squadron 0.75 and declares `"squadron": ">=0.75.0"`; an older Squadron does not load it.
+
+- **`host::save-as(name, bytes) -> result<string, string>`**: opens the system Save dialog in the user's Downloads folder, the last name of `name` suggested, and returns an id at once while the dialog stays open. `name` follows the rules of `save-file`; 200 MB at most. Once the user chose, Squadron writes `bytes` there, replacing the file the dialog confirmed, and sends the event `file.saved` with `{ "id": "…", "path": "…" }`, `{ "id": "…", "cancelled": true }` or `{ "id": "…", "error": "…" }`. The WASM never picks the path. Refused unless the gesture of `show-agent` holds (a message from one of the extension's panels or pages less than 2 s ago, while it is on screen and has the pointer over it), and while another Save dialog is open. The bytes wait in `.saving/` of the data folder until the dialog closes.
+- **`host::reveal-file(path)`**: shows a file of the extension's data folder, as `save-file` or `download` gives its path, in the system file manager. Same rules as `open-file`.
+
 ### Skills (`contributes.skills`)
 
 `"skills": ["skills/share"]` : des dossiers de l'extension, chacun avec un `SKILL.md`, qui deviennent des skills de tous les agents, nommés `<extension>:<dossier>`. Ils passent par la même popup d'accord (« Donne à vos agents les skills share »). Squadron les recopie dans `<config>/extensions-plugins/<id>/`, avec un `.claude-plugin/plugin.json`, et lance Claude Code avec `--plugin-dir` sur ce dossier. Comme les options, ils valent pour les agents lancés ou relancés après l'accord.

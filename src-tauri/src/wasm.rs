@@ -37,6 +37,7 @@ const MANY: usize = 8;
 const LATE: &str = "The call ran out of time before this request was sent.";
 const DOWNLOAD: Duration = Duration::from_secs(120);
 const MAX_DOWNLOAD: usize = 200 << 20;
+const SAVING: &str = ".saving";
 const WINDOW: Duration = Duration::from_secs(10);
 const STATS: Duration = Duration::from_secs(120);
 const MIN_TIMER: u32 = 10;
@@ -907,6 +908,28 @@ impl squadron::api::host::Host for Host {
         crate::open_attachment(inside_data(&self.data, &home(&path))?)
     }
 
+    fn save_as(&mut self, name: String, bytes: Vec<u8>) -> Result<String, String> {
+        if bytes.len() > MAX_DOWNLOAD {
+            return Err("The file is over 200 MB.".into());
+        }
+        let suggested = data_file(&self.data, &name)?
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let id = uuid::Uuid::new_v4().simple().to_string();
+        let pending = self.data.join(SAVING).join(&id);
+        write_data(&pending, &bytes)?;
+        self.ask("save-as", json!({"id": id, "name": suggested}))
+            .inspect_err(|_| {
+                let _ = std::fs::remove_file(&pending);
+            })?;
+        Ok(id)
+    }
+
+    fn reveal_file(&mut self, path: String) -> Result<(), String> {
+        crate::reveal_attachment(inside_data(&self.data, &home(&path))?)
+    }
+
     fn open_in_editor(
         &mut self,
         agent: String,
@@ -1275,6 +1298,17 @@ fn write_data(file: &Path, bytes: &[u8]) -> Result<(), String> {
             let _ = std::fs::remove_file(&part);
             e.to_string()
         })
+}
+
+fn deliver_saved(pending: &Path, to: Option<&Path>) -> Result<(), String> {
+    let moved = match to {
+        Some(to) => std::fs::rename(pending, to)
+            .or_else(|_| std::fs::copy(pending, to).map(|_| ()))
+            .map_err(|e| e.to_string()),
+        None => Ok(()),
+    };
+    let _ = std::fs::remove_file(pending);
+    moved
 }
 
 fn data_file(data: &Path, name: &str) -> Result<PathBuf, String> {
@@ -2065,6 +2099,16 @@ impl Runtime {
 
     fn data_of(&self, id: &str) -> PathBuf {
         self.states.with_file_name("extensions-data").join(id)
+    }
+
+    pub fn save_as(&self, id: &str, file: &str, to: Option<&Path>) -> Result<(), String> {
+        if !crate::extensions::valid_id(id)
+            || file.is_empty()
+            || !file.bytes().all(|b| b.is_ascii_hexdigit())
+        {
+            return Err("No file waits for this Save dialog.".into());
+        }
+        deliver_saved(&self.data_of(id).join(SAVING).join(file), to)
     }
 
     pub fn data_dir(&self, id: &str) -> Result<PathBuf, String> {
@@ -3624,6 +3668,42 @@ mod tests {
             b"%PDF"
         );
         assert_eq!(std::fs::read_dir(data.join("mail/a")).unwrap().count(), 1);
+
+        let pending = data.join(SAVING).join("ab12");
+        write_data(&pending, b"%PDF").unwrap();
+        deliver_saved(&pending, Some(&outside)).unwrap();
+        assert_eq!(std::fs::read(&outside).unwrap(), b"%PDF");
+        assert!(!pending.exists());
+        write_data(&pending, b"x").unwrap();
+        deliver_saved(&pending, None).unwrap();
+        assert!(!pending.exists());
+        let _ = std::fs::remove_file(&outside);
+        let _ = std::fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn saves_as_only_when_the_page_allows_it() {
+        use squadron::api::host::Host as _;
+        let (mut host, told) = self::host(&[], |call, v| match (call, v["name"].as_str()) {
+            ("save-as", Some("report.pdf")) => Ok(Value::Null),
+            _ => Err("save-as works right after the user clicked.".into()),
+        });
+        host.data = std::env::temp_dir().join(format!("squadron-data-{}", uuid::Uuid::new_v4()));
+        let id = host
+            .save_as("mail/a/report.pdf".into(), b"%PDF".to_vec())
+            .unwrap();
+        assert_eq!(
+            std::fs::read(host.data.join(SAVING).join(&id)).unwrap(),
+            b"%PDF"
+        );
+        assert_eq!(told.lock().unwrap()[0]["id"], json!(id));
+        assert!(host.save_as("other.pdf".into(), b"x".to_vec()).is_err());
+        assert!(host.save_as("../x".into(), b"x".to_vec()).is_err());
+        assert_eq!(
+            std::fs::read_dir(host.data.join(SAVING)).unwrap().count(),
+            1
+        );
+        let _ = std::fs::remove_dir_all(&host.data);
     }
 
     #[test]
