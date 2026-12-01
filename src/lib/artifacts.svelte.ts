@@ -98,7 +98,11 @@ listen<{ agent: string; kind: 'note' | 'share' | 'show'; text: string; hint?: st
   const found = find(agent)
   if (kind === 'show' && found) answer(found)
   else if (kind === 'share') send(agent, text, [], [], '', hint)
-  else if (kind === 'note') noted[agent] = [...(noted[agent] ?? []), { comments, files }]
+  else if (kind === 'note' && found) {
+    noted[agent] = [...(noted[agent] ?? []), { comments, files }]
+    show(found)
+    getCurrentWindow().setFocus()
+  }
 })
 
 export function answer(agent: Agent) {

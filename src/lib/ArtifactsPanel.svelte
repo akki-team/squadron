@@ -487,7 +487,7 @@
             bind:notes
             onfail={(e) => tell(errorText(e), { kind: 'error' })}
             onclose={() => (annotating = false)}
-            onsend={(comments, image, done) => (onnote(comments, image ? [image] : []), windowed && copy('point', ''), done && (annotating = false))}
+            onsend={(comments, image, done) => (onnote(comments, image ? [image] : []), windowed && copy('point', ''), done && (windowed ? (annotating = false) : onclose()))}
           />
         {/if}
       {/if}
