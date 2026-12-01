@@ -1,6 +1,8 @@
 <script lang="ts">
   import { copyImage, copyText } from './clipboard'
   import { ticketBlocks } from './ticketBlocks'
+  import { brand } from './extension-pages.svelte'
+  import ExtensionLogo from './ExtensionLogo.svelte'
   import { SvelteSet } from 'svelte/reactivity'
   import { clock, forkPoint, readNow, SSH_KEY, SUDO, VALUES } from './agents.svelte'
   import { namesOf } from './catalogs.svelte'
@@ -305,6 +307,11 @@ import { fences } from './codepaste'
   }
 </script>
 
+{#snippet ticketChip(block: ReturnType<typeof ticketBlocks>['blocks'][number])}
+  {@const from = brand(block.source)}
+  {#if from.logo || block.source !== 'jira'}<ExtensionLogo {...from} size={14} />{:else}<span class="logo" aria-hidden="true">J</span>{/if}<strong>{block.key}</strong>{#if block.title}<span class="title">{block.title}</span>{/if}
+{/snippet}
+
 {#snippet back(key: string)}
   {#if tall.has(key)}
     <div class="back"><button class="btn btn-ghost" type="button" onclick={toTop}><Icon name="arrow-up" size={12} />{t('conversation.backToTop')}</button></div>
@@ -382,11 +389,11 @@ import { fences } from './codepaste'
             {#each said.blocks as block, b (b)}
               {#if block.url}
                 <button class="ticket-chip" title={t('conversation.openTicket', { key: block.key })} onclick={() => invoke('open_link', { url: block.url })}>
-                  <span class="logo" aria-hidden="true">J</span><strong>{block.key}</strong>{#if block.title}<span class="title">{block.title}</span>{/if}
+                  {@render ticketChip(block)}
                 </button>
               {:else}
                 <span class="ticket-chip">
-                  <span class="logo" aria-hidden="true">J</span><strong>{block.key}</strong>{#if block.title}<span class="title">{block.title}</span>{/if}
+                  {@render ticketChip(block)}
                 </span>
               {/if}
             {/each}

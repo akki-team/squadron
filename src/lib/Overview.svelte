@@ -12,6 +12,8 @@
   import Trans from './Trans.svelte'
   import { extensionWaits, runItem, waitCount } from './extensions.svelte'
   import { labelOf } from './layout-slots.svelte'
+  import { brand } from './extension-pages.svelte'
+  import ExtensionLogo from './ExtensionLogo.svelte'
 
   let finished = $state(true)
 
@@ -87,6 +89,7 @@
           {@const project = projects.list.find((p) => p.path === wait.project)}
           <li>
             <span class="badge">{wait.count}</span>
+            <ExtensionLogo {...brand(wait.item.extension)} size={18} />
             <span class="what"
               ><strong>{labelOf(wait.item.slot, wait.item.key)}</strong>{#if wait.detail}<span>&nbsp;· {wait.detail}</span>{/if}</span
             >
