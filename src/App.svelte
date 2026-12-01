@@ -33,7 +33,6 @@ import './lib/extensionWindows.svelte'
   import Board from './lib/Board.svelte'
   import { follow, mirror, type Actions } from './lib/board'
   import Overview from './lib/Overview.svelte'
-  import Usage from './lib/Usage.svelte'
   import GlobalPage from './lib/ExtensionGlobalPage.svelte'
   import ProjectsPanel from './lib/ProjectsPanel.svelte'
   import WhatsNew from './lib/WhatsNew.svelte'
@@ -95,7 +94,7 @@ import './lib/extensionWindows.svelte'
   })
 
   $effect(() => {
-    if (!settings.usage && !projects.page) projects.usage = false
+    if (!projects.page) projects.usage = false
   })
 
   $effect(() => {
@@ -224,8 +223,6 @@ import './lib/extensionWindows.svelte'
   <Header onadd={() => (ui.adding = '')} />
   {#if projects.usage && projects.page}
     {#key projects.page}<GlobalPage key={projects.page} />{/key}
-  {:else if projects.usage}
-    <Usage />
   {:else if projects.overview}
     <Overview />
   {:else if projects.list.length === 0}

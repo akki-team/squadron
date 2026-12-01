@@ -179,12 +179,6 @@ export async function showBoard() {
   requestPanel('kanban')
 }
 
-export function toggleUsage() {
-  projects.usage = !projects.usage || !!projects.page
-  projects.page = null
-  if (projects.usage) projects.overview = projects.board = projects.pulls = false
-}
-
 export function togglePulls() {
   projects.overview = projects.usage = false
   if (projects.pulls) return void (projects.pulls = false)

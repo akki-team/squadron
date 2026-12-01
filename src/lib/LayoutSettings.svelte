@@ -93,7 +93,7 @@
     <div class="stage">
       <div class="fake">
         <span class="brand"><span class="triangle"></span>Squadron</span>
-        <span class="fend"><ExtensionPages {sample} /><span class="usage"><Icon name="usage" />{t('stats.title')}</span></span>
+        <span class="fend"><ExtensionPages {sample} /></span>
       </div>
     </div>
   </div>
@@ -450,19 +450,6 @@
     display: flex;
     align-items: center;
     gap: 8px;
-  }
-
-  .usage {
-    height: 30px;
-    padding: 0 10px 0 9px;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    border-radius: 4px;
-    box-shadow: inset 0 0 0 1px var(--border-strong);
-    color: var(--text-2);
-    font-size: 13px;
-    font-weight: 600;
   }
 
   .hint {
