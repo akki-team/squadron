@@ -5,6 +5,7 @@
 ### Extensions
 - Account forms of extensions show one field per line, can group fields under a title, and sum up the sign-in in a single line.
 - An extension page no longer stays blank after you add an account from it.
+- API 1.23.0: host::save-file writes a file the extension decoded itself into its data folder, to open it with host::open-file.
 
 ## 0.73.0 · 2026-12-01
 

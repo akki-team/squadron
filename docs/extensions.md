@@ -672,7 +672,7 @@ No API change: the extension declares `"squadron": ">=0.73.0"`.
 
 ### Writing a file (API 1.23)
 
-An extension that calls it needs Squadron 0.75 and declares `"squadron": ">=0.75.0"`; an older Squadron does not load it.
+An extension that calls it needs Squadron 0.74 and declares `"squadron": ">=0.74.0"`; an older Squadron does not load it.
 
 - **`host::save-file(name, bytes) -> result<string, string>`**: writes `bytes` to `name` in the extension's data folder and gives its path, as `saved-file.path` of `download`, to pass to `open-file`. `name` follows the rules of `download` (a relative path of plain names, none starting with `.`); 200 MB at most; an existing file is replaced, through a temporary file renamed once written. For bytes the WASM decoded itself, such as a Gmail attachment that the API returns in base64url inside JSON.
 
