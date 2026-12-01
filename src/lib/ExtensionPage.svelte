@@ -12,8 +12,8 @@
   import { ask } from './asking.svelte'
   import { keepLabel } from './cleanup.svelte'
   import { errorText, locale, t } from './i18n/index.svelte'
-  import type { Account, Extension, ExtensionOption, OptionValue, Text } from './extensions'
-  import { newer } from './extensions'
+  import type { Account, AccountField, Extension, ExtensionOption, OptionValue, Text } from './extensions'
+  import { fieldGroups, newer } from './extensions'
   import { accountForms, answerAccountForm, approve, checkAccount, checkAccounts, checks, checksAccounts, commandLine, extensions, install, keepCheck, removeAccount, saveAccount, setOption, testAccount, uninstall, type AccountCheck } from './extensions.svelte'
   import { ago } from './format'
   import { attempt, changelogOf, fromOf, named, nameOf, originOf, pendingOf, problemOf, updateOf, work } from './extension-pages.svelte'
@@ -105,8 +105,10 @@
 
   const fields = $derived(contributes?.accounts?.fields ?? [])
   const shownValues = (a: Account) => fields.filter((f) => f.kind !== 'secret' && f.kind !== 'captured').map((f) => a.values[f.id]).filter(Boolean)
+  const captured = $derived(fields.filter((f) => f.kind === 'captured'))
   const kept = $derived(draft?.account ? (extensions.accounts[id]?.find((a) => a.id === draft!.account)?.secrets ?? []) : [])
   const complete = $derived(!!draft && fields.every((f) => f.kind === 'captured' || draft!.values[f.id]?.trim() || kept.includes(f.id)))
+  const signedIn = $derived(captured.some((f) => kept.includes(f.id)))
   const tests = $derived(!!e && checksAccounts(e))
   const hostField = $derived(fields.find((f) => f.kind === 'host'))
   const said = (value: AccountCheck['title']) => (typeof value === 'string' ? value : named(value ?? undefined))
@@ -258,16 +260,9 @@
       <h3>{named(contributes.accounts.label)} <span class="n">{accounts.length}</span></h3>
       {#snippet form()}
         <form class="edit" onsubmit={keepAccount}>
-          {#each fields as f (f.id)}
+          {#snippet input(f: AccountField)}
             {@const label = named(f.label)}
-            {#if f.kind === 'captured'}
-              <div class="cell full captured">
-                <span>{label}</span>
-                <span class="status" class:ok={kept.includes(f.id)}>{#if kept.includes(f.id)}<Icon name="ok" size={14} />{t('extensions.accountCaptured')}{:else}{t('extensions.accountNotCaptured')}{/if}</span>
-                {#if f.hint}<small>{named(f.hint)}</small>{/if}
-              </div>
-            {:else}
-            <div class="cell" class:full={f.kind === 'secret'}>
+            <div class="cell">
               <label>
                 {label}
                 <input
@@ -285,8 +280,22 @@
               </label>
               {#if f.url}{@render steps(f.id, f.hint, f.copy)}{:else if f.copy}{@render copies(f.id, f.copy)}{/if}
             </div>
+          {/snippet}
+          {#each fieldGroups(fields) as g, i (i)}
+            {#if g.group}
+              <div class="group" role="group" aria-label={named(g.group)}>
+                <span class="title">{named(g.group)}</span>
+                {#each g.fields as f (f.id)}{@render input(f)}{/each}
+              </div>
+            {:else}
+              {#each g.fields as f (f.id)}{@render input(f)}{/each}
             {/if}
           {/each}
+          {#if captured.length}
+            <div class="signin" class:ok={signedIn}>
+              {#if signedIn}<Icon name="ok" size={14} />{t('extensions.accountSignedIn')}{:else}<span class="dot"></span>{t('extensions.accountSignIn')}{/if}
+            </div>
+          {/if}
           {#if draft?.testing}
             {@const host = hostField ? draft.values[hostField.id]?.trim().replace(/^https?:\/\//i, '').split('/')[0] : ''}
             <div class="result run" role="status"><StatusIcon status="working" /><span>{host ? t('extensions.accountTesting', { host }) : t('extensions.accountTestingHere')}</span></div>
@@ -830,7 +839,6 @@
   }
 
   .result {
-    grid-column: 1 / -1;
     display: flex;
     align-items: flex-start;
     gap: 10px;
@@ -905,8 +913,8 @@
   }
 
   .edit {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
+    display: flex;
+    flex-direction: column;
     gap: 10px;
     padding-top: 10px;
   }
@@ -929,8 +937,22 @@
     gap: 6px;
   }
 
-  .cell.full {
-    grid-column: 1 / -1;
+  .group {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px;
+    border-radius: 6px;
+    background: var(--bg-main);
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+
+  .group .title {
+    color: var(--text-dim);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
   }
 
   .copies {
@@ -953,23 +975,24 @@
     color: var(--text-strong);
   }
 
-  .captured {
-    gap: 4px;
-    color: var(--text-dim);
-    font-size: 12px;
-  }
-
-  .captured .status {
+  .signin {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     min-height: 32px;
-    color: var(--text-faint);
+    color: var(--text-dim);
     font-size: 12.5px;
   }
 
-  .captured .status.ok {
+  .signin.ok {
     color: var(--ok-text);
+  }
+
+  .signin .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1.5px var(--text-dim);
   }
 
   .edit .field {
@@ -983,7 +1006,6 @@
   }
 
   .bar {
-    grid-column: 1 / -1;
     display: flex;
     align-items: center;
     gap: 8px;
