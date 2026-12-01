@@ -282,10 +282,17 @@ async fn numbered_of(app: &AppHandle, target: &Target, number: u64) -> Result<Nu
 }
 
 pub async fn numbered(app: &AppHandle, dir: &Path, number: u64) -> Result<Pull, String> {
-    match of_dir(app, dir) {
-        Some(target) => Ok(numbered_of(app, &target, number).await?.pull),
-        None => Err(NOT_HOSTED.into()),
-    }
+    let Some(target) = of_dir(app, dir) else {
+        return Err(NOT_HOSTED.into());
+    };
+    let found: Numbered = call(
+        app,
+        target.clone(),
+        "numbered",
+        json!({ "number": number, "stats": false }),
+    )
+    .await?;
+    Ok(owned(&target, found.pull))
 }
 
 pub async fn linked(app: &AppHandle, url: &str, projects: Vec<PathBuf>) -> Result<Linked, String> {
