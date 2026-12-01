@@ -253,6 +253,8 @@ export default {
   dropToAttach: 'Drop to attach to your message to {agent}',
   filesSent: 'Files sent with your message',
   commentsSent: 'Comments on the diff, sent with your message',
+  ticketsSent: 'Tickets, sent with your message',
+  removeTicket: 'Remove {key}',
   argumentsOf: 'Arguments of /{command}',
   commands: 'Commands',
   files: 'Files',

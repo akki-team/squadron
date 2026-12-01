@@ -43,6 +43,8 @@
   import ExtensionPanel from './ExtensionPanel.svelte'
   import { run } from './shells.svelte'
   import CommentChip from './CommentChip.svelte'
+  import TicketChip from './TicketChip.svelte'
+  import { ticketBlocks, withTickets, type Ticket } from './ticketBlocks'
   import Attachment from './Attachment.svelte'
   import { imagePaste } from './paste'
   import Composer from './Composer.svelte'
@@ -77,6 +79,14 @@
 
   const saved = untrack(() => drafts[agent.id])
   let text = $state(saved?.text ?? '')
+  let tickets = $state<Ticket[]>([])
+  $effect(() => {
+    if (!text.includes('<ticket ')) return
+    const lifted = ticketBlocks(text)
+    if (!lifted.blocks.length) return
+    untrack(() => (tickets = [...tickets, ...lifted.blocks.filter((b) => !tickets.some((t) => t.raw === b.raw))]))
+    text = lifted.text.replace(/^\n+/, '')
+  })
   $effect(() => {
     if (scripted.agent === agent.id) text = scripted.text
   })
@@ -688,7 +698,7 @@
   let attachments = $state<string[]>(saved?.files ?? [])
 
   $effect(() => {
-    keepDraft(agent.id, { text, files: $state.snapshot(attachments), comments: $state.snapshot(comments) })
+    keepDraft(agent.id, { text: withTickets(text, tickets), files: $state.snapshot(attachments), comments: $state.snapshot(comments) })
   })
   let dropping = $state(false)
   let attachError = $state('')
@@ -739,7 +749,7 @@
   async function resumeTask() {
     if (!taskCard || resuming) return
     resuming = true
-    const message = text.trim()
+    const message = withTickets(text.trim(), tickets)
     const attached = $state.snapshot(comments)
     const joined = $state.snapshot(attachments)
     const done = await resumeFromTask(agent, $state.snapshot(taskCard), agent.project, message, attached, joined).catch(() => false)
@@ -747,6 +757,7 @@
     if (!done) return
     chilly = ''
     text = ''
+    tickets = []
     recall = -1
     stuck = true
     comments = []
@@ -761,11 +772,11 @@
 
   function submit(event?: Event, forced = false) {
     event?.preventDefault()
-    const message = text.trim()
+    const message = withTickets(text.trim(), tickets)
     const attached = $state.snapshot(comments)
     const joined = $state.snapshot(attachments)
     if (!message && !attached.length && !joined.length) return
-    if (message.startsWith('!') && message.slice(1).trim() && !attached.length && !joined.length) {
+    if (message.startsWith('!') && message.slice(1).trim() && !attached.length && !joined.length && !tickets.length) {
       text = ''
       recall = -1
       stuck = true
@@ -778,6 +789,7 @@
     }
     chilly = ''
     text = ''
+    tickets = []
     recall = -1
     stuck = true
     if (!attached.length && !joined.length && !agent.asks.length && local(message)) return
@@ -1326,6 +1338,11 @@
               {#if attachError}<span class="attach-error" role="alert">{attachError}</span>{/if}
             </div>
           {/if}
+          {#if tickets.length}
+            <div class="attached" aria-label={t('agent.ticketsSent')}>
+              {#each tickets as ticket, i (ticket.raw)}<TicketChip {ticket} onremove={() => tickets.splice(i, 1)} />{/each}
+            </div>
+          {/if}
           {#if comments.length}
             <div class="attached" aria-label={t('agent.commentsSent')}>
               {#each comments as comment, i (i)}
@@ -1456,7 +1473,7 @@
                 </div>
               {/if}
             </div>
-            <button class="btn btn-primary send" disabled={!text.trim() && !comments.length && !attachments.length}>
+            <button class="btn btn-primary send" disabled={!text.trim() && !comments.length && !attachments.length && !tickets.length}>
               {pending === 'AskUserQuestion' ? t('agent.answer') : pending === 'ExitPlanMode' ? t('agent.sendFeedback') : pending && pending !== VALUES ? t('agent.deny') : t('common.send')}
             </button>
           </div>
