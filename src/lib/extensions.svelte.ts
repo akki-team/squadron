@@ -391,8 +391,28 @@ listen<{ extension: string; call: string; [key: string]: unknown }>('extensions-
   if (p.call === 'open-new-agent' && getCurrentWindow().label === 'main') openDraft(p.extension, String(p.draft), String(p.agent), String(p.fields))
   if (p.call === 'update-new-agent' && drafts.open?.id === p.draft) drafts.open?.updates.push(parseDraft(String(p.fields)))
   if (p.call === 'set-agent-chips' && getCurrentWindow().label === 'main') setChips(p.extension, String(p.agent), String(p.chips))
-  if (p.call === 'notify') await notify('extensions', String(p.title), String(p.body), { settings: `ext:${p.extension}` })
+  if (p.call === 'notify') await notify('extensions', String(p.title), String(p.body), { settings: `ext:${p.extension}` }, undefined, () => notifyIcon(String(p.extension)))
 })
+
+const notifyIcons = new Map<string, { logo: string; path: Promise<string | undefined> }>()
+
+function notifyIcon(id: string) {
+  const logo = extensions.list.find((e) => e.id === id)?.logo
+  if (!logo) return Promise.resolve(undefined)
+  if (notifyIcons.get(id)?.logo !== logo)
+    notifyIcons.set(id, { logo, path: pngOf(logo).then((png) => invoke<string>('notification_icon', { id, png }), () => undefined) })
+  return notifyIcons.get(id)!.path
+}
+
+async function pngOf(src: string) {
+  const image = new Image()
+  image.src = src
+  await image.decode()
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 128
+  canvas.getContext('2d')!.drawImage(image, 0, 0, 128, 128)
+  return canvas.toDataURL('image/png').split(',')[1]
+}
 
 function openInEditor(extension: string, id: string, path: string, line?: number) {
   const agent = find(id)

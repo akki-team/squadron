@@ -34,9 +34,9 @@ async function allowed() {
   return (await isPermissionGranted()) || (await requestPermission()) === 'granted'
 }
 
-async function deliver(title: string, body: string, target: Target, sound: boolean) {
+async function deliver(title: string, body: string, target: Target, sound: boolean, icon?: string) {
   if (!(await allowed())) return
-  sendNotification({ title, body, extra: target })
+  sendNotification({ title, body, extra: target, icon })
   if (sound) chime()
 }
 
@@ -51,10 +51,10 @@ async function timely(agent?: Agent) {
   return true
 }
 
-export async function notify(event: NotifyEvent, title: string, body: string, target: Target = {}, agent?: Agent) {
+export async function notify(event: NotifyEvent, title: string, body: string, target: Target = {}, agent?: Agent, icon?: () => Promise<string | undefined>) {
   if (!wanted(event) || !(await timely(agent))) return
   const ringing = WAITING.includes(event) && settings.tab_ring === 'sound'
-  await deliver(title, body, target, settings.notify_sound.includes(event) && !ringing)
+  await deliver(title, body, target, settings.notify_sound.includes(event) && !ringing, await icon?.())
 }
 
 export async function notifyRun(title: string, body: string, target: Target = {}) {

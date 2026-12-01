@@ -770,6 +770,33 @@ fn scratch(app: &AppHandle) -> Result<PathBuf, String> {
 }
 
 #[tauri::command]
+fn notification_icon(app: AppHandle, id: String, png: String) -> Result<PathBuf, String> {
+    use base64::Engine;
+    if id.is_empty()
+        || !id
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+    {
+        return Err(format!("{id} is not an extension id."));
+    }
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(png)
+        .map_err(|e| e.to_string())?;
+    if !bytes.starts_with(b"\x89PNG") {
+        return Err("Not a PNG image.".into());
+    }
+    let dir = app
+        .path()
+        .app_cache_dir()
+        .map_err(|e| e.to_string())?
+        .join("notification-icons");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let path = dir.join(format!("{id}.png"));
+    std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
+    Ok(path)
+}
+
+#[tauri::command]
 fn claude_flags() -> std::collections::BTreeMap<String, bool> {
     claude_flags::read_flags()
 }
@@ -3541,6 +3568,7 @@ pub fn run() {
             copy_image,
             project_sessions,
             usage_stats,
+            notification_icon,
             read_session,
             interrupt_agent,
             reload_agent,
