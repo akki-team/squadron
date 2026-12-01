@@ -3659,7 +3659,7 @@ pub fn run() {
             std::fs::create_dir_all(&extensions_dir)?;
             let handle = app.handle().clone();
             extensions::Extensions { dir: extensions_dir.clone(), file: config.join("extensions.json") }.watch(move || {
-                let _ = handle.emit_to("main", "extensions-changed", ());
+                let _ = handle.emit("extensions-changed", ());
             });
             app.manage(extensions::Extensions { dir: extensions_dir, file: config.join("extensions.json") });
             let handle = app.handle().clone();
