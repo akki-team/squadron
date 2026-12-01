@@ -6,6 +6,7 @@
 - Les formulaires de compte des extensions affichent un champ par ligne, peuvent regrouper des champs sous un titre et résument la connexion en une seule ligne.
 - Une page d’extension ne reste plus vide après l’ajout d’un compte depuis cette page.
 - API 1.23.0 : host::save-file écrit dans son dossier de données un fichier que l’extension a décodé elle-même, pour l’ouvrir avec host::open-file.
+- API 1.24.0 : host::project-tabs liste les projets dans l’ordre de leurs onglets, avec leur dossier, leur couleur, leur épinglage et leurs agents ouverts.
 
 ## 0.73.0 · 2026-12-01
 
