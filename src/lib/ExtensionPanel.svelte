@@ -1,7 +1,7 @@
 <script lang="ts">
   import { locale, t } from './i18n/index.svelte'
   import { PAGE_THEME, text, type Panel } from './extensions'
-  import { currentTheme, extensions, onPanelPost, panelClosed, panelHovered, panelMessage, setOption } from './extensions.svelte'
+  import { currentTheme, extensions, onPanelPost, panelClosed, openLink, panelHovered, panelMessage, setOption } from './extensions.svelte'
   import SidePanel from './SidePanel.svelte'
   import type { Agent } from './stream'
 
@@ -62,6 +62,7 @@
   function message(e: MessageEvent) {
     if (!frame || e.source !== frame.contentWindow) return
     if (e.data?.squadron === 'extension') panelMessage(panel, agent ?? project, e.data.message)
+    if (e.data?.squadron === 'open' && document.activeElement === frame) openLink(e.data.url)
     if (e.data?.squadron === 'option') setOption(panel.extension, String(e.data.id), e.data.value ?? null).catch((err) => console.warn(err))
   }
 </script>
