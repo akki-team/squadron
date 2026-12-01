@@ -678,7 +678,7 @@ An extension that calls it needs Squadron 0.74 and declares `"squadron": ">=0.74
 
 ### Project tabs (API 1.24)
 
-An extension that calls it needs Squadron 0.75 and declares `"squadron": ">=0.75.0"`; an older Squadron does not load it.
+An extension that calls it needs Squadron 0.74 and declares `"squadron": ">=0.74.0"`; an older Squadron does not load it.
 
 - **`host::project-tabs() -> result<list<project-tab>, string>`**, with `agents: ["read"]`: the projects whose folder exists, in the order of their tabs, pinned ones first, those without an open agent included. Each `project-tab` gives `dir` (the folder, as `agent.project` gives it and `open-new-agent-in` takes it), `name`, `color` (`#rrggbb` when the user chose one), `pinned` (the project's tab, not an agent) and `agents` (its open agents, archived ones aside). Unlike `projects` (`projects: ["read"]`), it gives the folder, which `agents: ["read"]` already reveals.
 
