@@ -206,6 +206,14 @@ export function onPanelPost(extension: string, panel: string, deliver: (message:
 
 export const panelSent: Record<string, number> = {}
 
+let linkOpened = 0
+
+export function openLink(url: unknown) {
+  if (typeof url !== 'string' || !url.startsWith('https://') || Date.now() - linkOpened < 1000) return
+  linkOpened = Date.now()
+  invoke('open_link', { url }).catch(() => {})
+}
+
 export function panelMessage(panel: Panel, from: Agent | string | null, message: unknown) {
   panelSent[panel.extension] = Date.now()
   return invoke('extensions_wasm_event', { id: panel.extension, name: 'panel.message', agent: typeof from === 'string' ? { id: '', name: '', project: from, dir: from } : from && told(from), data: JSON.stringify({ panel: panel.id, message: message ?? null }) })

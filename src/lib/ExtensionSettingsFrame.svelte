@@ -1,6 +1,6 @@
 <script lang="ts">
   import { PAGE_THEME } from './extensions'
-  import { currentTheme, extensions, onPanelPost, SETTINGS_PAGE, setOption, settingsMessage } from './extensions.svelte'
+  import { currentTheme, extensions, onPanelPost, openLink, SETTINGS_PAGE, setOption, settingsMessage } from './extensions.svelte'
 
   let { extension, page, title }: { extension: string; page: string; title: string } = $props()
 
@@ -34,6 +34,7 @@
     const data = e.data ?? {}
     if (data.squadron === 'extension') settingsMessage(extension, data.message)
     if (data.squadron === 'option') setOption(extension, String(data.id), data.value ?? null).catch((err) => console.warn(err))
+    if (data.squadron === 'open' && document.activeElement === frame) openLink(data.url)
     if (data.squadron === 'height') height = Math.min(2000, Math.max(40, Number(data.height) || 0))
   }
 </script>

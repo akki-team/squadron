@@ -22,5 +22,12 @@
       for (const watcher of watchers) watcher(values)
     }
   })
+  addEventListener('click', (e) => {
+    if (e.defaultPrevented || e.button !== 0) return
+    const a = e.target instanceof Element ? e.target.closest('a[href]') : null
+    if (!(a instanceof HTMLAnchorElement) || a.protocol !== 'https:') return
+    e.preventDefault()
+    post({ squadron: 'open', url: a.href })
+  })
   new ResizeObserver(() => post({ squadron: 'height', height: document.documentElement.scrollHeight })).observe(document.documentElement)
 })()
