@@ -96,6 +96,7 @@ export async function loadExtensions() {
   extensions.origins = listing.origins
   extensions.accounts = listing.accounts ?? {}
   extensions.options = listing.options ?? {}
+  if (getCurrentWindow().label !== 'main') return
   for (const [project, kind] of Object.entries(layout.panels)) if (kind.startsWith('extension:') && !panelsOf(extensions.list).some((p) => p.key === kind && !p.window)) setPanel(project, null)
   if (projects.page && !pagePanel(projects.page)) (projects.usage = false), (projects.page = null)
   for (const extension of extensions.list) {
