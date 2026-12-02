@@ -372,7 +372,7 @@ describe('stream', () => {
     apply(agent, { type: 'control_response', response: { subtype: 'success', response: { totalTokens: 31042, maxTokens: 200000, autoCompactThreshold: 167000, isAutoCompactEnabled: false } } })
     expect(agent.context).toEqual({ max: 200000, threshold: null })
     apply(agent, { type: 'conversation_reset', trigger: 'clear' })
-    expect(agent.entries.at(-1)?.kind).toBe('cleared')
+    expect(agent.entries.map((e) => e.kind)).toEqual(['cleared'])
     apply(agent, { type: 'system', subtype: 'bridge_state', state: 'ready' })
     apply(agent, { type: 'control_response', response: { subtype: 'success', response: { session_url: 'https://claude.ai/code/session_1' } } })
     apply(agent, { type: 'system', subtype: 'bridge_state', state: 'connected' })

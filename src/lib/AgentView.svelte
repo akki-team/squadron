@@ -29,6 +29,7 @@
   import Runs from './Runs.svelte'
   import { shown as runsShown } from './pipelines.svelte'
   import { errorText, t, type Key } from './i18n/index.svelte'
+  import { ask } from './asking.svelte'
   import Trans from './Trans.svelte'
   import { hint, settings } from './settings.svelte'
   import SubagentsPanel from './SubagentsPanel.svelte'
@@ -771,9 +772,18 @@
     submit(undefined, true)
   }
 
-  function submit(event?: Event, forced = false) {
+  async function confirmClear() {
+    const count = agent.entries.filter((e) => e.kind === 'user' || e.kind === 'agent').length
+    if (await ask(t('conversation.clearText', { count }), { title: t('conversation.clearTitle'), kind: 'warning', okLabel: t('conversation.clearOk'), danger: true })) submit(undefined, false, true)
+  }
+
+  function submit(event?: Event, forced = false, clearing = false) {
     event?.preventDefault()
     const message = withTickets(text.trim(), tickets)
+    if (!clearing && /^\/(clear|reset|new)(\s|$)/.test(message) && agent.entries.some((e) => e.kind === 'user')) {
+      confirmClear()
+      return
+    }
     const attached = $state.snapshot(comments)
     const joined = $state.snapshot(attachments)
     if (!message && !attached.length && !joined.length) return

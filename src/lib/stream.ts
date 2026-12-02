@@ -589,7 +589,7 @@ export function apply(agent: Agent, d: Json) {
       agent.guess = String(d.suggestion ?? '')
       return
     case 'conversation_reset':
-      agent.entries.push({ kind: 'cleared', at: Date.now() })
+      agent.entries = [{ kind: 'cleared', at: Date.now() }]
       agent.tasks = []
       agent.previousTasks = []
       agent.subagents = []
