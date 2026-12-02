@@ -1,5 +1,14 @@
 # Nouveautés
 
+## 0.75.0 · 2026-12-02
+
+### Artifacts
+- La fenêtre des artifacts liste les destinations de partage de vos extensions et affiche ses confirmations : Supprimer y fonctionne.
+
+### Extensions
+- API 1.25.0 : host::save-as écrit un fichier à l’endroit choisi dans la boîte Enregistrer, host::reveal-file montre un fichier de données dans le gestionnaire de fichiers.
+- API 1.26.0 : host::set-project-item-hidden masque un élément agent.tools pour un projet, host::item-hidden-projects liste les projets où il est masqué.
+
 ## 0.74.0 · 2026-12-01
 
 ### Extensions
