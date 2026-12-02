@@ -2252,6 +2252,16 @@ fn extensions_wasm_answer(
 }
 
 #[tauri::command]
+fn extensions_save_as(
+    runtime: State<wasm::Runtime>,
+    id: String,
+    file: String,
+    path: Option<PathBuf>,
+) -> Result<(), String> {
+    runtime.save_as(&id, &file, path.as_deref())
+}
+
+#[tauri::command]
 fn extension_data_dir(runtime: State<wasm::Runtime>, id: String) -> Result<PathBuf, String> {
     runtime.data_dir(&id)
 }
@@ -3505,6 +3515,7 @@ pub fn run() {
             extensions_field_link,
             extensions_wasm_sync,
             extensions_wasm_event,
+            extensions_save_as,
             extensions_wasm_feed,
             extensions_wasm_answer,
             extensions_set_skills,
