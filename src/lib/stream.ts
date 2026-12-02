@@ -197,6 +197,7 @@ export type Agent = {
   artifacts?: LegacyArtifact[]
   hiddenDocs?: string[]
   guess?: string
+  push?: { id: string; message: string }
   stored?: { count: number; created: number | null; users?: number }
   onDemand?: string[]
   enabledTools?: string[]
@@ -684,6 +685,7 @@ function assistant(agent: Agent, d: Json) {
       const action = doing({ name: c.name, input: c.input })
       if (sub) sub.last = action
       else {
+        if (c.name === 'PushNotification' && c.input?.message) agent.push = { id: c.id, message: String(c.input.message) }
         if (INTERNAL.includes(c.name)) track(agent, c)
         else act(agent, action)
       }

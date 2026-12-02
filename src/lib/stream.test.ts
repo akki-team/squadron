@@ -67,6 +67,14 @@ describe('advisor', () => {
   })
 })
 
+describe('push notifications', () => {
+  it('keeps the message of a PushNotification call for the desktop notification', () => {
+    const agent = fresh()
+    apply(agent, { type: 'assistant', message: { id: 'm1', content: [{ type: 'tool_use', id: 'p1', name: 'PushNotification', input: { message: 'build failed: 2 auth tests', status: 'proactive' } }] } })
+    expect(agent.push).toEqual({ id: 'p1', message: 'build failed: 2 auth tests' })
+  })
+})
+
 describe('notices', () => {
   it('shows a task notification from Claude Code as a note, not as a message of yours', () => {
     const agent = fresh()

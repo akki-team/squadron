@@ -131,7 +131,7 @@ export const settings = $state<Config>({
   plugin_groups: {},
   notify_when: 'background',
   notify_off: [],
-  notify_sound: ['question', 'permission', 'plan', 'password'],
+  notify_sound: ['question', 'permission', 'plan', 'password', 'push'],
   notify_turn_secs: 60,
   notify_runs: 'failures',
   notify_remote: 'keep',
