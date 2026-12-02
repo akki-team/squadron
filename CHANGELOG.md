@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.75.0 · 2026-12-02
+
+### Artifacts
+- The artifacts window lists the share destinations of your extensions and shows its confirmations, so Delete works there.
+
+### Extensions
+- API 1.25.0: host::save-as writes a file where you pick in the Save dialog, host::reveal-file shows a data file in the file manager.
+- API 1.26.0: host::set-project-item-hidden hides an agent.tools item for one project, host::item-hidden-projects lists where it is hidden.
+
 ## 0.74.0 · 2026-12-01
 
 ### Extensions
