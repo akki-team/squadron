@@ -1,4 +1,4 @@
-package squadron:api@1.22.0;
+package squadron:api@1.26.0;
 
 interface types {
   /// The agent a call is about.
@@ -98,6 +98,18 @@ interface types {
     parent: option<string>,
   }
 
+  /// A project as its tab shows it, with its folder. Since 1.24.0.
+  record project-tab {
+    /// Its folder, as `agent.project` gives it and `open-new-agent-in` takes it.
+    dir: string,
+    name: string,
+    /// `#rrggbb`, when the user gave it a color.
+    color: option<string>,
+    pinned: bool,
+    /// Its open agents, archived ones aside.
+    agents: u32,
+  }
+
   /// An agent and what it is doing, without its folder, conversation, prompts, tool inputs or outputs, or costs. Since 1.7.0.
   record agent-activity {
     id: string,
@@ -144,7 +156,7 @@ interface types {
 }
 
 interface host {
-  use types.{account, agent-activity, agent-state, bytes-response, claude-usage, group, output, project, request, response, saved-file};
+  use types.{account, agent-activity, agent-state, bytes-response, claude-usage, group, output, project, project-tab, request, response, saved-file};
 
   /// Writes a line to Squadron's log.
   log: func(message: string);
@@ -179,6 +191,12 @@ interface host {
   panel-open: func(panel: string) -> result<_, string>;
   /// The agents open in Squadron, archived ones aside. Needs `agents: ["read"]` in `permissions`. Since 1.1.0.
   agents: func() -> result<list<agent-state>, string>;
+  /// The projects whose folder exists, in the order of their tabs, pinned ones first, even those without an open agent. Needs `agents: ["read"]` in `permissions`. Since 1.24.0.
+  project-tabs: func() -> result<list<project-tab>, string>;
+  /// Hides `item`, one of the extension's `agent.tools` items, for the project `project` only, its folder as `project-tabs` gives it, or shows it there again. The user's choice, kept across restarts: the item leaves the bar and the menu of that project's agents and its project view, and the extension's panel open there closes. Needs `agents: ["read"]` in `permissions`. Since 1.26.0.
+  set-project-item-hidden: func(item: string, project: string, hidden: bool) -> result<_, string>;
+  /// The folders of the projects where `item` is hidden, by `set-project-item-hidden` or by the user. Needs `agents: ["read"]` in `permissions`. Since 1.26.0.
+  item-hidden-projects: func(item: string) -> result<list<string>, string>;
   /// Archives an agent, as the user would. Refused while it works, waits for the user, is pinned, remote or shown. Needs `agents: ["archive"]` in `permissions`. Since 1.1.0.
   archive-agent: func(agent: string) -> result<_, string>;
   /// Sends the event `timer` in `seconds`, 10 at least, and replaces the one pending. Since 1.1.0.
@@ -191,6 +209,12 @@ interface host {
   fetch-bytes: func(request: request) -> result<bytes-response, string>;
   /// Like `fetch`, writing the body to `name` in the extension's data folder, for at most 120 s and 200 MB. `name` is a relative path made of plain names. Since 1.3.0.
   download: func(request: request, name: string) -> result<saved-file, string>;
+  /// Writes `bytes` to `name` in the extension's data folder, 200 MB at most, and gives the path to pass to `open-file`. `name` is a relative path made of plain names, as for `download`; an existing file is replaced. Since 1.23.0.
+  save-file: func(name: string, bytes: list<u8>) -> result<string, string>;
+  /// Opens the system Save dialog in the Downloads folder, the last name of `name` suggested, and returns an id at once. `name` follows the rules of `save-file`; 200 MB at most. Once the user chose, `bytes` are written where they chose, replacing the file they agreed to replace, and the event `file.saved` comes with `{ "id": "…", "path": "…" }`, `{ "id": "…", "cancelled": true }` or `{ "id": "…", "error": "…" }`. Only within 2 s of a message from one of the extension's panels or pages, while it is on screen and has the pointer over it, as `show-agent`, and one dialog at a time. Since 1.25.0.
+  save-as: func(name: string, bytes: list<u8>) -> result<string, string>;
+  /// Shows a file of the extension's data folder in the system file manager. Since 1.25.0.
+  reveal-file: func(path: string) -> result<_, string>;
   /// Opens a document or an image of the extension's data folder in the user's app for it. Programs are refused. Since 1.3.0.
   open-file: func(path: string) -> result<_, string>;
   /// Like `exec`, writing `input` to the program's standard input. Since 1.3.0. Since 1.16.0, for a program listed as `{ "program": "…", "secrets": true }` in `permissions.exec`, `{{…}}` in `input` is replaced as in the headers of `fetch`, never by a field of an account with a `host` field, and the values are replaced by `[secret]` in `stdout` and `stderr`; for another program, a `{{…}}` that names a secret or an account field is refused.
@@ -242,7 +266,7 @@ world squadron-core {
   use types.{agent};
   import host;
 
-  /// Something happened: `started` once the extension is loaded, `agent.done` when an agent finished its turn, `agent.waiting` when it waits for the user, `panel.message` when one of its panels called `squadron.send`, with `{ "panel": "…", "message": … }`, `timer` when the delay of `set-timer` is over, `accounts.changed` when the user added, changed or removed one of its accounts, `options.changed` with the values of `options` when the user changed one, `settings.message` when its settings page called `squadron.send`, with `{ "message": … }`, `new-agent.regenerate` when the user clicked Regenerate or changed the choices of a draft, with `{ "draft": "…", "choices": ["…"] }`, `new-agent.started` with `{ "draft": "…" }` and the agent that started, `new-agent.closed` with `{ "draft": "…" }` when the window closed without starting one, `panel.closed` with `{ "panel": "…" }` when one of its panels closed, `account.form` when a form of `open-account` closed, `account.authorized` when an authorization of `authorize` ended, `notification.clicked` when the user clicked a notification of `notify-page`. Without `agents: ["read"]` or `exec`, every event gives an agent whose `dir` is empty and whose `project` is the opaque id, and `agent.waiting` gives `{ "kind": "permission" or "question" }`. With `agents: ["activity"]`: `agent.status` with the `agent-activity` of an agent that changed, `agent.started` with it and `by`, `agent.archived` with it, `agent.message` with `{ "from": "…", "to": "…", "count": 1 }` when an agent sent messages to another. With `projects: ["read"]`: `project.added`, `project.changed` and `project.archived` with the `project`, `groups.changed` with `{ "groups": [ … ] }`. With `usage: ["read"]`: `usage` with the `claude-usage`. These come at most once a second, the latest state of each agent or project only. `data` is JSON.
+  /// Something happened: `started` once the extension is loaded, `agent.done` when an agent finished its turn, `agent.waiting` when it waits for the user, `panel.message` when one of its panels called `squadron.send`, with `{ "panel": "…", "message": … }`, `timer` when the delay of `set-timer` is over, `accounts.changed` when the user added, changed or removed one of its accounts, `options.changed` with the values of `options` when the user changed one, `settings.message` when its settings page called `squadron.send`, with `{ "message": … }`, `new-agent.regenerate` when the user clicked Regenerate or changed the choices of a draft, with `{ "draft": "…", "choices": ["…"] }`, `new-agent.started` with `{ "draft": "…" }` and the agent that started, `new-agent.closed` with `{ "draft": "…" }` when the window closed without starting one, `panel.closed` with `{ "panel": "…" }` when one of its panels closed, `account.form` when a form of `open-account` closed, `account.authorized` when an authorization of `authorize` ended, `file.saved` when the Save dialog of `save-as` closed, `notification.clicked` when the user clicked a notification of `notify-page`. Without `agents: ["read"]` or `exec`, every event gives an agent whose `dir` is empty and whose `project` is the opaque id, and `agent.waiting` gives `{ "kind": "permission" or "question" }`. With `agents: ["activity"]`: `agent.status` with the `agent-activity` of an agent that changed, `agent.started` with it and `by`, `agent.archived` with it, `agent.message` with `{ "from": "…", "to": "…", "count": 1 }` when an agent sent messages to another. With `projects: ["read"]`: `project.added`, `project.changed` and `project.archived` with the `project`, `groups.changed` with `{ "groups": [ … ] }`. With `usage: ["read"]`: `usage` with the `claude-usage`. These come at most once a second, the latest state of each agent or project only. `data` is JSON.
   export on-event: func(name: string, agent: option<agent>, data: string);
   /// One of the extension's items with the action `{ "run": "<action>" }` was clicked.
   export run: func(action: string, agent: option<agent>) -> result<_, string>;

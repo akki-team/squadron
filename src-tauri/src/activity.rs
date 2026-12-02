@@ -92,7 +92,7 @@ fn one_of(value: Option<String>, set: &[&str]) -> Option<String> {
     value.filter(|v| set.contains(&v.as_str()))
 }
 
-fn color(value: Option<String>) -> Option<String> {
+pub fn color(value: Option<String>) -> Option<String> {
     value.filter(|c| {
         c.strip_prefix('#').is_some_and(|h| {
             matches!(h.len(), 3 | 6 | 8) && h.bytes().all(|b| b.is_ascii_hexdigit())

@@ -20,6 +20,7 @@ export type Project = {
   runs: boolean
   runs_notify: boolean
   runs_hidden: string[]
+  items_hidden: string[]
   repository: string
   review_prompt: string
   auto_review: boolean
@@ -121,6 +122,7 @@ export async function editProject(path: string, changes: {
     runs?: boolean
     runs_notify?: boolean
     runs_hidden?: string[]
+    items_hidden?: string[]
     repository?: string
     review_prompt?: string
     auto_review?: boolean

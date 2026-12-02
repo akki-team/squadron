@@ -350,6 +350,9 @@ fn edit_project(
         if let Some(hidden) = changes.runs_hidden {
             project.runs_hidden = hidden;
         }
+        if let Some(hidden) = changes.items_hidden {
+            project.items_hidden = hidden;
+        }
         if let Some(repository) = changes.repository {
             project.repository = repository.trim().to_string();
         }
@@ -2252,6 +2255,16 @@ fn extensions_wasm_answer(
 }
 
 #[tauri::command]
+fn extensions_save_as(
+    runtime: State<wasm::Runtime>,
+    id: String,
+    file: String,
+    path: Option<PathBuf>,
+) -> Result<(), String> {
+    runtime.save_as(&id, &file, path.as_deref())
+}
+
+#[tauri::command]
 fn extension_data_dir(runtime: State<wasm::Runtime>, id: String) -> Result<PathBuf, String> {
     runtime.data_dir(&id)
 }
@@ -3505,6 +3518,7 @@ pub fn run() {
             extensions_field_link,
             extensions_wasm_sync,
             extensions_wasm_event,
+            extensions_save_as,
             extensions_wasm_feed,
             extensions_wasm_answer,
             extensions_set_skills,
@@ -3659,7 +3673,7 @@ pub fn run() {
             std::fs::create_dir_all(&extensions_dir)?;
             let handle = app.handle().clone();
             extensions::Extensions { dir: extensions_dir.clone(), file: config.join("extensions.json") }.watch(move || {
-                let _ = handle.emit_to("main", "extensions-changed", ());
+                let _ = handle.emit("extensions-changed", ());
             });
             app.manage(extensions::Extensions { dir: extensions_dir, file: config.join("extensions.json") });
             let handle = app.handle().clone();

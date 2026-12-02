@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.75.0 · 2026-12-02
+
+### Artifacts
+- The artifacts window lists the share destinations of your extensions and shows its confirmations, so Delete works there.
+
+### Extensions
+- API 1.25.0: host::save-as writes a file where you pick in the Save dialog, host::reveal-file shows a data file in the file manager.
+- API 1.26.0: host::set-project-item-hidden hides an agent.tools item for one project, host::item-hidden-projects lists where it is hidden.
+
+## 0.74.0 · 2026-12-01
+
+### Extensions
+- Account forms of extensions show one field per line, can group fields under a title, and sum up the sign-in in a single line.
+- An extension page no longer stays blank after you add an account from it.
+- API 1.23.0: host::save-file writes a file the extension decoded itself into its data folder, to open it with host::open-file.
+- API 1.24.0: host::project-tabs lists the projects in the order of their tabs, with their folder, color, pin and open agents.
+
 ## 0.73.0 · 2026-12-01
 
 ### Composer

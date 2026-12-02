@@ -21,7 +21,7 @@ use crate::extensions::Account as Stored;
 use crate::extensions::Kind;
 use squadron::api::types::{
     Account, AgentActivity, AgentState, BytesResponse, ClaudeUsage, Group, Output, Project,
-    Request, Response, SavedFile, UsageWindow,
+    ProjectTab, Request, Response, SavedFile, UsageWindow,
 };
 
 pub const READ_AGENTS: &str = "agents:read";
@@ -37,6 +37,7 @@ const MANY: usize = 8;
 const LATE: &str = "The call ran out of time before this request was sent.";
 const DOWNLOAD: Duration = Duration::from_secs(120);
 const MAX_DOWNLOAD: usize = 200 << 20;
+const SAVING: &str = ".saving";
 const WINDOW: Duration = Duration::from_secs(10);
 const STATS: Duration = Duration::from_secs(120);
 const MIN_TIMER: u32 = 10;
@@ -153,6 +154,27 @@ struct Listed {
     shown: bool,
     branch: Option<String>,
     archivable: bool,
+}
+
+#[derive(Deserialize)]
+struct Tab {
+    dir: String,
+    name: String,
+    color: Option<String>,
+    pinned: bool,
+    agents: u32,
+}
+
+impl From<Tab> for ProjectTab {
+    fn from(t: Tab) -> Self {
+        ProjectTab {
+            dir: t.dir,
+            name: t.name,
+            color: activity::color(t.color),
+            pinned: t.pinned,
+            agents: t.agents,
+        }
+    }
 }
 
 impl From<activity::Project> for Project {
@@ -864,15 +886,7 @@ impl squadron::api::host::Host for Host {
         let file = data_file(&self.data, &name)?;
         let sent = self.send(request, MAX_DOWNLOAD, DOWNLOAD)?;
         let body = scrub_bytes(sent.body, &sent.used);
-        let dir = file.parent().ok_or("No data folder.")?;
-        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-        let part = dir.join(format!(".{}.part", uuid::Uuid::new_v4().simple()));
-        std::fs::write(&part, &body)
-            .and_then(|_| std::fs::rename(&part, &file))
-            .map_err(|e| {
-                let _ = std::fs::remove_file(&part);
-                e.to_string()
-            })?;
+        write_data(&file, &body)?;
         Ok(SavedFile {
             status: sent.status,
             headers: sent.headers,
@@ -881,8 +895,39 @@ impl squadron::api::host::Host for Host {
         })
     }
 
+    fn save_file(&mut self, name: String, bytes: Vec<u8>) -> Result<String, String> {
+        if bytes.len() > MAX_DOWNLOAD {
+            return Err("The file is over 200 MB.".into());
+        }
+        let file = data_file(&self.data, &name)?;
+        write_data(&file, &bytes)?;
+        Ok(self.located(&file))
+    }
+
     fn open_file(&mut self, path: String) -> Result<(), String> {
         crate::open_attachment(inside_data(&self.data, &home(&path))?)
+    }
+
+    fn save_as(&mut self, name: String, bytes: Vec<u8>) -> Result<String, String> {
+        if bytes.len() > MAX_DOWNLOAD {
+            return Err("The file is over 200 MB.".into());
+        }
+        let suggested = data_file(&self.data, &name)?
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let id = uuid::Uuid::new_v4().simple().to_string();
+        let pending = self.data.join(SAVING).join(&id);
+        write_data(&pending, &bytes)?;
+        self.ask("save-as", json!({"id": id, "name": suggested}))
+            .inspect_err(|_| {
+                let _ = std::fs::remove_file(&pending);
+            })?;
+        Ok(id)
+    }
+
+    fn reveal_file(&mut self, path: String) -> Result<(), String> {
+        crate::reveal_attachment(inside_data(&self.data, &home(&path))?)
     }
 
     fn open_in_editor(
@@ -961,6 +1006,33 @@ impl squadron::api::host::Host for Host {
         let list: Vec<Listed> =
             serde_json::from_value(self.ask("agents", json!({}))?).map_err(|e| e.to_string())?;
         Ok(list.into_iter().map(AgentState::from).collect())
+    }
+
+    fn project_tabs(&mut self) -> Result<Vec<ProjectTab>, String> {
+        self.may(READ_AGENTS)?;
+        let list: Vec<Tab> = serde_json::from_value(self.ask("project-tabs", json!({}))?)
+            .map_err(|e| e.to_string())?;
+        Ok(list.into_iter().map(ProjectTab::from).collect())
+    }
+
+    fn set_project_item_hidden(
+        &mut self,
+        item: String,
+        project: String,
+        hidden: bool,
+    ) -> Result<(), String> {
+        self.may(READ_AGENTS)?;
+        self.ask(
+            "set-project-item-hidden",
+            json!({"item": item, "project": project, "hidden": hidden}),
+        )
+        .map(|_| ())
+    }
+
+    fn item_hidden_projects(&mut self, item: String) -> Result<Vec<String>, String> {
+        self.may(READ_AGENTS)?;
+        serde_json::from_value(self.ask("item-hidden-projects", json!({"item": item}))?)
+            .map_err(|e| e.to_string())
     }
 
     fn archive_agent(&mut self, agent: String) -> Result<(), String> {
@@ -1234,6 +1306,29 @@ fn checked(raw: &str, allowed: &[String]) -> Result<reqwest::Url, String> {
         ));
     }
     Ok(url)
+}
+
+fn write_data(file: &Path, bytes: &[u8]) -> Result<(), String> {
+    let dir = file.parent().ok_or("No data folder.")?;
+    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    let part = dir.join(format!(".{}.part", uuid::Uuid::new_v4().simple()));
+    std::fs::write(&part, bytes)
+        .and_then(|_| std::fs::rename(&part, file))
+        .map_err(|e| {
+            let _ = std::fs::remove_file(&part);
+            e.to_string()
+        })
+}
+
+fn deliver_saved(pending: &Path, to: Option<&Path>) -> Result<(), String> {
+    let moved = match to {
+        Some(to) => std::fs::rename(pending, to)
+            .or_else(|_| std::fs::copy(pending, to).map(|_| ()))
+            .map_err(|e| e.to_string()),
+        None => Ok(()),
+    };
+    let _ = std::fs::remove_file(pending);
+    moved
 }
 
 fn data_file(data: &Path, name: &str) -> Result<PathBuf, String> {
@@ -2026,6 +2121,16 @@ impl Runtime {
         self.states.with_file_name("extensions-data").join(id)
     }
 
+    pub fn save_as(&self, id: &str, file: &str, to: Option<&Path>) -> Result<(), String> {
+        if !crate::extensions::valid_id(id)
+            || file.is_empty()
+            || !file.bytes().all(|b| b.is_ascii_hexdigit())
+        {
+            return Err("No file waits for this Save dialog.".into());
+        }
+        deliver_saved(&self.data_of(id).join(SAVING).join(file), to)
+    }
+
     pub fn data_dir(&self, id: &str) -> Result<PathBuf, String> {
         if !crate::extensions::valid_id(id) {
             return Err(format!("{id} is not an extension."));
@@ -2805,12 +2910,16 @@ mod tests {
             ("agents", _) => Ok(
                 json!([{"id": "a1", "name": "RING-1", "project": "/p", "dir": "/p/w", "status": "done", "since": 1_700_000_000_000u64, "pinned": false, "remote": false, "shown": false, "branch": "ring-1", "archivable": true}]),
             ),
+            ("project-tabs", _) => Ok(
+                json!([{"dir": "/p", "name": "Ring", "color": "#60a5fa", "pinned": true, "agents": 1}, {"dir": "/q", "name": "Mail", "color": "red", "pinned": false, "agents": 0}]),
+            ),
             ("archive-agent", Some("a1")) => Ok(Value::Null),
             _ => Err("RING-2 stays: it works.".into()),
         };
 
         let (mut denied, told) = host(&["exec:git"], window);
         assert!(denied.agents().unwrap_err().contains("agents:read"));
+        assert!(denied.project_tabs().unwrap_err().contains("agents:read"));
         assert!(
             denied
                 .archive_agent("a1".into())
@@ -2824,6 +2933,13 @@ mod tests {
         assert_eq!(agents[0].agent.dir, "/p/w");
         assert_eq!(agents[0].branch.as_deref(), Some("ring-1"));
         assert!(agents[0].archivable);
+        let tabs = host.project_tabs().unwrap();
+        assert_eq!(
+            tabs.iter()
+                .map(|t| (t.dir.as_str(), t.color.as_deref(), t.pinned, t.agents))
+                .collect::<Vec<_>>(),
+            [("/p", Some("#60a5fa"), true, 1), ("/q", None, false, 0)]
+        );
         host.archive_agent("a1".into()).unwrap();
         assert_eq!(
             host.archive_agent("a2".into()).unwrap_err(),
@@ -2839,11 +2955,70 @@ mod tests {
             calls,
             [
                 (json!("agents"), Value::Null),
+                (json!("project-tabs"), Value::Null),
                 (json!("archive-agent"), json!("a1")),
                 (json!("archive-agent"), json!("a2"))
             ]
         );
         assert!(host.answers.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn hides_an_item_for_one_project_only_with_agents_read() {
+        use squadron::api::host::Host as _;
+        let window = |call: &str, v: &Value| match (call, v["project"].as_str()) {
+            ("set-project-item-hidden", Some("/p")) => Ok(Value::Null),
+            ("set-project-item-hidden", _) => Err("No project has the folder /nowhere.".into()),
+            ("item-hidden-projects", _) => Ok(json!(["/p"])),
+            _ => Err("unexpected".into()),
+        };
+
+        let (mut denied, told) = host(&["exec:git"], window);
+        assert!(
+            denied
+                .set_project_item_hidden("sprint".into(), "/p".into(), true)
+                .unwrap_err()
+                .contains("agents:read")
+        );
+        assert!(
+            denied
+                .item_hidden_projects("sprint".into())
+                .unwrap_err()
+                .contains("agents:read")
+        );
+        assert!(told.lock().unwrap().is_empty());
+
+        let (mut host, told) = host(&[READ_AGENTS], window);
+        host.set_project_item_hidden("sprint".into(), "/p".into(), true)
+            .unwrap();
+        assert_eq!(
+            host.set_project_item_hidden("sprint".into(), "/nowhere".into(), false)
+                .unwrap_err(),
+            "No project has the folder /nowhere."
+        );
+        assert_eq!(host.item_hidden_projects("sprint".into()).unwrap(), ["/p"]);
+        let calls: Vec<_> = told
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|v| (v["call"].clone(), v["item"].clone(), v["hidden"].clone()))
+            .collect();
+        assert_eq!(
+            calls,
+            [
+                (
+                    json!("set-project-item-hidden"),
+                    json!("sprint"),
+                    json!(true)
+                ),
+                (
+                    json!("set-project-item-hidden"),
+                    json!("sprint"),
+                    json!(false)
+                ),
+                (json!("item-hidden-projects"), json!("sprint"), Value::Null)
+            ]
+        );
     }
 
     #[test]
@@ -3565,6 +3740,48 @@ mod tests {
         assert!(inside_data(&data, &data.join("../").join(outside.file_name().unwrap())).is_err());
         assert!(inside_data(&data, &outside).is_err());
         assert!(inside_data(&data, &data.join("gone.txt")).is_err());
+        write_data(&data_file(&data, "mail/a/report.pdf").unwrap(), b"%PDF").unwrap();
+        assert_eq!(
+            std::fs::read(data.join("mail/a/report.pdf")).unwrap(),
+            b"%PDF"
+        );
+        assert_eq!(std::fs::read_dir(data.join("mail/a")).unwrap().count(), 1);
+
+        let pending = data.join(SAVING).join("ab12");
+        write_data(&pending, b"%PDF").unwrap();
+        deliver_saved(&pending, Some(&outside)).unwrap();
+        assert_eq!(std::fs::read(&outside).unwrap(), b"%PDF");
+        assert!(!pending.exists());
+        write_data(&pending, b"x").unwrap();
+        deliver_saved(&pending, None).unwrap();
+        assert!(!pending.exists());
+        let _ = std::fs::remove_file(&outside);
+        let _ = std::fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn saves_as_only_when_the_page_allows_it() {
+        use squadron::api::host::Host as _;
+        let (mut host, told) = self::host(&[], |call, v| match (call, v["name"].as_str()) {
+            ("save-as", Some("report.pdf")) => Ok(Value::Null),
+            _ => Err("save-as works right after the user clicked.".into()),
+        });
+        host.data = std::env::temp_dir().join(format!("squadron-data-{}", uuid::Uuid::new_v4()));
+        let id = host
+            .save_as("mail/a/report.pdf".into(), b"%PDF".to_vec())
+            .unwrap();
+        assert_eq!(
+            std::fs::read(host.data.join(SAVING).join(&id)).unwrap(),
+            b"%PDF"
+        );
+        assert_eq!(told.lock().unwrap()[0]["id"], json!(id));
+        assert!(host.save_as("other.pdf".into(), b"x".to_vec()).is_err());
+        assert!(host.save_as("../x".into(), b"x".to_vec()).is_err());
+        assert_eq!(
+            std::fs::read_dir(host.data.join(SAVING)).unwrap().count(),
+            1
+        );
+        let _ = std::fs::remove_dir_all(&host.data);
     }
 
     #[test]

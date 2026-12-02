@@ -670,6 +670,32 @@ No API change: the extension declares `"squadron": ">=0.73.0"`.
 
 - A left click on an `<a href="https://…">` in a panel, a page of `header.pages`, a panel window or the settings page opens the link in the system browser. `kit.js` catches the click and posts `{ squadron: 'open', url }`; the host frame opens it (`open_link`) only when it is `https://`, the frame holds the focus, and once a second at most. Other links do nothing, as before.
 
+### Writing a file (API 1.23)
+
+An extension that calls it needs Squadron 0.74 and declares `"squadron": ">=0.74.0"`; an older Squadron does not load it.
+
+- **`host::save-file(name, bytes) -> result<string, string>`**: writes `bytes` to `name` in the extension's data folder and gives its path, as `saved-file.path` of `download`, to pass to `open-file`. `name` follows the rules of `download` (a relative path of plain names, none starting with `.`); 200 MB at most; an existing file is replaced, through a temporary file renamed once written. For bytes the WASM decoded itself, such as a Gmail attachment that the API returns in base64url inside JSON.
+
+### Project tabs (API 1.24)
+
+An extension that calls it needs Squadron 0.74 and declares `"squadron": ">=0.74.0"`; an older Squadron does not load it.
+
+- **`host::project-tabs() -> result<list<project-tab>, string>`**, with `agents: ["read"]`: the projects whose folder exists, in the order of their tabs, pinned ones first, those without an open agent included. Each `project-tab` gives `dir` (the folder, as `agent.project` gives it and `open-new-agent-in` takes it), `name`, `color` (`#rrggbb` when the user chose one), `pinned` (the project's tab, not an agent) and `agents` (its open agents, archived ones aside). Unlike `projects` (`projects: ["read"]`), it gives the folder, which `agents: ["read"]` already reveals.
+
+### Save as, reveal a file (API 1.25)
+
+An extension that calls them needs Squadron 0.75 and declares `"squadron": ">=0.75.0"`; an older Squadron does not load it.
+
+- **`host::save-as(name, bytes) -> result<string, string>`**: opens the system Save dialog in the user's Downloads folder, the last name of `name` suggested, and returns an id at once while the dialog stays open. `name` follows the rules of `save-file`; 200 MB at most. Once the user chose, Squadron writes `bytes` there, replacing the file the dialog confirmed, and sends the event `file.saved` with `{ "id": "…", "path": "…" }`, `{ "id": "…", "cancelled": true }` or `{ "id": "…", "error": "…" }`. The WASM never picks the path. Refused unless the gesture of `show-agent` holds (a message from one of the extension's panels or pages less than 2 s ago, while it is on screen and has the pointer over it), and while another Save dialog is open. The bytes wait in `.saving/` of the data folder until the dialog closes.
+- **`host::reveal-file(path)`**: shows a file of the extension's data folder, as `save-file` or `download` gives its path, in the system file manager. Same rules as `open-file`.
+
+### Hide an item for one project (API 1.26)
+
+An extension that calls them needs Squadron 0.75 and declares `"squadron": ">=0.75.0"`; an older Squadron does not load it.
+
+- **`host::set-project-item-hidden(item, project, hidden) -> result<_, string>`**, with `agents: ["read"]`: hides `item`, one of the extension's `agent.tools` items, for the project `project` only, its folder as `project-tabs` gives it, or shows it there again. In that project, the item leaves the bar of `agent.tools` and the `agent.menu` of its agents, and the bar of its project view; the extension's panel of that item closes if it is open there. Settings › Layout still hides an item everywhere, and Customize still shows every item. It is the user's choice, kept in `projects.json` under `items_hidden` (`<extension>.<item>`), so an extension only calls it from a gesture of the user: a Hide or Show button of its panel, page or settings. An item that is not one of its `agent.tools` items, or a folder that is no project, is refused.
+- **`host::item-hidden-projects(item) -> result<list<string>, string>`**, with `agents: ["read"]`: the folders of the projects where `item` is hidden, to list them with a Show button.
+
 ### Skills (`contributes.skills`)
 
 `"skills": ["skills/share"]` : des dossiers de l'extension, chacun avec un `SKILL.md`, qui deviennent des skills de tous les agents, nommés `<extension>:<dossier>`. Ils passent par la même popup d'accord (« Donne à vos agents les skills share »). Squadron les recopie dans `<config>/extensions-plugins/<id>/`, avec un `.claude-plugin/plugin.json`, et lance Claude Code avec `--plugin-dir` sur ce dossier. Comme les options, ils valent pour les agents lancés ou relancés après l'accord.

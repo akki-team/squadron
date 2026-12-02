@@ -39,7 +39,7 @@
   import { noted, pointed, popOut as popOutArtifacts, refresh as refreshArtifacts, shelf } from './artifacts.svelte'
   import TerminalPanel from './TerminalPanel.svelte'
   import { type as typeInTerminal } from './terminals.svelte'
-  import { badgeOf, extensionItem, extensionPanel, runItem, vignetteOf } from './extensions.svelte'
+  import { badgeOf, extensionItem, extensionPanel, hiddenIn, runItem, vignetteOf } from './extensions.svelte'
   import ExtensionVignette from './ExtensionVignette.svelte'
   import ExtensionPanel from './ExtensionPanel.svelte'
   import { run } from './shells.svelte'
@@ -170,7 +170,8 @@
   })
   const project = $derived(projects.list.find((p) => p.path === agent.project))
   const ran = $derived(!!project && runsShown(project).length > 0)
-  const tools = $derived(ui.customizing ? all('agent.tools') : shown('agent.tools').filter((id) => (id !== 'runs' || ran) && (id !== 'browser' || settings.browser)))
+  const tools = $derived(ui.customizing ? all('agent.tools') : shown('agent.tools').filter((id) => (id !== 'runs' || ran) && (id !== 'browser' || settings.browser) && !hiddenIn(id, agent.project)))
+  const menu = $derived(shown('agent.menu').filter((id) => !hiddenIn(id, agent.project)))
 
   let held = false
   $effect(() => () => void cancelDictation())
@@ -1450,7 +1451,7 @@
               </button>
               {#if menuOpen}
                 <div class="menu" role="menu" aria-label={t('agent.agentActions')}>
-                  {#each shown('agent.menu') as id, i (id)}
+                  {#each menu as id, i (id)}
                     {#if id === 'options'}
                       {#each SUBMENUS as [key, name] (key)}
                         <div class="sub">
@@ -1471,7 +1472,7 @@
                           {/if}
                         </div>
                       {/each}
-                      {#if i < shown('agent.menu').length - 1}<span class="rule" aria-hidden="true"></span>{/if}
+                      {#if i < menu.length - 1}<span class="rule" aria-hidden="true"></span>{/if}
                     {:else}
                     {#if id === 'archive'}<span class="rule" aria-hidden="true"></span>{/if}
                     <button type="button" role="menuitem" disabled={id === 'fork' && !agent.sessionId} onmouseenter={() => (sub = null)} onclick={() => ((menuOpen = false), MENU[id] ? MENU[id]() : runItem(extensionItem('agent.menu', id)!, { project, agent }))}>
