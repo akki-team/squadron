@@ -62,6 +62,7 @@ export function demoProject(name: string): Project {
     runs: false,
     runs_notify: false,
     runs_hidden: [],
+    items_hidden: [],
     repository: '',
     review_prompt: '',
     auto_review: false,
