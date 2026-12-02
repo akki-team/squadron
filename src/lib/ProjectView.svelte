@@ -24,7 +24,7 @@
   import Icon from './Icon.svelte'
   import ItemIcon from './ItemIcon.svelte'
   import ExtensionPanel from './ExtensionPanel.svelte'
-  import { badgeOf, extensionItem, extensionPanel, runItem, vignetteOf } from './extensions.svelte'
+  import { badgeOf, extensionItem, extensionPanel, hiddenIn, runItem, vignetteOf } from './extensions.svelte'
   import ExtensionVignette from './ExtensionVignette.svelte'
   import { detailOf, labelOf, place, shown, sortable } from './layout-slots.svelte'
   import { shown as runsShown } from './pipelines.svelte'
@@ -65,7 +65,7 @@
 
   let headerHeight = $state(0)
   const ran = $derived(runsShown(project).length > 0)
-  const tools = $derived(shown('agent.tools').filter((id) => (id !== 'runs' || ran) && id !== 'browser'))
+  const tools = $derived(shown('agent.tools').filter((id) => (id !== 'runs' || ran) && id !== 'browser' && !hiddenIn(id, project.path)))
 
   $effect(() => {
     if (agent || !project.exists) return

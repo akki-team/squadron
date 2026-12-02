@@ -51,6 +51,8 @@ pub struct Project {
     pub runs_quiet: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub runs_hidden: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub items_hidden: Vec<String>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub repository: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -90,6 +92,7 @@ pub struct Edit {
     pub runs: Option<bool>,
     pub runs_notify: Option<bool>,
     pub runs_hidden: Option<Vec<String>>,
+    pub items_hidden: Option<Vec<String>>,
     pub repository: Option<String>,
     pub review_prompt: Option<String>,
     pub auto_review: Option<bool>,
@@ -296,6 +299,7 @@ pub struct Folder {
     pub runs: bool,
     pub runs_notify: bool,
     pub runs_hidden: Vec<String>,
+    pub items_hidden: Vec<String>,
     pub repository: String,
     pub review_prompt: String,
     pub auto_review: bool,
@@ -320,6 +324,7 @@ impl Folder {
             runs: !project.runs_off,
             runs_notify: !project.runs_quiet,
             runs_hidden: project.runs_hidden.clone(),
+            items_hidden: project.items_hidden.clone(),
             repository: project.repository.clone(),
             review_prompt: project.review_prompt.clone(),
             auto_review: project.auto_review,
@@ -551,6 +556,7 @@ mod tests {
             runs_off: true,
             runs_quiet: false,
             runs_hidden: vec!["Copilot".into()],
+            items_hidden: vec!["jira.sprint".into()],
             repository: "github.com/Jgrasp/squadron".into(),
             review_prompt: "Check the Sylius upgrade notes.".into(),
             auto_review: true,

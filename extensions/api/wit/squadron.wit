@@ -1,4 +1,4 @@
-package squadron:api@1.25.0;
+package squadron:api@1.26.0;
 
 interface types {
   /// The agent a call is about.
@@ -193,6 +193,10 @@ interface host {
   agents: func() -> result<list<agent-state>, string>;
   /// The projects whose folder exists, in the order of their tabs, pinned ones first, even those without an open agent. Needs `agents: ["read"]` in `permissions`. Since 1.24.0.
   project-tabs: func() -> result<list<project-tab>, string>;
+  /// Hides `item`, one of the extension's `agent.tools` items, for the project `project` only, its folder as `project-tabs` gives it, or shows it there again. The user's choice, kept across restarts: the item leaves the bar and the menu of that project's agents and its project view, and the extension's panel open there closes. Needs `agents: ["read"]` in `permissions`. Since 1.26.0.
+  set-project-item-hidden: func(item: string, project: string, hidden: bool) -> result<_, string>;
+  /// The folders of the projects where `item` is hidden, by `set-project-item-hidden` or by the user. Needs `agents: ["read"]` in `permissions`. Since 1.26.0.
+  item-hidden-projects: func(item: string) -> result<list<string>, string>;
   /// Archives an agent, as the user would. Refused while it works, waits for the user, is pinned, remote or shown. Needs `agents: ["archive"]` in `permissions`. Since 1.1.0.
   archive-agent: func(agent: string) -> result<_, string>;
   /// Sends the event `timer` in `seconds`, 10 at least, and replaces the one pending. Since 1.1.0.

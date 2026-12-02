@@ -350,6 +350,9 @@ fn edit_project(
         if let Some(hidden) = changes.runs_hidden {
             project.runs_hidden = hidden;
         }
+        if let Some(hidden) = changes.items_hidden {
+            project.items_hidden = hidden;
+        }
         if let Some(repository) = changes.repository {
             project.repository = repository.trim().to_string();
         }

@@ -1015,6 +1015,26 @@ impl squadron::api::host::Host for Host {
         Ok(list.into_iter().map(ProjectTab::from).collect())
     }
 
+    fn set_project_item_hidden(
+        &mut self,
+        item: String,
+        project: String,
+        hidden: bool,
+    ) -> Result<(), String> {
+        self.may(READ_AGENTS)?;
+        self.ask(
+            "set-project-item-hidden",
+            json!({"item": item, "project": project, "hidden": hidden}),
+        )
+        .map(|_| ())
+    }
+
+    fn item_hidden_projects(&mut self, item: String) -> Result<Vec<String>, String> {
+        self.may(READ_AGENTS)?;
+        serde_json::from_value(self.ask("item-hidden-projects", json!({"item": item}))?)
+            .map_err(|e| e.to_string())
+    }
+
     fn archive_agent(&mut self, agent: String) -> Result<(), String> {
         self.may(ARCHIVE_AGENTS)?;
         self.ask("archive-agent", json!({"agent": agent}))
@@ -2941,6 +2961,64 @@ mod tests {
             ]
         );
         assert!(host.answers.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn hides_an_item_for_one_project_only_with_agents_read() {
+        use squadron::api::host::Host as _;
+        let window = |call: &str, v: &Value| match (call, v["project"].as_str()) {
+            ("set-project-item-hidden", Some("/p")) => Ok(Value::Null),
+            ("set-project-item-hidden", _) => Err("No project has the folder /nowhere.".into()),
+            ("item-hidden-projects", _) => Ok(json!(["/p"])),
+            _ => Err("unexpected".into()),
+        };
+
+        let (mut denied, told) = host(&["exec:git"], window);
+        assert!(
+            denied
+                .set_project_item_hidden("sprint".into(), "/p".into(), true)
+                .unwrap_err()
+                .contains("agents:read")
+        );
+        assert!(
+            denied
+                .item_hidden_projects("sprint".into())
+                .unwrap_err()
+                .contains("agents:read")
+        );
+        assert!(told.lock().unwrap().is_empty());
+
+        let (mut host, told) = host(&[READ_AGENTS], window);
+        host.set_project_item_hidden("sprint".into(), "/p".into(), true)
+            .unwrap();
+        assert_eq!(
+            host.set_project_item_hidden("sprint".into(), "/nowhere".into(), false)
+                .unwrap_err(),
+            "No project has the folder /nowhere."
+        );
+        assert_eq!(host.item_hidden_projects("sprint".into()).unwrap(), ["/p"]);
+        let calls: Vec<_> = told
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|v| (v["call"].clone(), v["item"].clone(), v["hidden"].clone()))
+            .collect();
+        assert_eq!(
+            calls,
+            [
+                (
+                    json!("set-project-item-hidden"),
+                    json!("sprint"),
+                    json!(true)
+                ),
+                (
+                    json!("set-project-item-hidden"),
+                    json!("sprint"),
+                    json!(false)
+                ),
+                (json!("item-hidden-projects"), json!("sprint"), Value::Null)
+            ]
+        );
     }
 
     #[test]

@@ -8,7 +8,7 @@ import { agents, archivable, archive, find, persist, shownAgent } from './agents
 import { pointed } from './artifacts.svelte'
 import { draftClosed, drafts } from './drafts.svelte'
 import { parseChips, parseDraft, withChips } from './newAgentDraft'
-import { ordered, projects } from './projects.svelte'
+import { editProject, ordered, projects } from './projects.svelte'
 import { isDemo } from './demoId'
 import { ask, message } from './asking.svelte'
 import { notify, type Target } from './notify.svelte'
@@ -31,6 +31,8 @@ export const shownLabel = (key: string) => extensions.shown[key]?.label
 export const badgeOf = (key: string, project?: string) => (project && extensions.shown[key]?.badges?.[project]) || extensions.shown[key]?.badge
 
 export const vignetteOf = (key: string) => extensions.shown[key]?.vignette
+
+export const hiddenIn = (key: string, project: string | undefined) => !!projects.list.find((p) => p.path === project)?.items_hidden?.includes(key)
 
 export const extensionWaits = () => EXTENSION_SLOTS.flatMap((slot) => itemsOf(extensions.list, slot)).flatMap((item) => (extensions.shown[item.key]?.waiting ? [{ item, ...extensions.shown[item.key].waiting! }] : []))
 
@@ -400,6 +402,7 @@ listen<{ extension: string; call: string; [key: string]: unknown }>('extensions-
     extensions.shown[key] = { ...extensions.shown[key], vignette: p.html ? { html: String(p.html), width: Number(p.width) } : null }
   }
   if ((p.call === 'agents' || p.call === 'project-tabs' || p.call === 'archive-agent') && getCurrentWindow().label === 'main') answerHost(String(p.reply), p.call, String(p.agent))
+  if ((p.call === 'set-project-item-hidden' || p.call === 'item-hidden-projects') && getCurrentWindow().label === 'main') answerHidden(String(p.reply), p.call, p.extension, String(p.item), String(p.project), p.hidden === true)
   if (p.call === 'insert-prompt' && String(p.agent) !== shownAgent()) console.warn(`${p.extension}: insert-prompt only reaches the agent on screen`)
   if (p.call === 'insert-prompt' && find(String(p.agent)) && String(p.agent) === shownAgent()) pointed[String(p.agent)] = [...(pointed[String(p.agent)] ?? []), String(p.text)]
   if (p.call === 'open-in-editor' && getCurrentWindow().label === 'main') openInEditor(p.extension, String(p.agent), String(p.path), (p.line as number | null) ?? undefined)
@@ -477,6 +480,26 @@ async function answerHost(reply: string, call: string, id: string) {
   } catch (e) {
     answer(null, errorText(e))
   }
+}
+
+async function answerHidden(reply: string, call: string, extension: string, item: string, path: string, hidden: boolean) {
+  const answer = (value: unknown, error: string | null = null) => invoke('extensions_wasm_answer', { reply, value, error })
+  const key = `${extension}.${item}`
+  if (call === 'item-hidden-projects') return answer(projects.list.filter((p) => p.items_hidden?.includes(key)).map((p) => p.path))
+  const found = extensionItem('agent.tools', key)
+  if (!found) return answer(null, `${item} is not one of the extension’s agent.tools items.`)
+  const project = projects.list.find((p) => p.path === path && p.exists && !isDemo(p.path))
+  if (!project) return answer(null, `No project has the folder ${path}.`)
+  const rest = (project.items_hidden ?? []).filter((k) => k !== key)
+  try {
+    await editProject(path, { items_hidden: hidden ? [...rest, key] : rest })
+  } catch (e) {
+    return answer(null, errorText(e))
+  }
+  const action = found.action
+  const panel = 'panel.open' in action && panelsOf(extensions.list).find((q) => q.extension === extension && q.id === action['panel.open'])
+  if (hidden && panel && layout.panels[path] === panel.key) setPanel(path, null)
+  answer(null)
 }
 
 const seen = new Map<string, string>()
