@@ -7,7 +7,7 @@
   import { testNotification, type NotifyEvent } from './notify.svelte'
   import { saveSettings, settings, type Config } from './settings.svelte'
 
-  const AGENT_ROWS: NotifyEvent[] = ['question', 'permission', 'plan', 'password', 'turn', 'goal', 'error']
+  const AGENT_ROWS: NotifyEvent[] = ['question', 'permission', 'plan', 'password', 'turn', 'push', 'goal', 'error']
   const TURNS = [0, 30, 60, 300]
   const FLAGS: [string, Key, Key][] = [
     ['inputNeededNotifEnabled', 'notify.pushInput', 'notify.pushInputHint'],

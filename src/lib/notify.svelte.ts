@@ -13,7 +13,7 @@ import { lists, waitsFor } from './pulls.svelte'
 import { settings } from './settings.svelte'
 import type { Agent, Status } from './stream'
 
-export const AGENT_EVENTS = ['question', 'permission', 'plan', 'password', 'turn', 'goal', 'error'] as const
+export const AGENT_EVENTS = ['question', 'permission', 'plan', 'password', 'turn', 'push', 'goal', 'error'] as const
 export const OTHER_EVENTS = ['pulls', 'updates', 'extensions'] as const
 export type NotifyEvent = (typeof AGENT_EVENTS)[number] | (typeof OTHER_EVENTS)[number]
 
@@ -80,7 +80,7 @@ async function open(target: Target) {
   if (target.page) await import('./extensions.svelte').then((m) => m.openClicked(target.page!))
 }
 
-type Seen = { status: Status; ask: string; goal: string; password: boolean; started: number }
+type Seen = { status: Status; ask: string; goal: string; password: boolean; push: string; started: number }
 
 const seen = new Map<string, Seen>()
 const busy = (status: Status) => status === 'working' || status === 'waiting'
@@ -91,6 +91,7 @@ function snapshot(agent: Agent, before?: Seen): Seen {
     ask: agent.asks[0]?.id ?? '',
     goal: agent.goal?.state ?? '',
     password: asked.list.some((q) => q.agent === agent.id),
+    push: agent.push?.id ?? '',
     started: busy(agent.status) ? (before && busy(before.status) ? before.started : Date.now()) : 0,
   }
 }
@@ -127,6 +128,7 @@ function compare(agent: Agent, before: Seen, now: Seen) {
   const ask = agent.asks[0]
   if (ask && now.ask !== before.ask) tell(agent, kindOf(ask.tool_name), waitingDetail(agent) || waitingFor(ask))
   if (now.password && !before.password) tell(agent, 'password', asked.list.findLast((q) => q.agent === agent.id)?.prompt ?? '')
+  if (now.push && now.push !== before.push) tell(agent, 'push', agent.push!.message)
   if (now.goal === 'met' && before.goal !== 'met') return tell(agent, 'goal', agent.goal?.condition ?? '')
   if (now.status === 'error' && before.status !== 'error') return tell(agent, 'error', agent.attention)
   if (now.status === 'done' && busy(before.status) && agent.pullWait?.until !== 'checks' && Date.now() - before.started >= settings.notify_turn_secs * 1000) tell(agent, 'turn', lastWords(agent))
@@ -163,7 +165,7 @@ export function watchNotifications() {
   onAction((event) => open((event.notification?.extra ?? {}) as Target)).catch(() => {})
   $effect.root(() => {
     $effect(() => {
-      const now = agents.list.filter((a) => !isDemo(a.id)).map((a) => [a, a.status, a.asks[0]?.id, a.goal?.state, asked.list.length] as const)
+      const now = agents.list.filter((a) => !isDemo(a.id)).map((a) => [a, a.status, a.asks[0]?.id, a.goal?.state, a.push?.id, asked.list.length] as const)
       untrack(() => {
         const alive = new Set<string>()
         for (const [agent] of now) {
