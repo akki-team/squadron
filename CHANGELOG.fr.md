@@ -1,5 +1,24 @@
 # Nouveautés
 
+## 0.76.0 · 2026-12-03
+
+### Conversation
+- Envoyer /clear demande une confirmation, puis efface de Squadron les messages de la conversation.
+
+### Notifications
+- Le PushNotification d’un agent s’affiche aussi en notification de bureau Squadron, avec sa propre ligne dans Réglages › Notifications.
+
+### Extensions
+- Une notification d’extension dans la vue d’ensemble peut être masquée jusqu’à la suivante.
+- Les agents peuvent utiliser les outils des extensions quand une fenêtre d’artifacts ou d’extension est ouverte.
+
+### Spotlight
+- Les filtres de Spotlight tiennent sur une ligne derrière une pastille +N, le texte des conversations est trouvé en début de mot et les noms de cible trop longs sont coupés.
+
+### Diff
+- La vue Diff reste fluide sur les énormes dossiers non suivis : un dossier de plus de 200 fichiers non suivis s’affiche en une seule entrée et la liste s’arrête à 1 000 fichiers.
+- La vue Diff ne rate plus un fichier modifié sans changer de taille juste après que git a écrit son index.
+
 ## 0.75.0 · 2026-12-02
 
 ### Artifacts

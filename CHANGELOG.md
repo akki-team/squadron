@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.76.0 · 2026-12-03
+
+### Conversation
+- Sending /clear asks for confirmation, then deletes the conversation's messages from Squadron.
+
+### Notifications
+- An agent's PushNotification also shows as a Squadron desktop notification, with its own row in Settings › Notifications.
+
+### Extensions
+- An extension notice in the Overview can be hidden until the extension sends the next one.
+- Agents can use extension tools while an artifacts or extension window is open.
+
+### Spotlight
+- Spotlight filters fit on one line behind a +N chip, conversation text matches at word starts, and long target names are cut.
+
+### Diff
+- The Diff view stays responsive on huge untracked folders: a folder with over 200 untracked files shows as one entry and the list stops at 1,000 files.
+- The Diff view no longer misses a file edited without changing size right after git wrote its index.
+
 ## 0.75.0 · 2026-12-02
 
 ### Artifacts
