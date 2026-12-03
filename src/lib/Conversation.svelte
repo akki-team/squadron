@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { inView } from './clicks'
   import { copyImage, copyText } from './clipboard'
   import { ticketBlocks } from './ticketBlocks'
   import TicketChip from './TicketChip.svelte'
@@ -573,7 +574,7 @@ import { fences } from './codepaste'
 
 {#if menu}
   {@const index = menu.index}
-  <div class="menu" role="menu" aria-label={t('conversation.messageActions')} style:left="{menu.x}px" style:top="{menu.y}px">
+  <div class="menu" role="menu" aria-label={t('conversation.messageActions')} use:inView={menu}>
     {#if onfork && agent.entries[index]?.kind === 'user' && forkPoint(agent, index)}
       <button class="accent" role="menuitem" onclick={() => (onfork(index), (menu = null))}><Icon name="branch" />{t('conversation.forkFromHere')}</button>
       <hr />

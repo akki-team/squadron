@@ -1,5 +1,6 @@
 <script lang="ts">
   import { invoke } from '@tauri-apps/api/core'
+  import { inView } from './clicks'
   import { ask } from './asking.svelte'
   import { agents, archive, archiveShown, clock, fork, markUnread, ofProject, pin, remove, rename, waiting, waitingDetail, waitingFor } from './agents.svelte'
   import { ago } from './format'
@@ -350,7 +351,7 @@
 
 {#if menu}
   {@const agent = menu.agent}
-  <div class="menu" role="menu" aria-label={t('shell.actionsOf', { name: agent.name })} data-menu style:left="{menu.x}px" style:top="{menu.y}px">
+  <div class="menu" role="menu" aria-label={t('shell.actionsOf', { name: agent.name })} data-menu use:inView={menu}>
     <button role="menuitem" onclick={() => ((pinned) => act((id) => pin(id, pinned)))(!agent.pinned)}>{agent.pinned ? t('shell.unpin') : t('shell.pinToTop')}</button>
     <button role="menuitem" onclick={() => ((value) => act((id) => markUnread(id, value)))(!agent.unread)}>{agent.unread ? t('shell.markRead') : t('shell.markUnread')}</button>
     <button role="menuitem" disabled={!agent.sessionId} onclick={() => act(fork)}>{t('shell.fork')}</button>
@@ -361,7 +362,7 @@
 
 {#if chipMenu}
   {@const { agent, x, y } = chipMenu}
-  <div class="menu chip-menu" role="menu" aria-label={t('shell.chipsAll', { count: agent.chips?.length ?? 0 })} data-menu style:left="{x}px" style:top="{y}px">
+  <div class="menu chip-menu" role="menu" aria-label={t('shell.chipsAll', { count: agent.chips?.length ?? 0 })} data-menu use:inView={{ x, y }}>
     {#each agent.chips ?? [] as chip, i (i)}
       {@const url = chip.url}
       <button role="menuitem" disabled={!url} title={chip.title} onclick={() => url && (invoke('open_link', { url }), (chipMenu = null))}><ChipKey {chip} logo /><span class="title">{chip.title}</span></button>

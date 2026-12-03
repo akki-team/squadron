@@ -15,6 +15,7 @@ import { addRule, defaultsFor, projects, remove as drop, setCards, type Project 
 import { ask } from './asking.svelte'
 import { editable, matches, ruleFor, ruleLabel } from './rules'
 import { settings } from './settings.svelte'
+import { layout } from './layout.svelte'
 import { entriesOf } from './transcript'
 import { deliver, take } from './shells.svelte'
 import { missing, toolsFor } from './lean'
@@ -188,7 +189,8 @@ export function markUnread(id: string, value: boolean) {
 
 export function selected(project: string) {
   const list = ofProject(project)
-  return list.find((a) => a.id === agents.current[project]) ?? list[0]
+  const reviews = layout.agentTabs[project] === 'reviews'
+  return list.find((a) => a.id === agents.current[project]) ?? list.find((a) => !!a.review === reviews) ?? list[0]
 }
 
 captures.save = (agent, call, data) =>
