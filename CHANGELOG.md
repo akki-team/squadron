@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.78.0 · 2026-12-03
+
+### Interface
+- Squadron opens on a new splash: a coral marble hops along the loading steps, lands on the i of "powered by akki" and the app opens from it in a circle.
+- Settings › Theme has a native Coral theme: graphite backgrounds with a coral accent.
+- Settings › About shows who makes Squadron, with a button to the AKKI website.
+- Squadron's keyboard shortcuts, such as Ctrl+Space for the spotlight, now work while an extension panel or page has the focus.
+
 ## 0.77.0 · 2026-12-03
 
 ### Interface
