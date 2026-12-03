@@ -40,6 +40,26 @@ fn add() {
     show(next);
 }
 
+fn banner() -> Result<(), String> {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    let meeting = |tone: &str, at: u64| {
+        format!(
+            r#"{{"text":{{"en":"Sprint review","fr":"Revue de sprint"}},"detail":"Google Meet · 6 guests","tone":"{tone}","at":{at},"expires":{},"actions":[{{"id":"join","label":{{"en":"Join","fr":"Rejoindre"}},"url":"https://meet.google.com/"}}],"close":{{"en":"Ignore","fr":"Ignorer"}},"data":{{"meeting":"review"}}}}"#,
+            now + 2100
+        )
+    };
+    let (next, shown) = match host::state_get("banner").as_deref() {
+        None => (Some("info"), Some(meeting("info", now + 300))),
+        Some("info") => (Some("urgent"), Some(meeting("urgent", now))),
+        _ => (None, None),
+    };
+    host::set_banner(shown.as_deref())?;
+    host::state_set("banner", next);
+    Ok(())
+}
+
 fn draft_of(data: &str) -> String {
     let rest = &data[data.find(r#""draft":""#).map_or(data.len(), |at| at + 9)..];
     rest[..rest.find('"').unwrap_or(0)].to_string()
@@ -98,6 +118,7 @@ impl Extension for Hello {
             ("agent.done", Some(agent)) => {
                 host::notify("Hello", &format!("{} finished its turn.", agent.name))
             }
+            ("banner.action" | "banner.closed", _) => host::state_set("banner", None),
             ("new-agent.regenerate", _) => brief(&draft_of(&data), data.contains(r#""short""#)),
             ("new-agent.started", Some(agent)) => {
                 host::set_agent_chips(
@@ -119,6 +140,7 @@ impl Extension for Hello {
                 add();
                 Ok(())
             }
+            "banner" => banner(),
             "greet" => {
                 let agent = agent.ok_or("No agent to greet.")?;
                 let greeting = option("greeting").unwrap_or_else(|| "Hello".into());

@@ -6,6 +6,7 @@
   import AddProject from './lib/AddProject.svelte'
   import EmptyProjects from './lib/EmptyProjects.svelte'
   import Header from './lib/Header.svelte'
+import ExtensionBanners from './lib/ExtensionBanners.svelte'
   import ProjectView from './lib/ProjectView.svelte'
   import Settings from './lib/SettingsDialog.svelte'
   import Spotlight from './lib/Spotlight.svelte'
@@ -221,6 +222,7 @@ import './lib/extensionWindows.svelte'
 
 <div class="app">
   <Header onadd={() => (ui.adding = '')} />
+  <ExtensionBanners />
   {#if projects.usage && projects.page}
     {#key projects.page}<GlobalPage key={projects.page} />{/key}
   {:else if projects.overview}

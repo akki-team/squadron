@@ -19,6 +19,7 @@
   import { attempt, changelogOf, fromOf, named, nameOf, originOf, pendingOf, problemOf, updateOf, work } from './extension-pages.svelte'
   import { home } from './projects.svelte'
   import { saveSettings, settings } from './settings.svelte'
+  import { banners, setBannersOn } from './banners.svelte'
 
   let { target }: { target: string } = $props()
 
@@ -30,7 +31,8 @@
   const options = $derived(contributes?.settings?.options ?? [])
   const page = $derived(contributes?.settings?.page)
   const values = $derived(extensions.options[id] ?? {})
-  const empty = $derived(!contributes?.secrets?.length && !contributes?.accounts && cleanup === undefined && !options.length && !page)
+  const bannerRow = $derived(banners.callers.includes(id) || settings.banners_off.includes(id))
+  const empty = $derived(!contributes?.secrets?.length && !contributes?.accounts && cleanup === undefined && !options.length && !page && !bannerRow)
 
   const releases = $derived(e ? changelogOf(e) : [])
   let unfolded = $state<Record<string, boolean>>({})
@@ -366,7 +368,7 @@
       <p class="hint">{t('extensions.accountsHint')}</p>
     {/if}
 
-    {#if options.length || cleanup !== undefined}
+    {#if options.length || cleanup !== undefined || bannerRow}
       <h3>{t('extensions.options')}</h3>
       <div class="options">
         {#each options as o (o.id)}
@@ -394,6 +396,12 @@
             <option value="-1">{t('settings.extensionCleanupRule', { time: keepLabel(settings.artifacts_after_days) })}</option>
             {#each [30, 90, 365, 0] as days (days)}<option value={String(days)}>{keepLabel(days)}</option>{/each}
           </select>
+        </label>
+        {/if}
+        {#if bannerRow}
+        <label class="option">
+          <span class="label"><strong>{t('extensions.bannersOption')}</strong><small>{t('extensions.bannersOptionHint', { name: e ? nameOf(e) : id })}</small></span>
+          <input class="switch" type="checkbox" role="switch" checked={!settings.banners_off.includes(id)} onchange={(event) => setBannersOn(id, event.currentTarget.checked)} />
         </label>
         {/if}
       </div>
