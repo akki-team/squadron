@@ -34,7 +34,21 @@ export const vignetteOf = (key: string) => extensions.shown[key]?.vignette
 
 export const hiddenIn = (key: string, project: string | undefined) => !!projects.list.find((p) => p.path === project)?.items_hidden?.includes(key)
 
-export const extensionWaits = () => EXTENSION_SLOTS.flatMap((slot) => itemsOf(extensions.list, slot)).flatMap((item) => (extensions.shown[item.key]?.waiting ? [{ item, ...extensions.shown[item.key].waiting! }] : []))
+const WAITS_HIDDEN = 'squadron.waits-hidden'
+const waitsHidden: Record<string, string> = $state(JSON.parse(localStorage.getItem(WAITS_HIDDEN) ?? '{}'))
+const waitId = (w: Waiting) => `${w.count} ${w.detail}`
+
+export function hideWait(key: string) {
+  const w = extensions.shown[key]?.waiting
+  if (w) waitsHidden[key] = waitId(w)
+  localStorage.setItem(WAITS_HIDDEN, JSON.stringify(waitsHidden))
+}
+
+export const extensionWaits = () =>
+  EXTENSION_SLOTS.flatMap((slot) => itemsOf(extensions.list, slot)).flatMap((item) => {
+    const w = extensions.shown[item.key]?.waiting
+    return w && waitsHidden[item.key] !== waitId(w) ? [{ item, ...w }] : []
+  })
 
 export const waitCount = (project?: string) => extensionWaits().reduce((n, w) => n + (project === undefined || w.project === project ? w.count : 0), 0)
 
@@ -397,6 +411,10 @@ listen<{ extension: string; call: string; [key: string]: unknown }>('extensions-
     const key = `${p.extension}.${p.item}`
     const count = Number(p.count)
     extensions.shown[key] = { ...extensions.shown[key], waiting: count ? { count, detail: String(p.detail ?? ''), project: (p.project as string | null) ?? null } : null }
+    if (!count && key in waitsHidden) {
+      delete waitsHidden[key]
+      localStorage.setItem(WAITS_HIDDEN, JSON.stringify(waitsHidden))
+    }
   }
   if (p.call === 'set-vignette') {
     const key = `${p.extension}.${p.item}`

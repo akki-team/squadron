@@ -96,6 +96,7 @@ export default {
   pullsForYou: { one: '{count} pull request pour vous', other: '{count} pull requests pour vous' },
   fromExtensions: { one: '{count} d’une extension', other: '{count} des extensions' },
   pullCount: { one: '{count} pull request', other: '{count} pull requests' },
+  hideWait: 'Masquer jusqu’à la prochaine notification',
   showFinished: 'Afficher les agents terminés',
   columnState: 'État',
   columnAgent: 'Agent',
