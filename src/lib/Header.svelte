@@ -1,6 +1,7 @@
 <script lang="ts">
   import { getCurrentWindow } from '@tauri-apps/api/window'
   import { flip } from 'svelte/animate'
+  import { inView } from './clicks'
   import { calling, clock, ofProject, retire, unread, waiting as agentsWaiting, waitingAgents } from './agents.svelte'
   import { needsYou, pullWait } from './pulls.svelte'
   import { inBar, tabClosed } from './groups'
@@ -352,7 +353,7 @@
   </div>
 
   {#if context && target}
-    <div class="menu context" role="menu" aria-label={t('shell.actionsOf', { name: target.name })} data-menu style:left="{context.x}px" style:top="{context.y}px">
+    <div class="menu context" role="menu" aria-label={t('shell.actionsOf', { name: target.name })} data-menu use:inView={context}>
       <button role="menuitem" onclick={() => (editProject(target.path, { pinned: !target.pinned }), (context = null))}>
         <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 6 4 4H6l4-4zM12 14v6" /></svg>
         {target.pinned ? t('shell.unpinFromTabBar') : t('shell.pinToTabBar')}
