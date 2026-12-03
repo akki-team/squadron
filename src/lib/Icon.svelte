@@ -85,6 +85,8 @@
     <rect x="7" y="7" width="10" height="10" rx="1" />
   {:else if name === 'pin'}
     <path d="M9 4h6l-1 6 4 4H6l4-4zM12 14v6" />
+  {:else if name === 'close'}
+    <path d="M18 6 6 18M6 6l12 12" />
   {:else if name === 'grid'}
     <rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" />
   {:else if name === 'jump'}
