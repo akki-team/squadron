@@ -241,3 +241,5 @@ export function reachedBy(query: string, texts: string[]) {
   const all = texts.flatMap(words)
   return tokens.length > 0 && tokens[0].length > 1 && tokens.every((token) => reaches(all, token))
 }
+
+export const seek = (q: string, inWords = false) => new RegExp(`${inWords ? '(?<![\\p{L}\\p{N}])' : ''}(${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'iu')

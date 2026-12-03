@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chains, chats, match, projectsFor, projectsNamed, pullActs, pullsIn, pullsNamed, VERBS, verbsFor, verbsOf, waits, words, type Listed, type World } from './spotlight'
+import { chains, chats, match, projectsFor, projectsNamed, pullActs, pullsIn, pullsNamed, seek, VERBS, verbsFor, verbsOf, waits, words, type Listed, type World } from './spotlight'
 import type { Pull } from './pulls.svelte'
 import type { Project } from './projects.svelte'
 import type { Agent } from './stream'
@@ -159,5 +159,16 @@ describe('spotlight pull requests', () => {
     expect(pullActs('', { reviewer: true, approve: false, changes: false, merge: false }, title)).toEqual(['review', 'reviewer', 'host'])
     expect(pullActs('mer', all, title)).toEqual(['merge'])
     expect(pullActs('app', all, title)).toEqual(['approve'])
+  })
+})
+
+describe('seek', () => {
+  it('finds the query anywhere, or only at the start of a word', () => {
+    expect(seek('cal').test('local')).toBe(true)
+    expect(seek('cal', true).test('local')).toBe(false)
+    expect(seek('cal', true).test('Google Calendar')).toBe(true)
+    expect(seek('cal', true).test('google-calendar')).toBe(true)
+    expect('vocal, Calendar'.search(seek('cal', true))).toBe(7)
+    expect('a (b'.split(seek('(b', true))).toEqual(['a ', '(b', ''])
   })
 })
