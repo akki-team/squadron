@@ -1,5 +1,21 @@
 # Nouveautés
 
+## 0.77.0 · 2026-12-03
+
+### Interface
+- Ctrl+plus, Ctrl+moins et Ctrl+0 zooment toute l’interface, et Réglages › Thème propose une taille d’interface de 90 % à 150 %. La taille est gardée d’un lancement à l’autre.
+- Les menus contextuels restent à l’écran près des bords de la fenêtre.
+
+### Projets
+- Survoler un onglet de projet affiche un × qui le retire de la barre d’onglets.
+
+### Agents
+- Sélectionner plusieurs agents affiche sous la liste une barre avec Archiver (ou Désépingler) et les autres actions, et un clic droit ouvre le même menu de groupe.
+- Archiver l’agent ouvert ne bascule plus la liste sur Revues.
+
+### Extensions
+- API 1.27.0 : host::set-banner affiche une bannière d’extension sous l’en-tête, en bandeau ou en cartes, avec des actions, un ton urgent et un interrupteur par extension.
+
 ## 0.76.0 · 2026-12-03
 
 ### Conversation
