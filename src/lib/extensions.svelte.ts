@@ -126,6 +126,7 @@ export async function requestApproval(extension: Extension) {
 listen('extensions-changed', () => loadExtensions())
 
 listen<{ id: string; agent: string; tool: string; args: unknown }>('extensions-tool', async ({ payload: { id, agent, tool, args } }) => {
+  if (getCurrentWindow().label !== 'main') return
   const reply = (ok: boolean, text: string) => invoke('extensions_tool_reply', { id, ok, text })
   const found = toolsOf(extensions.list).find((t) => t.name === tool)
   const caller = find(agent)
