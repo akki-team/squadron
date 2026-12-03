@@ -29,5 +29,10 @@
     e.preventDefault()
     post({ squadron: 'open', url: a.href })
   })
+  addEventListener('keydown', (e) => {
+    if (!(e.ctrlKey || e.altKey || e.metaKey || /^F\d{1,2}$/.test(e.key))) return
+    const { key, ctrlKey, altKey, shiftKey, metaKey } = e
+    setTimeout(() => e.defaultPrevented || post({ squadron: 'key', key, ctrlKey, altKey, shiftKey, metaKey }))
+  })
   new ResizeObserver(() => post({ squadron: 'height', height: document.documentElement.scrollHeight })).observe(document.documentElement)
 })()

@@ -198,7 +198,7 @@ import './lib/extensionWindows.svelte'
     if (ui.customizing && event.key === 'Escape') return (ui.customizing = false)
     if (ui.projects && event.key === 'Escape' && !document.querySelector('dialog[open]')) return (ui.projects = false)
     const target = event.target as HTMLElement
-    if (target.closest?.('.xterm, .cm-editor')) return target.closest('.composer-field') ? extensionKeys(event) : undefined
+    if (target?.closest?.('.xterm, .cm-editor')) return target.closest('.composer-field') ? extensionKeys(event) : undefined
     const action = shortcut(event)
     if (!action) return extensionKeys(event)
     if (action !== 'quit' && document.querySelector('dialog[open]')) return
@@ -206,6 +206,14 @@ import './lib/extensionWindows.svelte'
     if (SCOPED.includes(action) && !inside) return
     if (action !== 'interrupt') event.preventDefault()
     run(action, { project: inside, agent: inside && selected(inside.path) })
+  }
+
+  function frameKeys(e: MessageEvent) {
+    const frame = document.activeElement
+    if (e.data?.squadron !== 'key' || !(frame instanceof HTMLIFrameElement) || frame.contentWindow !== e.source) return
+    const event = new KeyboardEvent('keydown', e.data)
+    const action = shortcut(event)
+    if (action && action !== 'quit' && action !== 'interrupt') shortcuts(event)
   }
 
   function extensionKeys(event: KeyboardEvent) {
@@ -218,7 +226,7 @@ import './lib/extensionWindows.svelte'
   }
 </script>
 
-<svelte:window onkeydown={shortcuts} onfocus={rescan} />
+<svelte:window onkeydown={shortcuts} onmessage={frameKeys} onfocus={rescan} />
 
 <div class="app">
   <Header onadd={() => (ui.adding = '')} />
