@@ -146,6 +146,8 @@ export default {
   fileCount: { one: '{count} file', other: '{count} files' },
   newCommitsSince: { one: '{count} new commit since your review', other: '{count} new commits since your review' },
   uncommittedFiles: { one: '{count} uncommitted file', other: '{count} uncommitted files' },
+  hiddenFiles: { one: '{count} more file not shown', other: '{count} more files not shown' },
+  untrackedFolder: 'Untracked folder with too many files to show them one by one.',
   editedBy: { one: '{count} edited by {agent}', other: '{count} edited by {agent}' },
   changesBy: 'Changes by {agent}',
   noGitRepository: 'No Git repository',

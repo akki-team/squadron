@@ -265,7 +265,9 @@
     void selected.edits
     const run = ++loads
     error = ''
-    const loading = git
+    const loading = path.endsWith('/')
+      ? Promise.resolve({ path, hunks: [], status: 'NEW', binary: false })
+      : git
       ? invoke<string>('git_patch', { project: folder, from: git.from, now: git.now, path }).then((text) => ({
           path,
           hunks: (parsePatch(text)[0]?.hunks ?? []) as Hunk[],
@@ -294,8 +296,9 @@
         ? view
         : null,
   )
-  const base = (path: string) => path.split('/').pop()!
-  const name = (path: string) => (files.filter((f) => base(f.path) === base(path)).length > 1 ? path.split('/').slice(-2).join('/') : base(path))
+  const base = (path: string) => /[^/]*\/?$/.exec(path)![0]
+  const bases = $derived(files.reduce((m, f) => m.set(base(f.path), (m.get(base(f.path)) ?? 0) + 1), new Map<string, number>()))
+  const name = (path: string) => (bases.get(base(path))! > 1 ? /([^/]*\/)?[^/]*\/?$/.exec(path)![0] : base(path))
 
   let commenting = $state<(Line & { path: string }) | null>(null)
   let note = $state('')
@@ -753,6 +756,7 @@
     {:else}
       {t('review.noGitRepository')}
     {/if}
+    {#if source?.hidden}· {t('review.hiddenFiles', { count: source.hidden })}{/if}
   {/snippet}
   {#snippet actions()}
     {#if merger && mergeState && settings.merge_review === 'header'}
@@ -1158,6 +1162,8 @@
             <p class="empty">{t('review.readingFile')}</p>
           {:else if shown.binary}
             <p class="empty">{t('review.binaryFile')}</p>
+          {:else if shown.path.endsWith('/')}
+            <p class="empty">{t('review.untrackedFolder')}</p>
           {:else if shown.hunks.length}
             <DiffView
               hunks={shown.hunks}

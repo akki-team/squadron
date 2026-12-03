@@ -7,7 +7,7 @@ export type Hunk = { oldStart: number; newStart: number; lines: string[] }
 
 export type Proposal = { ask: string; path: string; hunks: Hunk[] }
 
-export type Changes = { from: string; now: string; files: { path: string; status: string; add: number | null; del: number | null }[] }
+export type Changes = { from: string; now: string; files: { path: string; status: string; add: number | null; del: number | null }[]; hidden?: number }
 
 export type Row = { kind: 'head'; text: string; hunk: number } | { kind: 'add' | 'del' | 'same'; old?: number; new?: number; text: string }
 
