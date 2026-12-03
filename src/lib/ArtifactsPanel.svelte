@@ -19,7 +19,7 @@
   import BrowserNotes, { type Note, type Picked } from './BrowserNotes.svelte'
   import SidePanel from './SidePanel.svelte'
   import type { Agent, Comment } from './stream'
-  import { zoom } from './zoom'
+  import { zoom } from './zoom.svelte'
 
   let {
     agent,

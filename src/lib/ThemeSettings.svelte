@@ -4,6 +4,7 @@
   import { extensions } from './extensions.svelte'
   import { patchSettings, settings } from './settings.svelte'
   import ExtensionLogo from './ExtensionLogo.svelte'
+  import { SIZES, setZoom, zoom } from './zoom.svelte'
 
   const PREVIEW = ['bg-main', 'bg-sidebar', 'surface-1', 'text', 'accent']
   const root = [...document.styleSheets]
@@ -26,6 +27,7 @@
   const preview = (vars: Record<string, string>) => PREVIEW.map((name) => `--${name}: ${vars[name]}`).join('; ')
 
   let error = $state('')
+  const percent = $derived(new Intl.NumberFormat(locale(), { style: 'percent' }))
 
   async function choose(theme: string) {
     error = ''
@@ -63,7 +65,84 @@
 
 {#if error}<p class="bad" role="alert">{error}</p>{/if}
 
+<h3>{t('settings.themeSize')}</h3>
+<div class="options">
+  <div class="option">
+    <span class="label"><strong>{t('settings.interfaceSize')}</strong><small>{t('settings.interfaceSizeHint')}</small></span>
+    <div class="segments" role="group" aria-label={t('settings.interfaceSize')}>
+      {#each SIZES as size (size)}
+        <button aria-pressed={Math.abs(zoom() - size) < 0.001} onclick={() => setZoom(size)}>{percent.format(size)}</button>
+      {/each}
+    </div>
+  </div>
+</div>
+
 <style>
+  h3 {
+    margin: 6px 0 -8px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+  }
+
+  .options {
+    border-radius: 6px;
+    background: var(--surface-1);
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+
+  .option {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 52px;
+    padding: 8px 14px;
+  }
+
+  .option .label {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .option strong {
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .option small {
+    color: var(--text-dim);
+    font-size: 12px;
+  }
+
+  .segments {
+    flex: none;
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 4px;
+    background: var(--surface-2);
+  }
+
+  .segments button {
+    height: 24px;
+    padding: 0 10px;
+    border-radius: 3px;
+    color: var(--text-2);
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .segments button[aria-pressed='true'] {
+    background: var(--text);
+    color: var(--ink);
+    font-weight: 700;
+  }
+
   .help {
     margin: 0;
     color: var(--text-dim);

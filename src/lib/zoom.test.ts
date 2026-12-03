@@ -1,8 +1,9 @@
 import { expect, test, vi } from 'vitest'
 
 vi.mock('@tauri-apps/api/webview', () => ({ getCurrentWebview: () => ({ setZoom: async () => {} }) }))
+vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} })
 
-const { nextZoom } = await import('./zoom')
+const { nextZoom } = await import('./zoom.svelte')
 const key = (key: string, code = '', ctrlKey = true) => ({ key, code, ctrlKey, metaKey: false, altKey: false })
 
 test('steps the zoom with Ctrl and the plus, minus and zero keys', () => {

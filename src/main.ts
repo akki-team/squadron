@@ -3,7 +3,7 @@ import { mount } from 'svelte'
 import './app.css'
 import { locale } from './lib/i18n/index.svelte'
 import { links } from './lib/clicks'
-import { followZoom } from './lib/zoom'
+import { followZoom } from './lib/zoom.svelte'
 
 document.documentElement.lang = locale()
 
