@@ -3,6 +3,7 @@ import { mount } from 'svelte'
 import './app.css'
 import { locale } from './lib/i18n/index.svelte'
 import { links } from './lib/clicks'
+import { followZoom } from './lib/zoom'
 
 document.documentElement.lang = locale()
 
@@ -14,6 +15,7 @@ document.addEventListener('animationstart', (event) => {
 if (import.meta.env.DEV && !('__TAURI_INTERNALS__' in window)) await import('./dev/mock')
 addEventListener('click', links)
 addEventListener('auxclick', links)
+if ('__TAURI_INTERNALS__' in window) followZoom()
 
 const label = getCurrentWindow().label
 const { default: App } = await (label === 'board' ? import('./BoardWindow.svelte') : label.startsWith('file-') ? import('./FileWindow.svelte') : label.startsWith('artifacts-') ? import('./ArtifactsWindow.svelte') : label.startsWith('extension-') ? import('./ExtensionWindow.svelte') : import('./App.svelte'))
