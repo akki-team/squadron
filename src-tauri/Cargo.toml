@@ -3,6 +3,9 @@ name = "squadron"
 version = "0.77.0"
 edition = "2024"
 rust-version = "1.97"
+authors = ["AKKI"]
+license = "GPL-3.0-or-later"
+homepage = "https://www.akki.fr"
 
 [lib]
 name = "squadron_lib"

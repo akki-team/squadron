@@ -28,6 +28,13 @@
   },
   "bundle": {
     "active": true,
+    "publisher": "AKKI",
+    "copyright": "© 2026 AKKI · GPL-3.0",
+    "license": "GPL-3.0-or-later",
+    "licenseFile": "../LICENSE",
+    "homepage": "https://www.akki.fr",
+    "category": "DeveloperTool",
+    "shortDescription": "Several Claude Code agents per project, side by side",
     "targets": "all",
     "icon": [
       "icons/32x32.png",
