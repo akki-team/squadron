@@ -1,3 +1,4 @@
+import { CORAL } from './themes'
 import type { Key, Locale, Params } from './i18n/index.svelte'
 import { ACTIONS, type Action } from './shortcuts'
 import type { Slot } from './slots'
@@ -570,7 +571,7 @@ export const updatesOf = (list: Extension[], entries: CatalogEntry[], origins: R
 
 export const themesOf = (extensions: Extension[]) => active(extensions).filter((m) => Object.keys(m.manifest.contributes?.theme ?? {}).length || m.manifest.contributes?.overlay)
 
-export const themeOf = (extensions: Extension[], id: string) => themesOf(extensions).find((m) => m.id === id)?.manifest.contributes?.theme ?? {}
+export const themeOf = (extensions: Extension[], id: string) => (id === 'coral' ? CORAL : (themesOf(extensions).find((m) => m.id === id)?.manifest.contributes?.theme ?? {}))
 
 export const overlayOf = (extensions: Extension[], id: string): Overlay | null => {
   const overlay = themesOf(extensions).find((m) => m.id === id)?.manifest.contributes?.overlay

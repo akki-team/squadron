@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte'
   import { getVersion } from '@tauri-apps/api/app'
+  import { invoke } from '@tauri-apps/api/core'
+  import AkkiLogo from './AkkiLogo.svelte'
   import { ui } from './actions.svelte'
   import Icon from './Icon.svelte'
   import Markdown from './Markdown.svelte'
@@ -69,6 +71,15 @@
   </div>
 </section>
 
+<section class="maker">
+  <h3>{t('settings.madeBy')}</h3>
+  <div class="block">
+    <span class="logo"><AkkiLogo height={22} /></span>
+    <span class="text"><strong>{t('settings.madeByTitle')}</strong><small>{t('settings.madeByText')}</small></span>
+    <button class="btn btn-ghost" onclick={() => invoke('open_link', { url: 'https://www.akki.fr' }).catch(() => {})}><Icon name="external" size={14} />akki.fr</button>
+  </div>
+</section>
+
 <style>
   .head {
     display: flex;
@@ -118,8 +129,52 @@
     padding: 0 12px;
   }
 
-  .news {
+  .news,
+  .maker {
     margin-top: 28px;
+  }
+
+  .maker .block {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 16px;
+  }
+
+  .maker .logo {
+    width: 56px;
+    height: 56px;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    background: var(--surface-3);
+    color: var(--text-strong);
+  }
+
+  .maker .logo :global(svg) {
+    transform: translateY(-2px);
+  }
+
+  .maker .text {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .maker .text strong {
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .maker .text small {
+    font-size: 12px;
+  }
+
+  .maker .btn-ghost {
+    gap: 6px;
   }
 
   h3 {

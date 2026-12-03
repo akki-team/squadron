@@ -5,6 +5,7 @@
   import { patchSettings, settings } from './settings.svelte'
   import ExtensionLogo from './ExtensionLogo.svelte'
   import { SIZES, setZoom, zoom } from './zoom.svelte'
+  import { CORAL } from './themes'
 
   const PREVIEW = ['bg-main', 'bg-sidebar', 'surface-1', 'text', 'accent']
   const root = [...document.styleSheets]
@@ -19,9 +20,10 @@
   const cuivre: Record<string, string> = Object.fromEntries(PREVIEW.map((name) => [name, root?.style.getPropertyValue(`--${name}`).trim() ?? '']))
 
   const themes = $derived(themesOf(extensions.list))
-  const chosen = $derived(themes.some((m) => m.id === settings.theme) ? settings.theme : '')
+  const chosen = $derived(settings.theme === 'coral' || themes.some((m) => m.id === settings.theme) ? settings.theme : '')
   const cards = $derived([
     { id: '', name: 'Cuivre', vars: cuivre, extension: null },
+    { id: 'coral', name: t('settings.themeCoral'), vars: { ...cuivre, ...CORAL }, extension: null },
     ...themes.map((m) => ({ id: m.id, name: text(m.manifest.name, locale()), vars: { ...cuivre, ...m.manifest.contributes?.theme }, extension: m })),
   ])
   const preview = (vars: Record<string, string>) => PREVIEW.map((name) => `--${name}: ${vars[name]}`).join('; ')
@@ -55,6 +57,8 @@
       <span class="from">
         {#if card.extension}
           <ExtensionLogo id={card.extension.id} name={card.name} logo={card.extension.logo} size={16} />{t('settings.themeExtension')}
+        {:else if card.id}
+          {t('settings.themeNative')}
         {:else}
           {t('settings.themeDefault')}
         {/if}
