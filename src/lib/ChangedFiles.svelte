@@ -8,7 +8,7 @@
   export function tree(files: TreeFile[]): Node {
     const root: Node = { name: '', path: '', dirs: [], files: [] }
     for (const file of files) {
-      const parts = file.path.split('/')
+      const parts = file.path.replace(/\/$/, '').split('/')
       let node = root
       for (let i = 0; i < parts.length - 1; i++) {
         const path = parts.slice(0, i + 1).join('/')
@@ -64,6 +64,7 @@
     if (current) list?.querySelector('.note[aria-current="true"]')?.scrollIntoView({ block: 'nearest' })
   })
 
+  const label = (path: string) => /[^/]*\/?$/.exec(path)![0]
   const toggle = (path: string) => (closed = closed.includes(path) ? closed.filter((p) => p !== path) : [...closed, path])
 </script>
 
@@ -91,7 +92,7 @@
   {/each}
   {#each node.files as file (file.path)}
     <button class="file" class:other={file.other} class:viewed={file.viewed} style:--depth={depth} aria-current={file.path === selected ? 'true' : undefined} title={file.path} onclick={() => onpick(file.path)}>
-      <span class="name">{file.path.split('/').pop()}</span>
+      <span class="name">{label(file.path)}</span>
       {#if file.viewed}
         <svg class="seen" width="11" height="11" viewBox="0 0 24 24" aria-label={t('review.viewed')}><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
       {/if}

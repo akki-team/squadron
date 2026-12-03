@@ -1183,7 +1183,9 @@ mockIPC(
             { path: 'src/Segmentation/ChannelSegmentResolver.php', status: 'M', add: 6, del: 2 },
             { path: 'tests/ResolverTest.php', status: 'A', add: 4, del: 0 },
             { path: 'src/Legacy/OldResolver.php', status: 'D', add: 0, del: 12 },
+            { path: 'storage/exports/', status: 'A', add: null, del: null },
           ],
+          hidden: 3,
         }
       case 'branch_changes':
         if (a.project.includes('nova')) throw 'not a git repository'

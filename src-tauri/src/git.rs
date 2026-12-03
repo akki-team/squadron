@@ -5,6 +5,8 @@ use std::process::Command;
 const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 const WALK_LIMIT: usize = 20_000;
 const GREP_LIMIT: usize = 500;
+const FOLDER_LIMIT: usize = 200;
+const CHANGES_LIMIT: usize = 1000;
 const WALK_SKIPPED: [&str; 9] = [
     "node_modules",
     "vendor",
@@ -37,6 +39,7 @@ pub struct Changes {
     pub from: String,
     pub now: String,
     pub files: Vec<Change>,
+    pub hidden: usize,
 }
 
 fn git(dir: &Path) -> Command {
@@ -167,15 +170,75 @@ pub fn is_rev(rev: &str) -> bool {
     rev == "HEAD" || (matches!(rev.len(), 40 | 64) && rev.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 
-pub fn snapshot(dir: &Path) -> Result<String, String> {
+fn untracked(dir: &Path) -> Result<(Vec<String>, Vec<String>), String> {
+    let list = |more: &[&str]| {
+        run(git(dir)
+            .args(["ls-files", "-z", "--others", "--exclude-standard"])
+            .args(more))
+    };
+    let folders = list(&["--directory"])?;
+    let mut counts: std::collections::HashMap<&str, usize> = folders
+        .split('\0')
+        .filter(|p| p.ends_with('/'))
+        .map(|p| (p, 0))
+        .collect();
+    if counts.is_empty() {
+        return Ok((Vec::new(), Vec::new()));
+    }
+    let files = list(&[])?;
+    let owners: Vec<_> = files
+        .split('\0')
+        .filter(|f| !f.is_empty())
+        .map(|f| {
+            let folder = f
+                .match_indices('/')
+                .map(|(i, _)| &f[..=i])
+                .find(|p| counts.contains_key(p));
+            (f, folder)
+        })
+        .collect();
+    for folder in owners.iter().filter_map(|(_, folder)| *folder) {
+        *counts.get_mut(folder).unwrap() += 1;
+    }
+    let big = |folder: &Option<&str>| folder.is_some_and(|f| counts[f] > FOLDER_LIMIT);
+    let kept = owners
+        .iter()
+        .filter(|(_, folder)| !big(folder))
+        .map(|(file, _)| file.to_string())
+        .collect();
+    let mut skipped: Vec<String> = counts
+        .iter()
+        .filter(|(_, n)| **n > FOLDER_LIMIT)
+        .map(|(f, _)| f.to_string())
+        .collect();
+    skipped.sort();
+    Ok((skipped, kept))
+}
+
+pub fn snapshot(dir: &Path) -> Result<(String, Vec<String>), String> {
     let index = run(git(dir).args(["rev-parse", "--path-format=absolute", "--git-path", "index"]))?;
-    let temp =
-        std::env::temp_dir().join(format!("squadron-index-{}", uuid::Uuid::new_v4().simple()));
+    let (skipped, kept) = untracked(dir)?;
+    let id = uuid::Uuid::new_v4().simple();
+    let temp = std::env::temp_dir().join(format!("squadron-index-{id}"));
+    let paths = std::env::temp_dir().join(format!("squadron-paths-{id}"));
     let _ = std::fs::copy(index.trim(), &temp);
-    let tree = run(git(dir).env("GIT_INDEX_FILE", &temp).args(["add", "-A"]))
-        .and_then(|_| run(git(dir).env("GIT_INDEX_FILE", &temp).arg("write-tree")));
+    let add = |args: &[&str]| run(git(dir).env("GIT_INDEX_FILE", &temp).args(args));
+    let tree = if skipped.is_empty() {
+        add(&["add", "-A"])
+    } else {
+        std::fs::write(&paths, kept.join("\0")).map_err(|e| e.to_string())?;
+        let from = format!("--pathspec-from-file={}", paths.display());
+        add(&["add", "-u"]).and_then(|_| {
+            if kept.is_empty() {
+                return Ok(String::new());
+            }
+            add(&["add", &from, "--pathspec-file-nul"])
+        })
+    }
+    .and_then(|_| add(&["write-tree"]));
     let _ = std::fs::remove_file(&temp);
-    Ok(tree?.trim().to_string())
+    let _ = std::fs::remove_file(&paths);
+    Ok((tree?.trim().to_string(), skipped))
 }
 
 fn head(dir: &Path) -> String {
@@ -196,7 +259,8 @@ fn diff(dir: &Path, args: &[&str]) -> Result<String, String> {
 }
 
 pub fn changes(dir: &Path) -> Result<Changes, String> {
-    between(dir, head(dir), snapshot(dir)?)
+    let (now, skipped) = snapshot(dir)?;
+    between(dir, head(dir), now, skipped)
 }
 
 #[derive(Serialize)]
@@ -259,7 +323,10 @@ pub fn branch_changes(dir: &Path) -> Result<Branched, String> {
         .and_then(|n| n.trim().parse().ok())
         .unwrap_or(0);
     Ok(Branched {
-        changes: between(dir, from, snapshot(dir)?)?,
+        changes: {
+            let (now, skipped) = snapshot(dir)?;
+            between(dir, from, now, skipped)?
+        },
         base: base.trim_start_matches("origin/").to_string(),
         commits,
     })
@@ -376,7 +443,7 @@ pub fn pull_changes(
         .and_then(|n| n.trim().parse().ok())
         .unwrap_or(0);
     Ok(Pulled {
-        changes: between(dir, from, head)?,
+        changes: between(dir, from, head, Vec::new())?,
         ahead,
         added,
     })
@@ -548,7 +615,7 @@ pub fn restore_review_checkout(project: &Path, into: &Path, head: &str) -> Resul
     Ok(())
 }
 
-fn between(dir: &Path, from: String, now: String) -> Result<Changes, String> {
+fn between(dir: &Path, from: String, now: String, folders: Vec<String>) -> Result<Changes, String> {
     let names = diff(dir, &["--name-status", "-z", &from, &now])?;
     let stats = diff(dir, &["--numstat", "-z", &from, &now])?;
     let mut counts = std::collections::HashMap::new();
@@ -560,20 +627,37 @@ fn between(dir: &Path, from: String, now: String) -> Result<Changes, String> {
         counts.insert(path, (add.parse().ok(), del.parse().ok()));
     }
     let fields: Vec<&str> = names.split('\0').collect();
-    let files = fields
-        .chunks(2)
-        .filter(|pair| pair.len() == 2 && !pair[1].is_empty())
-        .map(|pair| {
-            let (add, del) = counts.get(pair[1]).copied().unwrap_or((None, None));
-            Change {
-                path: pair[1].to_string(),
-                status: pair[0].chars().take(1).collect(),
-                add,
-                del,
-            }
+    let mut files: Vec<Change> = folders
+        .into_iter()
+        .map(|path| Change {
+            path,
+            status: "A".into(),
+            add: None,
+            del: None,
         })
         .collect();
-    Ok(Changes { from, now, files })
+    files.extend(
+        fields
+            .chunks(2)
+            .filter(|pair| pair.len() == 2 && !pair[1].is_empty())
+            .map(|pair| {
+                let (add, del) = counts.get(pair[1]).copied().unwrap_or((None, None));
+                Change {
+                    path: pair[1].to_string(),
+                    status: pair[0].chars().take(1).collect(),
+                    add,
+                    del,
+                }
+            }),
+    );
+    let hidden = files.len().saturating_sub(CHANGES_LIMIT);
+    files.truncate(CHANGES_LIMIT);
+    Ok(Changes {
+        from,
+        now,
+        files,
+        hidden,
+    })
 }
 
 pub fn show(dir: &Path, rev: &str, path: &str) -> Result<Option<String>, String> {
@@ -868,7 +952,7 @@ mod tests {
         fs::write(dir.join(".gitignore"), "cache/\n").unwrap();
         sh(&["add", "-A"]);
         sh(&["-c", "commit.gpgsign=false", "commit", "-qnm", "init"]);
-        let base = snapshot(&dir).unwrap();
+        let (base, _) = snapshot(&dir).unwrap();
         assert!(is_rev(&base));
 
         fs::write(dir.join("committed.txt"), "done\n").unwrap();
@@ -919,6 +1003,56 @@ mod tests {
         assert_eq!(sub.files[0].path, "a.php");
         assert!(patch(&dir, "--output=/tmp/x", &found.now, "a").is_err());
         assert!(snapshot(&std::env::temp_dir().join("squadron-not-a-repo")).is_err());
+    }
+
+    #[test]
+    fn a_big_untracked_folder_comes_back_as_one_entry_and_the_list_is_capped() {
+        let dir = std::env::temp_dir().join("squadron-git-big-untracked");
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("big/deep")).unwrap();
+        fs::create_dir_all(dir.join("small")).unwrap();
+        let sh = |args: &[&str]| run(git(&dir).args(args)).unwrap();
+        sh(&["init", "-q"]);
+        fs::write(dir.join("kept.txt"), "one\n").unwrap();
+        sh(&["add", "-A"]);
+        sh(&[
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t",
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "-qnm",
+            "init",
+        ]);
+        fs::write(dir.join("kept.txt"), "two\n").unwrap();
+        fs::write(dir.join("small/a.txt"), "a\n").unwrap();
+        for i in 0..=FOLDER_LIMIT {
+            fs::write(dir.join(format!("big/deep/f{i}")), "x").unwrap();
+        }
+        let found = changes(&dir).unwrap();
+        let summary: Vec<_> = found
+            .files
+            .iter()
+            .map(|c| (c.path.as_str(), c.status.as_str()))
+            .collect();
+        assert_eq!(
+            summary,
+            [("big/", "A"), ("kept.txt", "M"), ("small/a.txt", "A")]
+        );
+        assert_eq!(found.hidden, 0);
+
+        fs::remove_dir_all(dir.join("big")).unwrap();
+        for i in 2..CHANGES_LIMIT {
+            fs::write(dir.join(format!("f{i}")), "x").unwrap();
+        }
+        let full = changes(&dir).unwrap();
+        assert_eq!((full.files.len(), full.hidden), (CHANGES_LIMIT, 0));
+        fs::write(dir.join("f-last"), "x").unwrap();
+        let capped = changes(&dir).unwrap();
+        assert_eq!((capped.files.len(), capped.hidden), (CHANGES_LIMIT, 1));
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
