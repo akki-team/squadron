@@ -10,7 +10,7 @@
   import { activity, blank, type Agent } from './stream'
   import { t } from './i18n/index.svelte'
   import Trans from './Trans.svelte'
-  import { extensionWaits, runItem, waitCount } from './extensions.svelte'
+  import { extensionWaits, hideWait, runItem, waitCount } from './extensions.svelte'
   import { labelOf } from './layout-slots.svelte'
   import { brand } from './extension-pages.svelte'
   import ExtensionLogo from './ExtensionLogo.svelte'
@@ -95,6 +95,7 @@
             >
             {#if project}<span class="name meta"><span class="square" aria-hidden="true" style:background={project.color}></span>{project.name}</span>{/if}
             <button class="action" onclick={() => (project && open(project.path), runItem(wait.item, { project: project ?? projects.list.find((p) => p.path === projects.current), agent: project && selected(project.path) }))}>{t('common.open')}</button>
+            <button class="hide" title={t('shell.hideWait')} aria-label={t('shell.hideWait')} onclick={() => hideWait(wait.item.key)}>×</button>
           </li>
         {/each}
       </ul>
@@ -489,5 +490,19 @@
 
   .waits .name {
     font-weight: 400;
+  }
+
+  .waits .hide {
+    width: 28px;
+    height: 30px;
+    padding: 0;
+    border-radius: 4px;
+    font-size: 15px;
+    color: var(--text-dim);
+  }
+
+  .waits .hide:hover {
+    background: var(--surface-4);
+    color: var(--text);
   }
 </style>
