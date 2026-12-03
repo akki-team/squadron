@@ -260,6 +260,17 @@
         <span class="dot" aria-hidden="true"></span>
         {project.name}
         {@render marks(project)}
+        <span
+          class="close"
+          role="button"
+          tabindex="-1"
+          data-keep
+          aria-label={t('shell.removeNamedFromTabBar', { name: project.name })}
+          title={t('shell.removeFromTabBar')}
+          onclick={(e) => (e.stopPropagation(), removeTab(project.path))}
+          onkeydown={(e) => e.key === 'Enter' && (e.stopPropagation(), removeTab(project.path))}
+          ><svg width="8" height="8" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" /></svg></span
+        >
       </button>
     {/each}
     {#if hidden.length}
@@ -683,6 +694,45 @@
     border-radius: 4px;
     color: var(--text-muted);
     white-space: nowrap;
+  }
+
+  .tab[data-item] {
+    position: relative;
+  }
+
+  .close {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    width: 16px;
+    height: 16px;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--surface-5);
+    box-shadow: 0 0 0 2px var(--bg-tabs);
+    color: var(--text-dim);
+  }
+
+  .close svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+  }
+
+  .tab:hover .close {
+    display: inline-flex;
+  }
+
+  .tab:global(.dragging) .close {
+    display: none;
+  }
+
+  .close:hover {
+    background: var(--err);
+    color: var(--err-ink);
   }
 
   .tab:global(.dragging) {

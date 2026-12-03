@@ -44,7 +44,8 @@
     editing = ''
   }
 
-  let menu = $state<{ agent: Agent; x: number; y: number } | null>(null)
+  let menu = $state<{ agent: Agent; x: number; y: number; group?: boolean } | null>(null)
+  let more = $state(false)
   let chipMenu = $state<{ agent: Agent; x: number; y: number } | null>(null)
 
   function openChips(agent: Agent, anchor: HTMLElement) {
@@ -54,7 +55,8 @@
 
   function open(agent: Agent, event: MouseEvent) {
     event.preventDefault()
-    menu = { agent, x: event.clientX, y: event.clientY }
+    more = false
+    menu = { agent, x: event.clientX, y: event.clientY, group: chosen.length > 1 && chosen.includes(agent.id) }
   }
 
   function act(action: (id: string) => unknown) {
@@ -176,12 +178,16 @@
   }
 
   async function bulk(action: (id: string) => unknown) {
+    menu = null
+    more = false
     const done = Promise.all(picked.map((a) => action(a.id)))
     chosen = []
     await done
   }
 
   async function eraseAll() {
+    menu = null
+    more = false
     const names = picked.map((a) => a.name)
     const sure = await ask(t('shell.deleteAgentsAsk', { count: names.length, names: join(names) }), {
       title: t('shell.deleteAgentsTitle', { count: names.length }),
@@ -345,11 +351,37 @@
 {/snippet}
 
 <svelte:window
-  onclick={(e) => !(e.target as HTMLElement).closest('[data-menu]') && ((menu = null), (chipMenu = null), (sorting = false))}
-  onkeydown={(e) => e.key === 'Escape' && ((menu = null), (chipMenu = null), (sorting = false))}
+  onclick={(e) => !(e.target as HTMLElement).closest('[data-menu]') && ((menu = null), (chipMenu = null), (sorting = false), (more = false))}
+  onkeydown={(e) => {
+    if (e.key !== 'Escape') return
+    if (!menu && !chipMenu && !sorting && !more) chosen = []
+    menu = chipMenu = null
+    sorting = more = false
+  }}
 />
 
-{#if menu}
+{#snippet groupItems(main: boolean)}
+  {@const anyPinned = picked.some((a) => a.pinned)}
+  {@const readAll = picked.some((a) => a.unread)}
+  {#if main || !anyPinned}
+    <button role="menuitem" onclick={() => bulk((id) => pin(id, !anyPinned))}><Icon name="pin" />{anyPinned ? t('shell.unpin') : t('shell.pinToTop')}</button>
+  {/if}
+  <button role="menuitem" onclick={() => bulk((id) => markUnread(id, !readAll))}><Icon name={readAll ? 'check' : 'eye'} />{readAll ? t('shell.markRead') : t('shell.markUnread')}</button>
+  <span class="sep" aria-hidden="true"></span>
+  {#if main || anyPinned}
+    <button role="menuitem" onclick={() => bulk((id) => archive(id))}><Icon name="archive" />{t('shell.archiveConversations', { count: picked.length })}</button>
+  {/if}
+  <button role="menuitem" class="danger" onclick={eraseAll}><Icon name="trash" />{t('shell.deleteAgentsEllipsis', { count: picked.length })}</button>
+{/snippet}
+
+{#if menu?.group}
+  <div class="menu group" role="menu" aria-label={t('shell.selectedCount', { count: picked.length })} data-menu use:inView={menu}>
+    <span class="title">{t('shell.selectedCount', { count: picked.length })}</span>
+    {@render groupItems(true)}
+    <span class="sep" aria-hidden="true"></span>
+    <button role="menuitem" onclick={() => ((chosen = []), (menu = null))}><Icon name="close" />{t('shell.clearSelection')}<kbd>Esc</kbd></button>
+  </div>
+{:else if menu}
   {@const agent = menu.agent}
   <div class="menu" role="menu" aria-label={t('shell.actionsOf', { name: agent.name })} data-menu use:inView={menu}>
     <button role="menuitem" onclick={() => ((pinned) => act((id) => pin(id, pinned)))(!agent.pinned)}>{agent.pinned ? t('shell.unpin') : t('shell.pinToTop')}</button>
@@ -523,13 +555,23 @@
   {#if picked.length}
     {@const pinAll = picked.some((a) => !a.pinned)}
     {@const readAll = picked.some((a) => a.unread)}
-    <div class="bulk" role="toolbar" aria-label={t('shell.bulkActions')}>
-      <span class="selection">{t('shell.selectedCount', { count: picked.length })}</span>
-      <button onclick={() => ((value) => bulk((id) => pin(id, value)))(pinAll)}>{pinAll ? t('shell.pinToTop') : t('shell.unpin')}</button>
-      <button onclick={() => ((value) => bulk((id) => markUnread(id, value)))(!readAll)}>{readAll ? t('shell.markRead') : t('shell.markUnread')}</button>
-      <button onclick={() => bulk((id) => archive(id))}>{t('common.archive')}</button>
-      <button class="danger" onclick={eraseAll}>{t('common.deleteEllipsis')}</button>
-      <button class="clear" aria-label={t('shell.clearSelection')} title={t('shell.clearSelection')} onclick={() => (chosen = [])}>×</button>
+    {@const anyPinned = picked.some((a) => a.pinned)}
+    <div class="bulk" role="toolbar" aria-label={t('shell.bulkActions')} data-menu>
+      <span class="tally"><b>{picked.length}</b>{t('shell.selectedLabel', { count: picked.length })}</span>
+      <span class="split">
+        {#if anyPinned}
+          <button class="main" onclick={() => bulk((id) => pin(id, false))}><Icon name="pin" />{t('shell.unpin')}</button>
+        {:else}
+          <button class="main" onclick={() => bulk((id) => archive(id))}><Icon name="archive" />{t('common.archive')}</button>
+        {/if}
+        <button class="more" aria-label={t('agent.moreActions')} title={t('agent.moreActions')} aria-haspopup="menu" aria-expanded={more} onclick={() => ((menu = null), (more = !more))}><Icon name="chevron" /></button>
+      </span>
+      <button class="clear" aria-label={t('shell.clearSelection')} title={t('shell.clearSelection')} onclick={() => ((chosen = []), (more = false))}><Icon name="close" /></button>
+      {#if more}
+        <div class="menu drop" role="menu" aria-label={t('agent.moreActions')}>
+          {@render groupItems(false)}
+        </div>
+      {/if}
     </div>
   {/if}
 </aside>
@@ -807,45 +849,148 @@
   }
 
   .bulk {
+    position: relative;
     flex: none;
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
-    gap: 4px;
+    gap: 8px;
     margin: 8px 0 0;
-    padding: 6px 8px;
+    padding: 6px 6px 6px 10px;
     border-radius: 6px;
     background: var(--surface-2);
     box-shadow: inset 0 0 0 1px var(--border-strong);
   }
 
-  .bulk .selection {
-    flex: 1 0 100%;
-    padding: 0 2px 2px;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--text-dim);
-  }
-
-  .bulk button {
-    height: 26px;
-    padding: 0 8px;
-    border-radius: 4px;
+  .bulk .tally {
+    margin-right: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-strong);
+  }
+
+  .bulk .tally b {
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    background: var(--text);
+    color: var(--ink);
+    font-size: 11.5px;
+    font-weight: 700;
+  }
+
+  .bulk .split {
+    display: inline-flex;
+    height: 32px;
+    border-radius: 4px;
+    background: var(--surface-3);
+    box-shadow: inset 0 0 0 1px var(--border-strong);
+  }
+
+  .bulk .split button {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
     color: var(--text-2);
+    font-weight: 500;
   }
 
-  .bulk button:hover {
+  .bulk .split button:hover,
+  .bulk .more[aria-expanded='true'] {
     background: var(--surface-4);
-    color: var(--text);
+    color: var(--text-strong);
   }
 
-  .bulk .danger {
-    color: var(--err-text);
+  .bulk .main {
+    padding: 0 10px;
+    border-radius: 4px 0 0 4px;
+  }
+
+  .bulk .more {
+    width: 28px;
+    justify-content: center;
+    border-radius: 0 4px 4px 0;
+    box-shadow: inset 1px 0 0 var(--border-strong);
+  }
+
+  .bulk .more :global(svg) {
+    rotate: 180deg;
+    opacity: 0.7;
   }
 
   .bulk .clear {
+    width: 32px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    color: var(--text-dim);
+  }
+
+  .bulk .clear:hover {
+    background: var(--surface-5);
+    color: var(--text-strong);
+  }
+
+  .menu.drop {
+    position: absolute;
+    right: 6px;
+    bottom: calc(100% + 4px);
+    width: 228px;
+  }
+
+  .menu.group {
+    width: 232px;
+  }
+
+  .menu.group button,
+  .menu.drop button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--text-2);
+  }
+
+  .menu.group button:hover,
+  .menu.drop button:hover {
+    color: var(--text-strong);
+  }
+
+  .menu.group :global(svg),
+  .menu.drop :global(svg) {
+    color: var(--text-dim);
+  }
+
+  .menu .danger :global(svg) {
+    color: var(--err-text);
+  }
+
+  .menu .title {
+    padding: 4px 10px 6px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+  }
+
+  .menu .sep {
+    height: 1px;
+    margin: 4px 6px;
+    background: var(--border-strong);
+  }
+
+  .menu kbd {
     margin-left: auto;
+    font: 11px var(--mono);
+    color: var(--text-faint);
   }
 
   .agent.fresh {
