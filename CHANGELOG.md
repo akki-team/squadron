@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.77.0 · 2026-12-03
+
+### Interface
+- Ctrl+plus, Ctrl+minus and Ctrl+0 zoom the whole interface, and Settings › Theme has an Interface size choice from 90 % to 150 %. The size is kept across restarts.
+- Context menus stay on screen near the window edges.
+
+### Projects
+- Hovering a project tab shows a × that removes it from the tab bar.
+
+### Agents
+- Selecting several agents shows a bar under the list with Archive (or Unpin) and the other actions, and a right-click opens the same group menu.
+- Archiving the open agent no longer switches the list to Reviews.
+
+### Extensions
+- API 1.27.0: host::set-banner shows an extension's banner under the header, as a strip or as cards, with actions, an urgent tone and a switch per extension.
+
 ## 0.76.0 · 2026-12-03
 
 ### Conversation
