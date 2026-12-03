@@ -10,6 +10,7 @@ import { draftClosed, drafts } from './drafts.svelte'
 import { parseChips, parseDraft, withChips } from './newAgentDraft'
 import { editProject, ordered, projects } from './projects.svelte'
 import { isDemo } from './demoId'
+import { answerBanner } from './banners.svelte'
 import { ask, message } from './asking.svelte'
 import { notify, type Target } from './notify.svelte'
 import { errorText, locale, t } from './i18n/index.svelte'
@@ -423,6 +424,7 @@ listen<{ extension: string; call: string; [key: string]: unknown }>('extensions-
   }
   if ((p.call === 'agents' || p.call === 'project-tabs' || p.call === 'archive-agent') && getCurrentWindow().label === 'main') answerHost(String(p.reply), p.call, String(p.agent))
   if ((p.call === 'set-project-item-hidden' || p.call === 'item-hidden-projects') && getCurrentWindow().label === 'main') answerHidden(String(p.reply), p.call, p.extension, String(p.item), String(p.project), p.hidden === true)
+  if (p.call === 'set-banner' && getCurrentWindow().label === 'main') answerBanner(String(p.reply), p.extension, (p.banner as Parameters<typeof answerBanner>[2]) ?? null)
   if (p.call === 'insert-prompt' && String(p.agent) !== shownAgent()) console.warn(`${p.extension}: insert-prompt only reaches the agent on screen`)
   if (p.call === 'insert-prompt' && find(String(p.agent)) && String(p.agent) === shownAgent()) pointed[String(p.agent)] = [...(pointed[String(p.agent)] ?? []), String(p.text)]
   if (p.call === 'open-in-editor' && getCurrentWindow().label === 'main') openInEditor(p.extension, String(p.agent), String(p.path), (p.line as number | null) ?? undefined)

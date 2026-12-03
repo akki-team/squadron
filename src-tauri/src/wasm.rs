@@ -56,6 +56,7 @@ const MAX_TOOL_FILES: u64 = 20 << 20;
 const MAX_VIGNETTE: usize = 16 << 10;
 const MAX_DETAIL: usize = 60;
 const MAX_CLICK_DATA: usize = 4 << 10;
+const BANNER_ACTIONS: usize = 3;
 const TOOL_FILES: usize = 8;
 const AUTHORIZE: Duration = Duration::from_secs(300);
 const POLLED: [&str; 3] = ["lists", "runs", "pull"];
@@ -280,6 +281,95 @@ enum Job {
     Allow(Vec<String>, Vec<String>),
     Timer,
     Fed,
+}
+
+fn banner_text(value: &Value, field: &str, max: usize) -> Result<(), String> {
+    let texts: Vec<&str> = match value {
+        Value::String(text) => vec![text],
+        Value::Object(map) if !map.is_empty() => map.values().filter_map(Value::as_str).collect(),
+        _ => vec![],
+    };
+    if texts.is_empty() || texts.len() != value.as_object().map_or(1, |m| m.len()) {
+        return Err(format!(
+            "The {field} of a banner is a string or {{ \"en\": …, \"fr\": … }}."
+        ));
+    }
+    if texts.iter().any(|t| t.trim().is_empty()) {
+        return Err(format!("The {field} of a banner is empty."));
+    }
+    if texts.iter().any(|t| t.chars().count() > max) {
+        return Err(format!(
+            "The {field} of a banner is {max} characters at most."
+        ));
+    }
+    Ok(())
+}
+
+fn check_banner(banner: &str) -> Result<Value, String> {
+    let value: Value =
+        serde_json::from_str(banner).map_err(|e| format!("The banner is not JSON: {e}"))?;
+    let Some(fields) = value.as_object() else {
+        return Err("The banner is a JSON object.".into());
+    };
+    banner_text(fields.get("text").unwrap_or(&Value::Null), "text", 80)?;
+    if let Some(detail) = fields.get("detail") {
+        banner_text(detail, "detail", 120)?;
+    }
+    if let Some(close) = fields.get("close") {
+        banner_text(close, "close", 24)?;
+    }
+    if fields.get("tone").is_some()
+        && !matches!(
+            fields.get("tone").and_then(Value::as_str),
+            Some("info" | "urgent")
+        )
+    {
+        return Err("The tone of a banner is info or urgent.".into());
+    }
+    for time in ["at", "expires"] {
+        if fields.get(time).is_some_and(|t| !t.is_u64()) {
+            return Err(format!("The {time} of a banner is in seconds since 1970."));
+        }
+    }
+    if fields.get("icon").is_some_and(|i| !i.is_string()) {
+        return Err("The icon of a banner is one of the icons of items.".into());
+    }
+    let none = Vec::new();
+    let actions = match fields.get("actions") {
+        None => &none,
+        Some(Value::Array(actions)) if actions.len() <= BANNER_ACTIONS => actions,
+        Some(_) => {
+            return Err(format!(
+                "The actions of a banner are a list of {BANNER_ACTIONS} at most."
+            ));
+        }
+    };
+    for action in actions {
+        if !action["id"].as_str().is_some_and(|id| !id.is_empty()) {
+            return Err("Each action of a banner has an id.".into());
+        }
+        banner_text(&action["label"], "label of an action", 24)?;
+        if !matches!(&action["url"], Value::Null)
+            && !action["url"]
+                .as_str()
+                .is_some_and(|u| u.starts_with("https://") && u.len() > 8)
+        {
+            return Err("The url of an action starts with https://.".into());
+        }
+        if !matches!(&action["keep"], Value::Null | Value::Bool(_)) {
+            return Err("The keep of an action is true or false.".into());
+        }
+    }
+    if fields
+        .get("data")
+        .is_some_and(|d| d.to_string().len() > MAX_CLICK_DATA)
+    {
+        return Err(format!(
+            "The data of a banner is {} KB at most.",
+            MAX_CLICK_DATA >> 10
+        ));
+    }
+    Ok(value)
 }
 
 struct Loaded {
@@ -744,6 +834,12 @@ impl squadron::api::host::Host for Host {
             json!({"title": title, "body": body, "page": page, "data": data}),
         );
         Ok(())
+    }
+
+    fn set_banner(&mut self, banner: Option<String>) -> Result<(), String> {
+        let banner = banner.as_deref().map(check_banner).transpose()?;
+        self.ask("set-banner", json!({"banner": banner}))
+            .map(|_| ())
     }
 
     fn insert_prompt(&mut self, agent: String, text: String) {
@@ -2961,6 +3057,60 @@ mod tests {
             ]
         );
         assert!(host.answers.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn checks_a_banner_then_asks_the_window() {
+        use squadron::api::host::Host as _;
+        let window = |call: &str, v: &Value| match (call, v["banner"]["text"].as_str()) {
+            ("set-banner", Some("Muted")) => Err("banners are off".into()),
+            ("set-banner", _) => Ok(Value::Null),
+            _ => Err("unexpected".into()),
+        };
+        let (mut host, told) = host(&[], window);
+        let good = json!({
+            "text": {"en": "Sprint review", "fr": "Revue de sprint"},
+            "detail": "10:30 – 11:00",
+            "tone": "urgent",
+            "at": 1_800_000_000u64,
+            "actions": [{"id": "join", "label": "Join", "url": "https://meet.google.com/x"}],
+            "close": "Ignore",
+            "data": {"event": "e1"}
+        });
+        host.set_banner(Some(good.to_string())).unwrap();
+        host.set_banner(None).unwrap();
+        assert_eq!(
+            host.set_banner(Some(json!({"text": "Muted"}).to_string()))
+                .unwrap_err(),
+            "banners are off"
+        );
+        let refused = |banner: Value| {
+            let (mut host, told) = self::host(&[], |_: &str, _: &Value| Ok(Value::Null));
+            let error = host.set_banner(Some(banner.to_string())).unwrap_err();
+            assert!(told.lock().unwrap().is_empty());
+            error
+        };
+        assert!(refused(json!({"detail": "no text"})).contains("text"));
+        assert!(refused(json!({"text": "x".repeat(81)})).contains("80 characters"));
+        assert!(refused(json!({"text": "a", "tone": "loud"})).contains("info or urgent"));
+        assert!(refused(json!({"text": "a", "at": "soon"})).contains("seconds since 1970"));
+        let action = json!({"id": "a", "label": "Go"});
+        assert!(
+            refused(json!({"text": "a", "actions": [action, action, action, action]}))
+                .contains("3 at most")
+        );
+        assert!(
+            refused(
+                json!({"text": "a", "actions": [{"id": "a", "label": "Go", "url": "http://x.org"}]})
+            )
+            .contains("https://")
+        );
+        assert!(refused(json!({"text": "a", "data": "x".repeat(5000)})).contains("4 KB"));
+        let told = told.lock().unwrap();
+        assert_eq!(told.len(), 3);
+        assert_eq!(told[0]["call"], "set-banner");
+        assert_eq!(told[0]["banner"], good);
+        assert_eq!(told[1]["banner"], Value::Null);
     }
 
     #[test]

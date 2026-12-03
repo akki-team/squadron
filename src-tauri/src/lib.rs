@@ -454,6 +454,7 @@ struct Config {
     plugin_groups: std::collections::BTreeMap<String, PluginFollow>,
     notify_when: String,
     notify_off: Vec<String>,
+    banners_off: Vec<String>,
     notify_sound: Vec<String>,
     notify_turn_secs: u32,
     notify_runs: String,
@@ -525,6 +526,7 @@ impl Default for Config {
             plugin_groups: Default::default(),
             notify_when: "background".into(),
             notify_off: Vec::new(),
+            banners_off: Vec::new(),
             notify_sound: ["question", "permission", "plan", "password"]
                 .map(String::from)
                 .to_vec(),
