@@ -19,6 +19,7 @@
   import BrowserNotes, { type Note, type Picked } from './BrowserNotes.svelte'
   import SidePanel from './SidePanel.svelte'
   import type { Agent, Comment } from './stream'
+  import { zoom } from './zoom.svelte'
 
   let {
     agent,
@@ -155,7 +156,7 @@
   async function annotate(on: boolean) {
     if (!on || !frame || !canvas) return void (annotating = false)
     const b = frame.getBoundingClientRect()
-    const image = await invoke<ArrayBuffer | number[]>('artifact_picture', { rect: [b.x, b.y, b.width, b.height] })
+    const image = await invoke<ArrayBuffer | number[]>('artifact_picture', { rect: [b.x, b.y, b.width, b.height].map((n) => n * zoom()) })
       .then((data) => createImageBitmap(new Blob([data instanceof ArrayBuffer ? data : new Uint8Array(data)], { type: 'image/jpeg' })))
       .catch(() => null)
     ;[canvas.width, canvas.height] = image ? [image.width, image.height] : [Math.round(b.width), Math.round(b.height)]

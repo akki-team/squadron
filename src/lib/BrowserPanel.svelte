@@ -7,6 +7,7 @@
   import BrowserNotes, { type Note, type Picked } from './BrowserNotes.svelte'
   import SidePanel from './SidePanel.svelte'
   import type { Agent, Comment } from './stream'
+  import { zoom } from './zoom.svelte'
 
   let {
     agent,
@@ -107,7 +108,7 @@
         )
         await painted()
       }
-      await invoke('browser_place', { tab: id, rect: hide || key === 'away' ? null : [b.x, b.y, b.width, b.height] }).catch(fail)
+      await invoke('browser_place', { tab: id, rect: hide || key === 'away' ? null : [b.x, b.y, b.width, b.height].map((n) => n * zoom()) }).catch(fail)
       if (!hide && frozen) {
         await painted()
         frozen = false
