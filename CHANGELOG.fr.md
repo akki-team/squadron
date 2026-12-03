@@ -1,5 +1,13 @@
 # Nouveautés
 
+## 0.78.0 · 2026-12-03
+
+### Interface
+- Squadron s’ouvre sur un nouvel écran de démarrage : une bille corail saute d’étape en étape pendant le chargement, tombe sur le i de « powered by akki » et l’app s’ouvre en cercle depuis ce point.
+- Réglages › Thème propose un thème natif Corail : fonds graphite et accent corail.
+- Réglages › À propos indique qui fabrique Squadron, avec un bouton vers le site d’AKKI.
+- Les raccourcis clavier de Squadron, comme Ctrl+Espace pour le spotlight, fonctionnent désormais quand un panneau ou une page d’extension a le focus.
+
 ## 0.77.0 · 2026-12-03
 
 ### Interface
