@@ -222,6 +222,12 @@ pub fn snapshot(dir: &Path) -> Result<(String, Vec<String>), String> {
     let temp = std::env::temp_dir().join(format!("squadron-index-{id}"));
     let paths = std::env::temp_dir().join(format!("squadron-paths-{id}"));
     let _ = std::fs::copy(index.trim(), &temp);
+    if let (Ok(modified), Ok(copy)) = (
+        std::fs::metadata(index.trim()).and_then(|m| m.modified()),
+        std::fs::File::options().write(true).open(&temp),
+    ) {
+        let _ = copy.set_modified(modified);
+    }
     let add = |args: &[&str]| run(git(dir).env("GIT_INDEX_FILE", &temp).args(args));
     let tree = if skipped.is_empty() {
         add(&["add", "-A"])
