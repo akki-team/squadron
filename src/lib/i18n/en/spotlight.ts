@@ -4,6 +4,7 @@ export default {
   agents: 'Agents',
   recent: 'Recent agents',
   filter: 'Filter',
+  less: 'Less',
   placeholderProject: 'Type an action, or search the agents of {name}',
   placeholderVerb: 'Type a project',
   placeholderAgent: 'What to do with {name}?',

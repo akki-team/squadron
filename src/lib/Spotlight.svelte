@@ -3,6 +3,7 @@
   import { tour } from './tour.svelte'
   import { message } from './asking.svelte'
   import { invoke } from '@tauri-apps/api/core'
+  import { tick } from 'svelte'
   import { agents, find, ofProject, onDisk, selected, show, unarchive } from './agents.svelte'
   import { ago } from './format'
   import { errorText, locale, t } from './i18n/index.svelte'
@@ -22,6 +23,7 @@
     projectsFor,
     projectsNamed,
     reachedBy,
+    seek,
     PULL_ACTS,
     pullActs,
     pullsIn,
@@ -105,9 +107,10 @@
     const mine = within ? pool.filter((e) => e.agent.project === within) : pool
     if (!q) return mine.filter((e) => !e.archived).sort((a, b) => b.agent.since - a.agent.since).slice(0, 12).map((e) => ({ ...e, excerpt: '' }))
     const out: (Hit & { named: boolean })[] = []
+    const inWords = seek(q, true)
     for (const e of mine) {
       const named = `${e.agent.name} ${projectOf(e.agent.project)?.name ?? ''}`.toLowerCase().includes(q)
-      const at = q.length > 1 ? e.hay.indexOf(q) : -1
+      const at = q.length > 1 ? e.hay.search(inWords) : -1
       if (named || at >= 0) out.push({ ...e, named, excerpt: at >= 0 ? snippet(e.text, at, q.length) : '' })
     }
     return out.sort((a, b) => Number(b.named) - Number(a.named) || Number(a.archived) - Number(b.archived) || b.agent.since - a.agent.since)
@@ -125,6 +128,33 @@
       })
       .sort((a, b) => b.count - a.count)
   })
+
+  let open = $state(false)
+  let room = $state(Infinity)
+  let bar = $state<HTMLDivElement>()
+  const chosen = $derived(facets.find((f) => f.project.path === only))
+  const shown = $derived.by(() => {
+    if (open || room >= facets.length) return facets
+    const top = facets.slice(0, room)
+    return chosen && room && !top.includes(chosen) ? [...top.slice(0, -1), chosen] : top
+  })
+
+  $effect(() => {
+    void facets
+    void shelfShown
+    if (open) return
+    room = Infinity
+    tick().then(fit)
+  })
+
+  async function fit() {
+    const middle = (el: Element) => (el as HTMLElement).offsetTop + (el as HTMLElement).offsetHeight / 2
+    const wraps = () => !!bar && [...bar.children].some((el) => Math.abs(middle(el) - middle(bar!.children[0])) > 4)
+    while (!open && wraps() && room > 0) {
+      room = Math.min(room, facets.length) - 1
+      await tick()
+    }
+  }
 
   const scoped = $derived(matched.filter((hit) => focus || !only || hit.agent.project === only))
   const shelfCount = $derived(scoped.filter((hit) => hit.archived).length)
@@ -231,6 +261,7 @@
     if (query.trim()) return
     only = undefined
     shelf = false
+    open = false
   })
 
   function narrow(path?: string) {
@@ -251,10 +282,10 @@
     field.focus()
   })
 
-  function parts(text: string) {
+  function parts(text: string, inWords = false) {
     const q = term
     if (!q) return [{ text, hit: false }]
-    return text.split(new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'i')).map((piece, i) => ({ text: piece, hit: i % 2 === 1 }))
+    return text.split(seek(q, inWords)).map((piece, i) => ({ text: piece, hit: i % 2 === 1 }))
   }
 
   function next(line: Line | undefined): Focus | undefined {
@@ -445,13 +476,18 @@
         {#each STARTERS as word (word)}<button type="button" onclick={() => start(word)}>{word}</button>{/each}
       </div>
     {:else if facets.length > 1 || only || shelfShown}
-      <div class="filters">
+      <div class="filters" bind:this={bar}>
         <span>{t('spotlight.filter')}</span>
-        {#each facets as { project, count } (project.path)}
+        {#each shown as { project, count } (project.path)}
           <button type="button" class="facet" class:on={only === project.path} aria-pressed={only === project.path} style:--project={project.color} onclick={() => narrow(project.path)}>
             <i></i><span class="name">{project.name}</span><small>{count}</small>
           </button>
         {/each}
+        {#if open || shown.length < facets.length}
+          <button type="button" class="facet more" aria-expanded={open} onclick={() => ((open = !open), field.focus())}>
+            {open ? t('spotlight.less') : `+${facets.length - shown.length}`}
+          </button>
+        {/if}
         {#if shelfShown}
           <button type="button" class="facet shelf" class:on={shelf} aria-pressed={shelf} onclick={() => narrow()}>
             <span class="name">{t('shell.searchArchivedTag')}</span><small>{shelfCount}</small>
@@ -479,7 +515,7 @@
                   {#if chained}<kbd>Tab</kbd>{/if}
                 </span>
                 {#if hit.excerpt}
-                  <span class="excerpt">{#each parts(hit.excerpt) as part, p (p)}{#if part.hit}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}</span>
+                  <span class="excerpt">{#each parts(hit.excerpt, true) as part, p (p)}{#if part.hit}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}</span>
                 {/if}
               </button>
             {:else if line.kind === 'project'}
@@ -506,7 +542,7 @@
                 <span class="icon"><Icon name="pull" /></span>
                 <span class="num">#{line.pull.number}</span>
                 <span class="title">{line.pull.title}</span>
-                <span class="target" style:--project={line.project.color}><i></i>{line.project.name}</span>
+                <span class="target" style:--project={line.project.color}><i></i><span>{line.project.name}</span></span>
                 <span class="grow"></span>
                 <span class="kind">{line.pull.author}</span>
                 <span class="note {note.tone}">{note.text}</span>
@@ -524,7 +560,7 @@
                 <span class="icon"><ItemIcon icon={line.item.icon} extension={line.item.extension} fallback="plugins" /></span>
                 <span class="title">{label(line.item)}</span>
                 {#if line.agent && focus?.kind !== 'agent'}
-                  <span class="target agent" style:--project={projectOf(line.agent.project)?.color}><i></i>{line.agent.name}</span>
+                  <span class="target agent" style:--project={projectOf(line.agent.project)?.color}><i></i><span>{line.agent.name}</span></span>
                 {/if}
                 <span class="tag">{modName(line.item)}</span>
                 <span class="grow"></span>
@@ -550,9 +586,9 @@
                   <span class="icon"><Icon name={row.verb.icon} /></span>
                   <span class="title">{row.title}</span>
                   {#if !focus && row.agent}
-                    <span class="target agent" style:--project={row.project?.color}><i></i>{row.agent.name}</span>
+                    <span class="target agent" style:--project={row.project?.color}><i></i><span>{row.agent.name}</span></span>
                   {:else if !focus && row.project}
-                    <span class="target" style:--project={row.project.color}><i></i>{row.project.name}</span>
+                    <span class="target" style:--project={row.project.color}><i></i><span>{row.project.name}</span></span>
                   {/if}
                 {/if}
                 <span class="grow"></span>
@@ -785,6 +821,13 @@
     color: var(--text-dim);
   }
 
+  .facet.more {
+    font: 500 12px var(--mono);
+    color: var(--text-dim);
+  }
+  .facet.more:hover {
+    color: var(--text-strong);
+  }
   .facet.shelf {
     --project: var(--text-muted);
   }
@@ -832,7 +875,8 @@
   }
 
   .target {
-    flex: none;
+    flex: 0 1 auto;
+    min-width: 0;
     max-width: 240px;
     display: inline-flex;
     align-items: center;
@@ -855,6 +899,12 @@
     background: var(--project);
   }
 
+  .target span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .target.agent i {
     border-radius: 50%;
   }
