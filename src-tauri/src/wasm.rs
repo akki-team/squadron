@@ -457,7 +457,7 @@ impl Host {
         let mut kept = self.kept.lock().unwrap();
         if kept.shown.is_some_and(|at| at.elapsed() < SHOW_EVERY) {
             return Err(format!(
-                "{call} waits a second after show-agent or open-new-agent-in."
+                "{call} waits a second after show-agent, open-new-agent-in or page-open."
             ));
         }
         kept.shown = Some(Instant::now());
@@ -1193,6 +1193,19 @@ impl squadron::api::host::Host for Host {
             .collect())
     }
 
+    fn project_dirs(&mut self) -> Result<Vec<(String, String)>, String> {
+        self.may(READ_PROJECTS)?;
+        if !sees_files(&self.allowed) {
+            return Err("project-dirs is not allowed. List \"read\" in permissions.agents or a program in permissions.exec; the user then allows it.".into());
+        }
+        Ok(self
+            .listed::<activity::Project>("projects")?
+            .into_iter()
+            .filter_map(activity::Project::clean)
+            .map(|p| (activity::opaque(&self.id, &p.id), p.id))
+            .collect())
+    }
+
     fn groups(&mut self) -> Result<Vec<Group>, String> {
         self.may(READ_PROJECTS)?;
         Ok(self
@@ -1259,6 +1272,11 @@ impl squadron::api::host::Host for Host {
 
     fn open_account(&mut self, account: Option<String>, values: String) -> Result<String, String> {
         self.account_form(account, values)
+    }
+
+    fn page_open(&mut self, page: String) -> Result<(), String> {
+        self.once_a_second("page-open")?;
+        self.ask("page-open", json!({"page": page})).map(|_| ())
     }
 
     fn forget(&mut self, account: String, field: String) -> Result<(), String> {
@@ -3308,6 +3326,41 @@ mod tests {
     }
 
     #[test]
+    fn gives_project_folders_only_to_extensions_that_see_folders() {
+        use squadron::api::host::Host as _;
+        let window = |call: &str, _: &Value| match call {
+            "projects" => Ok(json!([
+                {"id": "/home/me/ring", "name": "Ring", "color": null, "group": null, "archived": false, "active": 1, "week_agents": 1, "agents": 2}
+            ])),
+            _ => Err("unknown".into()),
+        };
+        let (mut blind, told) = host(&[READ_PROJECTS], window);
+        assert!(
+            blind
+                .project_dirs()
+                .unwrap_err()
+                .contains(r#""read" in permissions.agents"#)
+        );
+        assert!(told.lock().unwrap().is_empty());
+        let (mut folders, _) = host(&[READ_AGENTS], window);
+        assert!(
+            folders
+                .project_dirs()
+                .unwrap_err()
+                .contains(r#""read" in permissions.projects"#)
+        );
+        let ring = (
+            activity::opaque("jira", "/home/me/ring"),
+            "/home/me/ring".to_string(),
+        );
+        for allowed in [[READ_PROJECTS, READ_AGENTS], [READ_PROJECTS, "exec:git"]] {
+            let (mut host, _) = host(&allowed, window);
+            assert_eq!(host.project_dirs().unwrap(), std::slice::from_ref(&ring));
+            assert_eq!(host.projects().unwrap()[0].id, ring.0);
+        }
+    }
+
+    #[test]
     fn feeds_each_extension_what_it_may_see_at_most_once_a_second() {
         let running = Running::default();
         let mut boxes = Vec::new();
@@ -4058,6 +4111,26 @@ mod tests {
         assert_eq!(told.len(), 1);
         assert_eq!(told[0]["project"], "/p/app");
         assert_eq!(told[0]["fields"], "{}");
+    }
+
+    #[test]
+    fn opens_a_header_page_without_permission_once_a_second() {
+        use squadron::api::host::Host as _;
+        let (mut host, told) = self::host(&[], |call, _| match call {
+            "page-open" => Ok(Value::Null),
+            _ => Err("unknown".into()),
+        });
+        assert_eq!(host.page_open("connections".into()), Ok(()));
+        assert!(
+            host.page_open("connections".into())
+                .unwrap_err()
+                .contains("a second")
+        );
+        let told = told.lock().unwrap();
+        assert_eq!(told.len(), 1);
+        assert_eq!(told[0]["call"], "page-open");
+        assert_eq!(told[0]["page"], "connections");
+        assert_eq!(told[0]["extension"], "jira");
     }
 
     #[test]
