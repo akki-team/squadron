@@ -1,5 +1,11 @@
 # Nouveautés
 
+## 0.80.0 · 2026-12-04
+
+### Extensions
+- Les extensions peuvent livrer un programme natif compilé pour Linux, macOS et Windows : Squadron leur indique le système sur lequel il tourne pour qu’elles lancent le bon.
+- Les programmes livrés dans une extension restent exécutables une fois installée depuis le catalogue ou importée, sous Linux et macOS.
+
 ## 0.79.0 · 2026-12-04
 
 ### Interface
