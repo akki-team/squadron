@@ -957,6 +957,7 @@ fn extract(archive: &[u8], into: &Path) -> Result<(), String> {
                 let mut out = std::fs::File::create(&file).map_err(|e| e.to_string())?;
                 std::io::copy(&mut std::io::Read::take(&mut entry, size), &mut out)
                     .map_err(|e| e.to_string())?;
+                keep_executable(&file, entry.header().mode().unwrap_or(0))?;
             }
             _ => return Err("The archive holds a link or a special file.".into()),
         }
@@ -994,7 +995,23 @@ fn extract_zip(archive: &[u8], into: &Path) -> Result<(), String> {
         if total > MAX_UNPACKED {
             return Err("The archive is too large.".into());
         }
+        keep_executable(&file, entry.unix_mode().unwrap_or(0))?;
     }
+    Ok(())
+}
+
+#[cfg(unix)]
+fn keep_executable(file: &Path, mode: u32) -> Result<(), String> {
+    use std::os::unix::fs::PermissionsExt;
+    if mode & 0o111 == 0 {
+        return Ok(());
+    }
+    std::fs::set_permissions(file, std::fs::Permissions::from_mode(0o755))
+        .map_err(|e| e.to_string())
+}
+
+#[cfg(not(unix))]
+fn keep_executable(_: &Path, _: u32) -> Result<(), String> {
     Ok(())
 }
 
@@ -1311,6 +1328,50 @@ mod tests {
         Extensions {
             dir: root.join("extensions"),
             file: root.join("extensions.json"),
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn keeps_the_executable_bit_of_a_bundled_program() {
+        use std::io::Write;
+        use std::os::unix::fs::PermissionsExt;
+        let mut tar = tar::Builder::new(flate2::write::GzEncoder::new(
+            Vec::new(),
+            flate2::Compression::default(),
+        ));
+        for (path, mode) in [("bin/tool-linux-x64", 0o755), ("readme.md", 0o644)] {
+            let mut header = tar::Header::new_gnu();
+            header.set_size(1);
+            header.set_mode(mode);
+            header.set_cksum();
+            tar.append_data(&mut header, path, &b"x"[..]).unwrap();
+        }
+        let tgz = tar.into_inner().unwrap().finish().unwrap();
+        let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        for (path, mode) in [("bin/tool-linux-x64", 0o755), ("readme.md", 0o644)] {
+            zip.start_file(
+                path,
+                zip::write::SimpleFileOptions::default().unix_permissions(mode),
+            )
+            .unwrap();
+            zip.write_all(b"x").unwrap();
+        }
+        let zipped = zip.finish().unwrap().into_inner();
+        let mode = |dir: &Path, path: &str| {
+            std::fs::metadata(dir.join(path))
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777
+        };
+        let dir = std::env::temp_dir().join(format!("squadron-exec-{}", uuid::Uuid::new_v4()));
+        extract(&tgz, &dir.join("tar")).unwrap();
+        extract_zip(&zipped, &dir.join("zip")).unwrap();
+        for kind in ["tar", "zip"] {
+            let dir = dir.join(kind);
+            assert_eq!(mode(&dir, "bin/tool-linux-x64"), 0o755);
+            assert_eq!(mode(&dir, "readme.md") & 0o111, 0);
         }
     }
 
