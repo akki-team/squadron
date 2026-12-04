@@ -496,7 +496,7 @@ impl Default for Config {
             defaults: claude::Options {
                 model: "opus".into(),
                 effort: "high".into(),
-                mode: "default".into(),
+                mode: "auto".into(),
                 agent: None,
                 advisor: None,
             },
@@ -581,13 +581,20 @@ fn read_config(text: &str) -> Result<Config, serde_json::Error> {
 
 impl Settings {
     fn load(file: PathBuf) -> Self {
+        let fresh = || {
+            let mut config = Config::default();
+            if file.with_file_name("projects.json").exists() {
+                config.defaults.mode = "default".into();
+            }
+            config
+        };
         let config = match std::fs::read_to_string(&file) {
             Ok(text) => read_config(&text).unwrap_or_else(|e| {
                 log::error!("{} is unreadable ({e}), set aside as .bak", file.display());
                 let _ = std::fs::rename(&file, file.with_extension("json.bak"));
-                Config::default()
+                fresh()
             }),
-            Err(_) => Config::default(),
+            Err(_) => fresh(),
         };
         claude::COMPACT_WINDOW.store(config.compact_window, Ordering::Relaxed);
         Self {
@@ -3889,6 +3896,32 @@ mod tests {
         let kept = r#"{"runs_notify":true,"notify_runs":"failures"}"#;
         assert_eq!(read_config(kept).unwrap().notify_runs, "failures");
         assert!(read_config("{ nope").is_err());
+    }
+
+    #[test]
+    fn starts_new_installs_in_auto_mode_only() {
+        let dir = std::env::temp_dir().join(format!("squadron-mode-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("settings.json");
+        let mode = |file: &PathBuf| {
+            Settings::load(file.clone())
+                .config
+                .lock()
+                .unwrap()
+                .defaults
+                .mode
+                .clone()
+        };
+        assert_eq!(mode(&file), "auto");
+        std::fs::write(dir.join("projects.json"), "[]").unwrap();
+        assert_eq!(mode(&file), "default");
+        std::fs::write(&file, "{ broken").unwrap();
+        assert_eq!(mode(&file), "default");
+        let plan = r#"{"defaults":{"model":"opus","effort":"high","mode":"plan"}}"#;
+        std::fs::write(&file, plan).unwrap();
+        assert_eq!(mode(&file), "plan");
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

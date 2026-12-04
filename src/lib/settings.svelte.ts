@@ -98,7 +98,7 @@ export type MergeMethod = 'merge' | 'squash' | 'rebase'
 
 export const settings = $state<Config>({
   claude: 'claude',
-  defaults: { model: 'opus', effort: 'high', mode: 'default' },
+  defaults: { model: 'opus', effort: 'high', mode: 'auto' },
   tab_effect: 'pulse',
   projects_effect: 'snake',
   tab_ring: 'shake',
