@@ -8,7 +8,7 @@ import { activityOf, agentChanges, groupOf, projectChanges, projectOf, usageOf, 
 import { agents, archived, archiveShown, claudeApi, shownQuietly, find, limits, show, shownAgent, type Archived } from './agents.svelte'
 import { boot, finished } from './boot.svelte'
 import { active, grantsOf, panelOpening, panelsOf } from './extensions'
-import { draftIn, extensions, openPanel, pagePanel, panelHovered, panelSent } from './extensions.svelte'
+import { draftIn, extensionItem, extensions, openPage, openPanel, pagePanel, panelHovered, panelSent } from './extensions.svelte'
 import { gestures, raiseMain } from './extensionWindows.svelte'
 import { layout } from './layout.svelte'
 import type { Details, Installed } from './plugins'
@@ -131,6 +131,14 @@ function saveAs(extension: string, id: string, name: string) {
   return null
 }
 
+async function pageOpen(extension: string, page: string) {
+  const windowed = gesture(extension, 'page-open')
+  if (!extensionItem('header.pages', `${extension}.${page}`)) throw new Error(`No item ${page} in contributes.items of the header.pages slot.`)
+  if (windowed) await raiseMain()
+  settle()
+  await openPage(`${extension}.${page}`)
+}
+
 async function showAgent(extension: string, id: string) {
   const windowed = gesture(extension, 'show-agent')
   const agent = find(id)
@@ -176,6 +184,7 @@ const CALLS: Record<string, (extension: string, args: Record<string, unknown>) =
   'usage-stats': () => usageStats(),
   'save-as': (extension, args) => saveAs(extension, String(args.id), String(args.name)),
   'show-agent': (extension, args) => showAgent(extension, String(args.agent)).then(() => null),
+  'page-open': (extension, args) => pageOpen(extension, String(args.page)).then(() => null),
   'open-new-agent-in': (extension, args) => newAgentIn(extension, String(args.project), String(args.draft), String(args.fields)).then(() => null),
   'panel-open': (extension, args) => openFromHost(extension, String(args.panel)).then(() => null),
 }

@@ -1,4 +1,4 @@
-package squadron:api@1.28.0;
+package squadron:api@1.29.0;
 
 interface types {
   /// The agent a call is about.
@@ -239,6 +239,8 @@ interface host {
   projects: func() -> result<list<project>, string>;
   /// The groups of projects. Needs `projects: ["read"]` in `permissions`. Since 1.7.0.
   groups: func() -> result<list<group>, string>;
+  /// The folder of each project of `projects`, as `(id, folder)`, the folder as `agent.project` and `project-tabs` give it. Needs `projects: ["read"]` in `permissions`, and `agents: ["read"]` or an `exec` permission, which already show folders. Since 1.29.0.
+  project-dirs: func() -> result<list<tuple<string, string>>, string>;
   /// Every agent, archived ones included, and what it is doing. Needs `agents: ["activity"]` in `permissions`. Since 1.7.0.
   all-agents: func() -> result<list<agent-activity>, string>;
   /// The ids of the live agents the user has not read since their last turn, as the dot of the agent list shows them. `agent.status` events also carry `unread`. Needs `agents: ["activity"]` in `permissions`. Since 1.8.0.
@@ -253,6 +255,8 @@ interface host {
   fetch-capture: func(request: request, account: string, fields: list<tuple<string, string>>) -> result<response, string>;
   /// Opens the account form of the extension over Squadron, to add an account or, with `account`, to change that one, and returns the id of the form at once. `values` is a JSON object of text and host fields to fill in, `{}` for none. The event `account.form` then gives `{ "form": "…", "account": "<id>" }` once the user saved it, or `{ "form": "…", "error": "…" }` once they closed it. Opening another form closes the one open. Since 1.16.0.
   open-account: func(account: option<string>, values: string) -> result<string, string>;
+  /// Opens `page`, one of the extension's `header.pages` items, as the Extensions menu does: in its own window when the user moved it there, otherwise in the main window. For example the "New connection" button of a panel that opens the page where connections are kept, for all projects. Only right after the user clicked in one of the extension's panels, pages or panel windows, while the pointer is still over it, once a second at most. The call carries no data: the page asks the WASM what to show with `squadron.send` once loaded, and the WASM answers with `panel-post`. Since 1.29.0.
+  page-open: func(page: string) -> result<_, string>;
   /// Removes the field `field`, of kind `captured`, from the account `account` and from the system keyring, for example to sign in again once the service revoked a refresh token. Since 1.17.0.
   forget: func(account: string, field: string) -> result<_, string>;
   /// The ids of the fields of kind `secret` and `captured` that are set on the account `account`, never their values. Inside `check-account`, it answers for the account being checked, saved or not. Since 1.17.0.
