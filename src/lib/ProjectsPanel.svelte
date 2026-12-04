@@ -4,7 +4,7 @@
   import { failed, ofProject, waiting } from './agents.svelte'
   import { contained, groupOf, parentOf, rollup, rows, tabClosed, within, type Row, type Stat } from './groups'
   import { foldGroup, layout, MIN_PROJECTS, resizeProjects } from './layout.svelte'
-  import { addGroup, editGroup, editProject, moveProjects, orderProjects, projects, removeGroup, type Project } from './projects.svelte'
+  import { addGroup, editGroup, editProject, moveProjects, orderGroups, orderProjects, projects, removeGroup, type Project } from './projects.svelte'
   import { hint, settings } from './settings.svelte'
   import StatusIcon from './StatusIcon.svelte'
   import { errorText, t } from './i18n/index.svelte'
@@ -23,6 +23,7 @@
   let drag = $state<{ x: number; y: number; ids: string[]; group: boolean; label: string; color: string } | null>(null)
   let over = $state<string | null>(null)
   let slot = $state<{ path: string; after: boolean } | null>(null)
+  let gap = $state<{ id: string; after: boolean } | null>(null)
 
   const searching = $derived(!!query.trim())
   const list = $derived(rows(projects.groups, projects.list, layout.foldedGroups, query))
@@ -176,6 +177,36 @@
     menu = { x: Math.min(event.clientX, window.innerWidth - 240), y: Math.min(event.clientY, window.innerHeight - 320), row }
   }
 
+  const siblings = (parent: string) => projects.groups.filter((g) => parentOf(projects.groups, g) === parent)
+
+  function shifted(id: string, ref: string, after: boolean) {
+    const ids = projects.groups.map((g) => g.id).filter((g) => g !== id)
+    ids.splice(ids.indexOf(ref) + (after ? 1 : 0), 0, id)
+    return ids
+  }
+
+  function step(id: string, by: number) {
+    menu = null
+    const group = projects.groups.find((g) => g.id === id)
+    if (!group) return
+    const row = siblings(parentOf(projects.groups, group))
+    const other = row[row.indexOf(group) + by]
+    if (other) act(() => orderGroups(shifted(id, other.id, by > 0)))
+  }
+
+  function sortIn(parent: string) {
+    menu = null
+    const row = siblings(parent)
+    const sorted = [...row].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }))
+    act(() => orderGroups(projects.groups.map((g) => (row.includes(g) ? sorted[row.indexOf(g)].id : g.id))))
+  }
+
+  function nudge(event: KeyboardEvent, id: string) {
+    if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return
+    event.preventDefault()
+    step(id, event.key === 'ArrowUp' ? -1 : 1)
+  }
+
   const flat = $derived.by(() => {
     const out: { id: string; name: string; depth: number }[] = []
     const walk = (parent: string, depth: number) => {
@@ -222,8 +253,21 @@
     if (!drag) return
     drag.x = event.clientX
     drag.y = event.clientY
-    over = aim(event.clientX, event.clientY)
+    gap = between(event.clientX, event.clientY)
+    over = gap ? null : aim(event.clientX, event.clientY)
     slot = place(event.clientX, event.clientY)
+  }
+
+  function between(x: number, y: number) {
+    const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-group]')
+    if (!el || !drag?.group) return null
+    const id = el.dataset.group!
+    if (within(projects.groups, id, drag.ids[0])) return null
+    const box = el.getBoundingClientRect()
+    const at = (y - box.top) / box.height
+    if (at < 0.28) return { id, after: false }
+    if (at > 0.72 && 'tail' in el.dataset) return { id, after: true }
+    return null
   }
 
   function place(x: number, y: number) {
@@ -250,10 +294,23 @@
     setTimeout(() => (suppress = false), 0)
     const target = aim(event.clientX, event.clientY)
     const order = placed(drag.ids, drag.group ? null : place(event.clientX, event.clientY))
+    const at = between(event.clientX, event.clientY)
     const moved = drag
     drag = null
     over = null
     slot = null
+    gap = null
+    const ref = at && projects.groups.find((g) => g.id === at.id)
+    if (moved.group && at && ref) {
+      const id = moved.ids[0]
+      const parent = parentOf(projects.groups, ref)
+      const group = projects.groups.find((g) => g.id === id)
+      act(async () => {
+        if (group && parentOf(projects.groups, group) !== parent) await editGroup(id, { parent })
+        await orderGroups(shifted(id, ref.id, at.after))
+      })
+      return
+    }
     if (target === null) return
     if (target) foldGroup(target, false)
     if (moved.group) {
@@ -299,6 +356,10 @@
   </span>
 {/snippet}
 
+{#snippet guides(depth: number)}
+  {#each { length: depth }, level}<i class="guide" style:left="{14 + level * 24}px" aria-hidden="true"></i>{/each}
+{/snippet}
+
 {#snippet chevron(open: boolean)}
   <svg class="chev" class:open width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
 {/snippet}
@@ -318,18 +379,22 @@
   {#if row.kind === 'group'}
     {#if editing === row.id}
       <div class="row g editing" style:--depth={depth}>
+        {@render guides(depth)}
         {@render chevron(!row.folded)}
         {@render renaming(row)}
       </div>
     {:else}
       {@const sum = inside(row.id)}
-      <div class="row g" class:target={over === row.id && !slot} class:dim={drag?.group && drag.ids[0] === row.id} class:open={menu?.row?.kind === 'group' && menu.row.id === row.id} data-drop={row.id} style:--depth={depth}>
+      <div class="row g" class:target={over === row.id && !slot} class:dim={drag?.group && drag.ids[0] === row.id} class:open={menu?.row?.kind === 'group' && menu.row.id === row.id} data-drop={row.id} data-group={row.id} data-tail="" style:--depth={depth}>
+        {@render guides(depth)}
+        {#if gap?.id === row.id}<i class="slot" class:after={gap.after} aria-hidden="true"></i>{/if}
         <button
           class="fold"
           aria-expanded={!row.folded}
           aria-label={row.folded ? t('shell.groupUnfold', { name: row.name }) : t('shell.groupFold', { name: row.name })}
           onpointerdown={(e) => down(e, row)}
           onclick={() => toggle(row.id)}
+          onkeydown={(e) => nudge(e, row.id)}
           oncontextmenu={(e) => context(e, row)}
         >
           {@render chevron(!row.folded)}
@@ -360,6 +425,7 @@
       onclick={(e) => pick(e, row.project)}
       oncontextmenu={(e) => context(e, row)}
     >
+      {@render guides(depth)}
       {#if slot?.path === row.project.path}<i class="slot" class:after={slot.after} aria-hidden="true"></i>{/if}
       <span class="dot" aria-hidden="true"></span>
       <span class="nm">{row.project.name}</span>
@@ -409,19 +475,21 @@
       {#if block.head}
         {@const head = block.head}
         <section class="box" class:target={over === head.id && !slot} class:dim={drag?.group && drag.ids[0] === head.id} data-drop={head.id} aria-label={head.name}>
+          {#if gap?.id === head.id}<i class="slot" class:after={gap.after} aria-hidden="true"></i>{/if}
           {#if editing === head.id}
             <div class="bh editing">
               {@render chevron(!head.folded)}
               {@render renaming(head)}
             </div>
           {:else}
-            <div class="bh" class:open={menu?.row?.kind === 'group' && menu.row.id === head.id}>
+            <div class="bh" class:open={menu?.row?.kind === 'group' && menu.row.id === head.id} data-group={head.id} data-tail={head.folded ? '' : undefined}>
               <button
                 class="fold"
                 aria-expanded={!head.folded}
                 aria-label={head.folded ? t('shell.groupUnfold', { name: head.name }) : t('shell.groupFold', { name: head.name })}
                 onpointerdown={(e) => down(e, head)}
                 onclick={() => toggle(head.id)}
+                onkeydown={(e) => nudge(e, head.id)}
                 oncontextmenu={(e) => context(e, head)}
               >
                 {@render chevron(!head.folded)}
@@ -435,7 +503,7 @@
             </div>
           {/if}
           {#each block.rows as row (row.kind === 'group' ? `g:${row.id}` : `p:${row.project.path}`)}
-            {@render line(row, row.depth - 1)}
+            {@render line(row, row.depth)}
           {/each}
         </section>
       {:else}
@@ -519,6 +587,25 @@
         {t('shell.groupRename')}
       </button>
       <span class="rule" aria-hidden="true"></span>
+      {@const group = projects.groups.find((g) => g.id === row.id)}
+      {@const kin = group ? siblings(parentOf(projects.groups, group)) : []}
+      <button role="menuitem" disabled={!group || kin[0] === group} onclick={() => step(row.id, -1)}>
+        <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" /></svg>
+        {t('shell.groupMoveUp')}
+        <kbd class="key">Alt ↑</kbd>
+      </button>
+      <button role="menuitem" disabled={!group || kin[kin.length - 1] === group} onclick={() => step(row.id, 1)}>
+        <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6" /></svg>
+        {t('shell.groupMoveDown')}
+        <kbd class="key">Alt ↓</kbd>
+      </button>
+      {#if siblings(row.id).length > 1}
+        <button role="menuitem" onclick={() => sortIn(row.id)}>
+          <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M4 12h6M4 17h3M17 5v14M14 16l3 3 3-3" /></svg>
+          {t('shell.groupSortIn')}
+        </button>
+      {/if}
+      <span class="rule" aria-hidden="true"></span>
       <button role="menuitem" class="danger" title={t('shell.groupDeleteHint')} onclick={() => {
           const id = row.id
           menu = null
@@ -529,6 +616,12 @@
       </button>
     {:else}
       <button role="menuitem" onclick={() => create('')}>{t('shell.groupNew')}</button>
+      {#if siblings('').length > 1}
+        <button role="menuitem" onclick={() => sortIn('')}>
+          <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M4 12h6M4 17h3M17 5v14M14 16l3 3 3-3" /></svg>
+          {t('shell.groupSortRoot')}
+        </button>
+      {/if}
     {/if}
   </div>
 {/if}
@@ -662,6 +755,7 @@
   }
 
   .box {
+    position: relative;
     flex: none;
     display: flex;
     flex-direction: column;
@@ -730,7 +824,7 @@
   }
 
   .row.g .fold {
-    padding-left: calc(8px + var(--depth) * 16px);
+    padding-left: calc(8px + var(--depth) * 24px);
     color: inherit;
   }
 
@@ -784,7 +878,8 @@
     gap: 8px;
     width: 100%;
     height: 30px;
-    padding: 0 8px 0 calc(8px + var(--depth) * 16px);
+    position: relative;
+    padding: 0 8px 0 calc(8px + var(--depth) * 24px);
     border-radius: 4px;
     color: var(--text-muted);
     text-align: left;
@@ -828,10 +923,6 @@
     transform: rotate(90deg);
   }
 
-  .row.p {
-    position: relative;
-  }
-
   .slot {
     position: absolute;
     left: 8px;
@@ -846,6 +937,26 @@
   .slot.after {
     top: auto;
     bottom: -1px;
+  }
+
+  .box > .slot {
+    top: -5px;
+    left: 4px;
+    right: 4px;
+  }
+
+  .box > .slot.after {
+    top: auto;
+    bottom: -5px;
+  }
+
+  .guide {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: var(--border-strong);
+    pointer-events: none;
   }
 
   .row.target {
@@ -1072,6 +1183,19 @@
 
   .menu svg {
     color: var(--text-dim);
+  }
+
+  .menu button:disabled {
+    opacity: 0.4;
+    pointer-events: none;
+  }
+
+  .key {
+    margin-left: auto;
+    padding: 0;
+    background: none;
+    font: 500 11.5px var(--mono);
+    color: var(--text-faint);
   }
 
   .menu .danger,

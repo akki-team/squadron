@@ -82,6 +82,10 @@ export async function editGroup(id: string, changes: { name?: string; parent?: s
   setTree(await invoke<Tree>('edit_group', { id, name: changes.name ?? null, parent: changes.parent ?? null }))
 }
 
+export async function orderGroups(ids: string[]) {
+  setTree(await invoke<Tree>('order_groups', { ids }))
+}
+
 export async function removeGroup(id: string) {
   setTree(await invoke<Tree>('remove_group', { id }))
 }

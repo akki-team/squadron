@@ -378,6 +378,14 @@ fn edit_project(
 }
 
 #[tauri::command]
+fn order_groups(projects: State<Projects>, ids: Vec<String>) -> Result<Tree, String> {
+    projects.arrange(|groups, _| {
+        projects::order_groups(groups, &ids);
+        Ok(())
+    })
+}
+
+#[tauri::command]
 fn order_projects(projects: State<Projects>, paths: Vec<PathBuf>) -> Result<Vec<Folder>, String> {
     projects.update(|list| {
         projects::reorder(list, &paths);
@@ -3386,6 +3394,7 @@ pub fn run() {
             remove_project,
             move_project,
             edit_project,
+            order_groups,
             order_projects,
             archive_agent_file,
             restore_archived,
