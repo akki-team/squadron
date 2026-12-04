@@ -1,5 +1,15 @@
 # Nouveautés
 
+## 0.79.0 · 2026-12-04
+
+### Interface
+- L’écran de démarrage écrit SQUADRON en lettres détourées : la bille corail saute sur chacune et la remplit au rythme réel du chargement, agent par agent, puis tombe sur le i d’akki en bas à droite. Il reste fluide pendant que l’app se charge.
+- Un clic sur le logo akki de l’écran de démarrage ouvre le site d’AKKI.
+- Dans Réglages › À propos, « Créé par » reste en bas pendant que les notes de version défilent.
+
+### Correctifs
+- Ouvrir la barre de recherche de l’éditeur place le curseur dans le champ de recherche.
+
 ## 0.78.0 · 2026-12-03
 
 ### Interface

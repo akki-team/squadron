@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.79.0 · 2026-12-04
+
+### Interface
+- The splash spells SQUADRON in outlined letters: the coral marble hops on each one and fills it as Squadron really loads, agent by agent, then drops onto the i of akki in the bottom right corner. It stays smooth while the app loads.
+- Clicking the akki logo on the splash opens the AKKI website.
+- In Settings › About, "Made by" stays at the bottom while the release notes scroll.
+
+### Fixes
+- Opening the editor's find bar puts the cursor in the search field.
+
 ## 0.78.0 · 2026-12-03
 
 ### Interface
