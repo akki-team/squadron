@@ -129,9 +129,16 @@
     padding: 0 12px;
   }
 
-  .news,
-  .maker {
+  .news {
     margin-top: 28px;
+  }
+
+  .maker {
+    position: sticky;
+    bottom: -24px;
+    margin: 12px 0 -24px;
+    padding: 16px 0 24px;
+    background: var(--bg-main);
   }
 
   .maker .block {
