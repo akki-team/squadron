@@ -1,5 +1,5 @@
 import { defaultWindowIcon } from '@tauri-apps/api/app'
-import { Menu } from '@tauri-apps/api/menu'
+import { Menu, MenuItem, PredefinedMenuItem, Submenu } from '@tauri-apps/api/menu'
 import { TrayIcon } from '@tauri-apps/api/tray'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 
@@ -20,4 +20,19 @@ export async function tray(labels: { show: string; quit: string }, quit: () => v
     icon.close()
     menu.close()
   }
+}
+
+let appMenuInUse: Menu | null = null
+
+export async function appMenu(label: string, quit: () => void) {
+  const menu = await Menu.default()
+  const [app] = await menu.items()
+  const items = app instanceof Submenu ? await app.items() : []
+  if (!(app instanceof Submenu) || !(items.at(-1) instanceof PredefinedMenuItem)) return menu.close()
+  await app.removeAt(items.length - 1)
+  await app.append(await MenuItem.new({ id: 'squadron-quit', text: label, accelerator: 'Cmd+Q', action: quit }))
+  await menu.setAsAppMenu()
+  const previous = appMenuInUse
+  appMenuInUse = menu
+  await previous?.close()
 }

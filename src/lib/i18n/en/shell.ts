@@ -417,6 +417,7 @@ export default {
   expandAll: 'Expand all groups',
   pullsToReview: 'Pull requests to review',
   quitTitle: 'Quit Squadron?',
+  quitSquadron: 'Quit Squadron',
   quitAsk: { one: 'An agent is still working. Quitting Squadron stops it.', other: '{count} agents are still working. Quitting Squadron stops them.' },
   pages: 'Extensions',
   pagesEdit: 'Edit',

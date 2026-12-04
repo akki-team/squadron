@@ -418,6 +418,7 @@ export default {
   collapseAll: 'Replier tous les groupes',
   expandAll: 'Déplier tous les groupes',
   pullsToReview: 'Pull requests à relire',
+  quitSquadron: 'Quitter Squadron',
   quitTitle: 'Quitter Squadron ?',
   quitAsk: { one: 'Un agent travaille encore. Quitter Squadron l’arrête.', other: '{count} agents travaillent encore. Quitter Squadron les arrête.' },
   pages: 'Extensions',
