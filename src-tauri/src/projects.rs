@@ -238,6 +238,10 @@ pub fn reorder(list: &mut [Project], paths: &[PathBuf]) {
     });
 }
 
+pub fn order_groups(groups: &mut [Group], ids: &[String]) {
+    groups.sort_by_key(|g| ids.iter().position(|id| *id == g.id).unwrap_or(usize::MAX));
+}
+
 pub const COLORS: [&str; 6] = [
     "#A78BFA", "#2DD4BF", "#F472B6", "#60A5FA", "#A3E635", "#FACC15",
 ];
@@ -456,6 +460,14 @@ mod tests {
         reorder(&mut list, &[PathBuf::from("/p/c"), PathBuf::from("/p/a")]);
         let names: Vec<_> = list.iter().map(|p| p.name.as_str()).collect();
         assert_eq!(names, ["c", "a", "b"]);
+    }
+
+    #[test]
+    fn reorders_groups_and_keeps_unknown_ones_last() {
+        let mut groups = vec![group("a", ""), group("b", ""), group("c", "a")];
+        order_groups(&mut groups, &["c".into(), "b".into()]);
+        let ids: Vec<_> = groups.iter().map(|g| g.id.as_str()).collect();
+        assert_eq!(ids, ["c", "b", "a"]);
     }
 
     #[test]

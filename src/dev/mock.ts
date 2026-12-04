@@ -597,6 +597,13 @@ mockIPC(
         saveGroups()
         return { groups, projects: views() }
       }
+      case 'order_groups': {
+        const order = (args as { ids: string[] }).ids
+        const rank = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length)
+        groups.sort((x, y) => rank(x.id) - rank(y.id))
+        saveGroups()
+        return { groups, projects: views() }
+      }
       case 'remove_group': {
         const gone = groups.find((g) => g.id === a.id)!
         for (const g of groups) if (g.parent === gone.id) g.parent = gone.parent
