@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.80.0 · 2026-12-04
+
+### Extensions
+- Extensions can ship a native program built for Linux, macOS and Windows: Squadron tells them which system it runs on so they start the right one.
+- Programs bundled in an extension stay executable once it is installed from the catalog or imported on Linux and macOS.
+
 ## 0.79.0 · 2026-12-04
 
 ### Interface
