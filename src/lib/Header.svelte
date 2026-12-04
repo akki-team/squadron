@@ -2,6 +2,7 @@
   import { getCurrentWindow } from '@tauri-apps/api/window'
   import { flip } from 'svelte/animate'
   import { inView } from './clicks'
+  import { dragRegion } from './titlebar'
   import { calling, clock, ofProject, retire, unread, waiting as agentsWaiting, waitingAgents } from './agents.svelte'
   import { needsYou, pullWait } from './pulls.svelte'
   import { inBar, tabClosed } from './groups'
@@ -179,8 +180,8 @@
   <svg class="pinned" width="11" height="11" viewBox="0 0 24 24" role="img" aria-label={t('shell.pinned')}><path d="M9 4h6l-1 6 4 4H6l4-4zM12 14v6" /></svg>
 {/snippet}
 
-<header data-tauri-drag-region bind:clientWidth={headerWidth} class:build-dev={import.meta.env.DEV}>
-  <div class="start" data-tauri-drag-region bind:clientWidth={startWidth}>
+<header use:dragRegion bind:clientWidth={headerWidth} class:build-dev={import.meta.env.DEV}>
+  <div class="start" use:dragRegion bind:clientWidth={startWidth}>
     <div class="anchor" data-menu>
       <button
         class="brand"
@@ -325,7 +326,7 @@
     <button class="add" aria-label={t('shell.addProject')} title={t('shell.addProject')} onclick={onadd}>+</button>
   </nav>
 
-  <div class="end" data-tauri-drag-region bind:clientWidth={endWidth}>
+  <div class="end" use:dragRegion bind:clientWidth={endWidth}>
     <ExtensionPages />
     {#if pullTotal}
       <div class="anchor" data-menu>
