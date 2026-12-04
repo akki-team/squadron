@@ -255,7 +255,7 @@ export default {
   added: 'ajoutées',
   linesRemoved: 'Lignes supprimées depuis le dernier commit',
   removed: 'supprimées',
-  saveHint: 'Ctrl S pour enregistrer',
+  saveHint: '{keys} pour enregistrer',
   newFile: 'Nouveau fichier',
   newFolder: 'Nouveau dossier',
   deleteKey: 'Suppr',

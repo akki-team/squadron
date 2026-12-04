@@ -6,7 +6,7 @@ import { composing } from './drafts.svelte'
 import { t, type Key } from './i18n/index.svelte'
 import { layout, setAgentTab, setPanel, type PanelKind } from './layout.svelte'
 import { projects } from './projects.svelte'
-import { patchSettings, settings } from './settings.svelte'
+import { hint, patchSettings, settings } from './settings.svelte'
 import type { Action } from './shortcuts'
 import { newAgent, type Agent } from './stream'
 import { END, EVENTS, GATE, SEGMENTS, type Director } from './tourScript'
@@ -106,7 +106,7 @@ function closeAll() {
 }
 
 export const titleOf = (stop: Stop) => t(`tour.${stop.id}Title` as Key)
-export const bodyOf = (stop: Stop) => t(`tour.${stop.id}Body` as Key)
+export const bodyOf = (stop: Stop) => t(`tour.${stop.id}Body` as Key, { keys: hint('quickOpen') })
 export const chapterName = (ch: Chapter) => t(`tour.chapter_${ch}` as Key)
 
 export const minutes = (stops: Stop[] = STOPS) => Math.max(1, Math.round((stops.reduce((a, s) => a + s.seconds, 0) + 20) / 60))

@@ -23,7 +23,7 @@ import ExtensionBanners from './lib/ExtensionBanners.svelte'
   import Customize from './lib/Customize.svelte'
   import { loadLayout } from './lib/layout-slots.svelte'
   import { checkUpdates, currentOverlay, itemForKeys, loadExtensions, runItem } from './lib/extensions.svelte'
-  import { combo } from './lib/shortcuts'
+  import { combo, MAC } from './lib/shortcuts'
   import ExtensionOverlay from './lib/ExtensionOverlay.svelte'
 import './lib/extensionFeed.svelte'
 import './lib/extensionWindows.svelte'
@@ -202,6 +202,7 @@ import './lib/extensionWindows.svelte'
     const action = shortcut(event)
     if (!action) return extensionKeys(event)
     if (action !== 'quit' && document.querySelector('dialog[open]')) return
+    if (MAC && event.key.startsWith('Arrow') && target?.closest?.('input, textarea, [contenteditable]')) return
     const inside = !projects.overview ? project : undefined
     if (SCOPED.includes(action) && !inside) return
     if (action !== 'interrupt') event.preventDefault()

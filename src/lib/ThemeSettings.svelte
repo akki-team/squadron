@@ -6,6 +6,7 @@
   import ExtensionLogo from './ExtensionLogo.svelte'
   import { SIZES, setZoom, zoom } from './zoom.svelte'
   import { CORAL } from './themes'
+  import { label, MOD } from './shortcuts'
 
   const PREVIEW = ['bg-main', 'bg-sidebar', 'surface-1', 'text', 'accent']
   const root = [...document.styleSheets]
@@ -72,7 +73,7 @@
 <h3>{t('settings.themeSize')}</h3>
 <div class="options">
   <div class="option">
-    <span class="label"><strong>{t('settings.interfaceSize')}</strong><small>{t('settings.interfaceSizeHint')}</small></span>
+    <span class="label"><strong>{t('settings.interfaceSize')}</strong><small>{t('settings.interfaceSizeHint', { mod: label(MOD) })}</small></span>
     <div class="segments" role="group" aria-label={t('settings.interfaceSize')}>
       {#each SIZES as size (size)}
         <button aria-pressed={Math.abs(zoom() - size) < 0.001} onclick={() => setZoom(size)}>{percent.format(size)}</button>
