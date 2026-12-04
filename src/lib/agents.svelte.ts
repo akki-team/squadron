@@ -15,6 +15,7 @@ import { addRule, defaultsFor, projects, remove as drop, setCards, type Project 
 import { ask } from './asking.svelte'
 import { editable, matches, ruleFor, ruleLabel } from './rules'
 import { settings } from './settings.svelte'
+import { boot } from './boot.svelte'
 import { layout } from './layout.svelte'
 import { entriesOf } from './transcript'
 import { deliver, take } from './shells.svelte'
@@ -403,10 +404,12 @@ async function adoptSaved() {
     if (known.has(data.project))
       adopting.push(
         adopt(data).then(() => {
+          boot.adopted++
           if (data.status === 'working' && (data.resumes ?? 0) < 3 && Date.now() - data.since < 86_400_000) cut.push(find(data.id)!)
         }),
       )
   }
+  boot.saved = adopting.length
   await Promise.all(adopting)
   for (const agent of cut) if (agent.status === 'interrupted') resume(agent)
 }

@@ -1,113 +1,102 @@
 <script lang="ts">
+  import { onMount } from 'svelte'
   import { invoke } from '@tauri-apps/api/core'
-  import { agents } from './agents.svelte'
-  import { t } from './i18n/index.svelte'
-  import { projects } from './projects.svelte'
   import { boot, done } from './boot.svelte'
-  import Trans from './Trans.svelte'
   import AkkiLogo from './AkkiLogo.svelte'
 
-  type Step = 'settings' | 'projects' | 'agents' | 'pulls' | 'ready'
-  const STEPS: Step[] = ['settings', 'projects', 'agents', 'pulls', 'ready']
-  const LABELS = { settings: 'shell.splashSettings', projects: 'shell.splashProjects', agents: 'shell.splashAgents', pulls: 'shell.splashPulls' } as const
-  const NAMES = ['shell.splashStepSettings', 'shell.splashStepProjects', 'shell.splashStepAgents', 'shell.splashStepPulls'] as const
-  const PACE = 700
-  const HOP = 0.5
-  const MOVE = 0.42
+  const WORD = 'SQUADRON'
+  const ANCHOR = [0.5, 0.5, 0.2, 0.5, 0.34, 0.32, 0.5, 0.84]
+  const MARKS = [0, 0.12, 0.3, 0.85, 1]
+  const CAPS = [3000, 5000, 8000, 1500]
+  const MIN = 2600
+  const HOPS = 2
+  const HOP = 440
+  const HOP_HEIGHT = 1.6
+  const MOVE = 300
+  const ENTER = 500
+  const JUMP = 1.7
+  const MARBLE = 0.54
+  const FILL = 150
 
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-  let phase = $state<'loading' | 'ready' | 'fly' | 'landed' | 'open' | 'out' | 'gone'>(still ? 'gone' : 'loading')
+  let phase = $state<'run' | 'landed' | 'open' | 'out' | 'gone'>(still ? 'gone' : 'run')
   let quick = $state(false)
-  let step = $state<Step>('settings')
-  let total = $state(0)
-  let shown = $state(0)
-  let first = $state('')
   let root = $state<HTMLElement>()
+  let word = $state<HTMLElement>()
   let logo = $state<HTMLElement>()
   let ball = $state<HTMLElement>()
   let squasher = $state<HTMLElement>()
   let mask = $state('')
   let rim = $state<{ x: number; y: number; r: number; o: number } | null>(null)
-  const segs: HTMLElement[] = []
-  const fills: HTMLElement[] = []
+  const letters: HTMLElement[] = $state([])
 
-  const marble = { x: 0, y: 0, r: 0 }
-  const filled = [0, 0, 0, 0]
-  let cur = 0
-  let mode: 'hop' | 'move' = 'hop'
-  let beat = 0
-  let squash = 0
-  let since = 0
-  let seen: Step = 'settings'
-
-  invoke<string | null>('account_name').then((found) => (first = found ?? ''), () => {})
-
-  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
-  const until = (done: () => boolean, cap = Infinity) =>
-    new Promise<void>((resolve) => {
-      const start = performance.now()
-      const look = () => (done() || performance.now() - start > cap ? resolve() : setTimeout(look, 30))
-      look()
-    })
+  let metrics = { px: 0, base: 0, high: 0, top: [] as number[], anchors: [] as { x: number; y: number }[], em: 0 }
   const live = () => phase !== 'out' && phase !== 'gone'
   const lerp = (a: number, b: number, k: number) => a + (b - a) * k
   const ease = (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2)
-  const em = () => parseFloat(getComputedStyle(root!).fontSize)
-  const tween = (ms: number, each: (k: number) => void) =>
-    new Promise<void>((resolve) => {
-      const start = performance.now()
-      const tick = (now: number) => {
-        const k = Math.min(1, (now - start) / ms)
-        if (live()) each(k)
-        if (k < 1 && live()) requestAnimationFrame(tick)
-        else resolve()
-      }
-      requestAnimationFrame(tick)
-    })
+  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-  function draw() {
-    if (!ball) return
-    ball.style.transform = `translate(${marble.x - marble.r}px, ${marble.y - marble.r}px)`
-    ball.style.width = ball.style.height = `${2 * marble.r}px`
+  function measure() {
+    const style = getComputedStyle(word!)
+    const px = parseFloat(style.fontSize)
+    const ctx = document.createElement('canvas').getContext('2d')!
+    ctx.font = `700 ${px}px ${style.fontFamily}`
+    const H = ctx.measureText('H')
+    const base = (px - (H.fontBoundingBoxAscent + H.fontBoundingBoxDescent)) / 2 + H.fontBoundingBoxAscent
+    const top = [...WORD].map((c) => base - ctx.measureText(c).actualBoundingBoxAscent)
+    const anchors = letters.map((el, i) => {
+      const box = el.getBoundingClientRect()
+      return { x: box.left + ANCHOR[i] * box.width, y: box.top + top[i] }
+    })
+    metrics = { px, base, high: Math.min(...top), top, anchors, em: parseFloat(getComputedStyle(root!).fontSize) }
   }
 
-  let last = 0
-  function frame(now: number) {
-    if (phase !== 'loading' && phase !== 'ready') return
-    requestAnimationFrame(frame)
-    if (!root || segs.length < 4) return
-    const dt = Math.min(0.04, (now - (last || now)) / 1000)
-    last = now
-    if (step !== seen) {
-      seen = step
-      since = now
+  function setFill(i: number, k: number) {
+    const cut = k <= 0 ? metrics.px + 4 : k >= 1 ? -4 : metrics.base - k * (metrics.base - metrics.high)
+    letters[i].style.setProperty('--cut', `${cut}px`)
+    if (k >= 1) setTimeout(() => letters[i]?.classList.add('full'), FILL)
+  }
+
+  const ready = () => [boot.settings, boot.projects, boot.agents >= 0, boot.pulls]
+  let stage = 0
+  let stageAt = 0
+  let p = 0
+  let pAt = 0
+  function progress(now: number) {
+    while (stage < 4 && (ready()[stage] || now - stageAt > CAPS[stage])) {
+      stage++
+      stageAt = now
     }
-    const k = STEPS.indexOf(step)
-    for (let i = 0; i < 4; i++) {
-      const local = i === 2 ? (total ? shown / total : 1) : Math.min(1, (now - since) / PACE) * 0.9
-      const want = k > i ? 1 : k === i ? local : 0
-      filled[i] += (want - filled[i]) * Math.min(1, dt * 9)
-      if (want === 1 && filled[i] > 0.97) filled[i] = 1
-      fills[i].style.width = `${filled[i] * 100}%`
-      segs[i].classList.toggle('full', filled[i] === 1)
-      segs[i].classList.toggle('cur', i === Math.min(3, k))
+    let target = 1
+    if (stage < 4) {
+      const local = stage === 2 && boot.saved > 0 ? boot.adopted / boot.saved : 0.85 * (1 - Math.exp(-(now - stageAt) / 1200))
+      target = MARKS[stage] + (MARKS[stage + 1] - MARKS[stage]) * Math.min(local, 0.98)
     }
-    squash = Math.max(0, squash - dt / 0.14)
-    beat += dt / (mode === 'hop' ? HOP : MOVE)
-    if (beat >= 1) {
-      beat = 0
-      squash = 1
-      if (mode === 'move') cur++
-      mode = cur < Math.min(3, k) && filled[cur] === 1 ? 'move' : 'hop'
-    }
-    const size = em()
-    const box = (i: number) => segs[i].getBoundingClientRect()
-    const center = (i: number) => box(i).left + box(i).width / 2
-    marble.r = 0.62 * size
-    marble.x = mode === 'move' ? lerp(center(cur), center(cur + 1), beat) : center(cur)
-    marble.y = box(cur).top - marble.r - (mode === 'move' ? 3.2 : 1.65) * size * 4 * beat * (1 - beat)
-    if (squasher) squasher.style.transform = `scale(${1 + 0.32 * squash}, ${1 - 0.3 * squash})`
-    draw()
+    p = Math.max(p, Math.min(target, p + (now - pAt) / MIN))
+    pAt = now
+    if (target === 1 && p > 0.996) p = 1
+    return p
+  }
+
+  const place = (x: number, y: number, r: number, scale = 1) => ({ transform: `translate(${x - r}px, ${y - r}px) scale(${scale})` })
+
+  function fly(ms: number, at: (k: number) => Keyframe, steps = 16) {
+    const frames = Array.from({ length: steps + 1 }, (_, i) => at(i / steps))
+    return ball!.animate(frames, { duration: ms, fill: 'forwards' }).finished.catch(() => {})
+  }
+
+  function squash() {
+    squasher?.animate([{ transform: 'scale(1.32, 0.7)' }, { transform: 'scale(1)' }], { duration: 140 })
+  }
+
+  async function segment(mode: 'enter' | 'hop' | 'move', from: number) {
+    const r = MARBLE * metrics.em
+    const a = metrics.anchors[from]
+    const b = metrics.anchors[Math.min(7, from + 1)]
+    const em = metrics.em
+    if (mode === 'enter') return fly(ENTER, (k) => place(a.x, lerp(a.y - 9 * em, a.y, k * k) - r, r))
+    if (mode === 'move') return fly(MOVE, (k) => place(lerp(a.x, b.x, k), lerp(a.y, b.y, k) - r - (HOP_HEIGHT + 0.6) * em * 4 * k * (1 - k), r))
+    return fly(HOP, (k) => place(a.x, a.y - r - HOP_HEIGHT * em * 4 * k * (1 - k), r))
   }
 
   function dot() {
@@ -115,65 +104,67 @@
     return { x: found.left + found.width / 2, y: found.top + found.height / 2, r: found.width / 2 }
   }
 
-  async function land() {
-    phase = 'fly'
-    if (squasher) squasher.style.transform = ''
-    const to = dot()
-    const from = { ...marble }
-    const lift = 10 * em()
-    await tween(900, (k) => {
-      marble.x = lerp(from.x, to.x, k)
-      marble.y = lerp(from.y, to.y, k * k) - lift * 4 * k * (1 - k) * (1 - k)
-      marble.r = lerp(from.r, to.r, k)
-      draw()
-    })
+  async function run() {
+    await document.fonts.ready
+    if (!live() || !word) return
+    measure()
+    letters.forEach((_, i) => setFill(i, 0))
+    const r = MARBLE * metrics.em
+    ball!.style.width = ball!.style.height = `${2 * r}px`
+    stageAt = pAt = performance.now()
+    const fill = Array(8).fill(0)
+    let cur = 0
+    let mode: 'enter' | 'hop' | 'move' = 'enter'
+    while (live()) {
+      await segment(mode, cur)
+      if (!live()) return
+      if (mode === 'move') cur++
+      if (mode !== 'enter') squash()
+      let next = Math.min(1, fill[cur] + 1 / HOPS, Math.max(fill[cur], progress(performance.now()) * 8 - cur))
+      if (next > 0.999) next = 1
+      if (next !== fill[cur]) setFill(cur, next)
+      fill[cur] = next
+      if (next === 1 && cur === 7 && p === 1) break
+      mode = next === 1 && cur < 7 ? 'move' : 'hop'
+    }
+    await wait(Math.max(590, FILL + 150))
     if (!live()) return
-    squasher?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.5, 0.55)', offset: 0.35 }, { transform: 'scale(0.9, 1.12)', offset: 0.7 }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' })
-    await wait(260)
+    const a = metrics.anchors[7]
+    const from = { x: a.x, y: a.y - r }
+    const to = dot()
+    const lift = Math.abs(to.y - from.y) / 2 + JUMP * metrics.em
+    await fly(620, (k) => place(lerp(from.x, to.x, k), lerp(from.y, to.y, k) - lift * 4 * k * (1 - k), r, lerp(1, to.r / r, k)), 24)
+    if (!live()) return
+    await squasher?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.5, 0.55)', offset: 0.35 }, { transform: 'scale(0.9, 1.12)', offset: 0.7 }, { transform: 'scale(1)' }], { duration: 240, easing: 'ease-out' }).finished.catch(() => {})
     if (!live()) return
     phase = 'landed'
-    await wait(540)
+    await wait(520)
     if (!live()) return
     phase = 'open'
-    const { x, y, r } = dot()
-    const far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 4
-    await tween(850, (k) => {
-      const radius = lerp(r, far, ease(k))
-      mask = `radial-gradient(circle at ${x}px ${y}px, transparent ${radius}px, black ${radius + 0.5}px)`
-      rim = { x, y, r: radius, o: k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4 }
+    const far = Math.hypot(Math.max(to.x, innerWidth - to.x), Math.max(to.y, innerHeight - to.y)) + 4
+    const start = performance.now()
+    await new Promise<void>((resolve) => {
+      const tick = (now: number) => {
+        const k = Math.min(1, (now - start) / 850)
+        if (!live()) return resolve()
+        const radius = lerp(to.r, far, ease(k))
+        mask = `radial-gradient(circle at ${to.x}px ${to.y}px, transparent ${radius}px, black ${radius + 0.5}px)`
+        rim = { x: to.x, y: to.y, r: radius, o: k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4 }
+        if (k < 1) requestAnimationFrame(tick)
+        else resolve()
+      }
+      requestAnimationFrame(tick)
     })
     if (phase === 'open') phase = 'gone'
   }
 
-  async function run() {
-    requestAnimationFrame(frame)
-    await Promise.all([wait(250), until(() => boot.settings, 3000)])
-    if (!live()) return
-    step = 'projects'
-    await Promise.all([wait(380), until(() => boot.projects, 5000)])
-    await wait(150)
-    if (!live()) return
-    step = 'agents'
-    await until(() => boot.agents >= 0, 5000)
-    total = Math.max(boot.agents, agents.list.length)
-    for (let i = 1; i <= total && live(); i++) {
-      await wait(total <= 7 ? 230 + ((i * 137) % 5) * 70 : Math.max(2600 / total, 16))
-      shown = i
-    }
-    await wait(520)
-    if (!live()) return
-    step = 'pulls'
-    await Promise.all([wait(300), until(() => boot.pulls, 1500)])
-    if (!live()) return
-    step = 'ready'
-    phase = 'ready'
-    await until(() => cur === 3 && filled[3] === 1, 2500)
-    await wait(500)
-    if (!live() || !logo) return
-    land()
-  }
-
-  if (!still) run()
+  onMount(() => {
+    if (still) return
+    run()
+    const resize = () => live() && word && measure()
+    addEventListener('resize', resize)
+    return () => removeEventListener('resize', resize)
+  })
 
   $effect(() => {
     if (phase === 'gone') done()
@@ -181,6 +172,7 @@
 
   function skip(event: Event) {
     if (!live()) return
+    if (logo?.contains(event.target as Node)) invoke('open_link', { url: 'https://www.akki.fr' }).catch(() => {})
     event.preventDefault()
     event.stopPropagation()
     quick = true
@@ -193,41 +185,28 @@
 <svelte:window onkeydowncapture={skip} onpointerdowncapture={skip} />
 
 {#if phase !== 'gone'}
-  <div class="splash" class:landing={phase === 'fly' || phase === 'landed' || phase === 'open'} class:out={phase === 'out'} class:quick bind:this={root} style:mask-image={mask || null} style:-webkit-mask-image={mask || null}>
+  <div class="splash" class:out={phase === 'out'} class:quick bind:this={root} style:mask-image={mask || null} style:-webkit-mask-image={mask || null}>
     <div class="center">
-      <div class="steps" aria-hidden="true">
-        {#each NAMES as name, i (name)}
-          <div class="st" bind:this={segs[i]}><i bind:this={fills[i]}></i><span>{t(name)}</span></div>
+      <div class="word" role="img" aria-label="Squadron" bind:this={word}>
+        {#each WORD as c, i (i)}
+          <span class="letter" bind:this={letters[i]} aria-hidden="true"><span class="ring">{c}</span><span class="fill">{c}</span></span>
         {/each}
       </div>
-      <div class="label" class:done={step === 'ready'} role="status">
-        {#key step}
-          <span class="swap">
-            {#if step !== 'ready'}
-              <b>{t(LABELS[step])}</b>
-            {:else if first}
-              <Trans k="shell.splashReadyName">{#snippet name()}<b>{first}</b>{/snippet}</Trans>
-            {:else}
-              {t('shell.splashReady')}
-            {/if}
-          </span>
-        {/key}
-      </div>
-      <div class="count">
-        {#if step === 'agents'}
-          {shown} / {total}
-        {:else if step === 'ready'}
-          {t('shell.splashAgentCount', { count: agents.list.length })} · {t('shell.splashProjectCount', { count: projects.list.length })}
-        {:else}
-          &nbsp;
-        {/if}
-      </div>
     </div>
-    <div class="by">
-      <span>{t('shell.poweredBy')}</span>
-      <span class="logo" bind:this={logo}><AkkiLogo height={36} dot={phase === 'landed' || phase === 'open'} /></span>
-    </div>
+    <button class="by" bind:this={logo} aria-label="akki.fr"><AkkiLogo height={30} dot={phase === 'landed' || phase === 'open'} /></button>
     <div class="ball" class:gone={phase === 'landed' || phase === 'open'} bind:this={ball} aria-hidden="true"><div class="marble" bind:this={squasher}></div></div>
+    <svg class="filters" width="0" height="0" aria-hidden="true">
+      <filter id="splash-ring" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
+        <feMorphology in="SourceAlpha" operator="erode" radius="1.2" result="inner" />
+        <feComposite in="SourceAlpha" in2="inner" operator="out" result="edge" />
+        <feFlood />
+        <feComposite in2="edge" operator="in" />
+      </filter>
+      <filter id="splash-solid" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
+        <feFlood />
+        <feComposite in2="SourceAlpha" operator="in" />
+      </filter>
+    </svg>
   </div>
   {#if rim}
     <div class="rim" style:left="{rim.x - rim.r}px" style:top="{rim.y - rim.r}px" style:width="{2 * rim.r}px" style:height="{2 * rim.r}px" style:opacity={rim.o}></div>
@@ -240,7 +219,7 @@
     inset: 0;
     z-index: 1000;
     font-size: clamp(13px, 1.45vw, 22px);
-    background: radial-gradient(ellipse at 50% 42%, var(--surface-1) 0%, var(--bg-app) 70%);
+    background: var(--bg-app);
     transition: opacity 0.5s;
   }
 
@@ -248,110 +227,60 @@
     position: absolute;
     inset: 0;
     display: flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
-    transition:
-      opacity 0.35s,
-      transform 0.5s cubic-bezier(0.2, 0.9, 0.3, 1);
   }
 
-  .landing .center {
-    opacity: 0;
-    transform: translateY(-1em);
-  }
-
-  .steps {
+  .word {
     display: flex;
-    gap: 0.83em;
+    font-size: 3.2em;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--text-strong);
   }
 
-  .st {
+  .letter {
     position: relative;
-    width: 8.3em;
-    height: 4px;
-    border-radius: 2px;
-    background: var(--surface-3);
+    display: block;
+    margin: 0 0.15em;
   }
 
-  .st i {
+  .ring {
+    display: block;
+    filter: url(#splash-ring);
+  }
+
+  .fill {
     position: absolute;
-    inset: 0 auto 0 0;
-    width: 0;
-    border-radius: 2px;
-    background: var(--text-faint);
-    transition: background 0.25s;
+    inset: 0;
+    filter: url(#splash-solid);
+    clip-path: inset(var(--cut, 200%) -2px 0 -2px);
+    transition: clip-path 150ms ease-in-out;
   }
 
-  .st:global(.full) i {
-    background: var(--accent);
+  .letter:global(.full) .ring {
+    visibility: hidden;
   }
 
-  .st span {
+  .filters {
     position: absolute;
-    left: 50%;
-    top: 1.1em;
-    transform: translateX(-50%);
-    font: 0.72em var(--mono);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    white-space: nowrap;
-    color: var(--text-faint);
-    transition: color 0.25s;
   }
 
-  .st:global(.cur) span,
-  .st:global(.full) span {
-    color: var(--text-2);
-  }
-
-  .label {
-    margin-top: 4.4em;
-    height: 1.4em;
-    font-size: 0.95em;
-    color: var(--text-muted);
-  }
-
-  .label b {
-    color: var(--text);
-    font-weight: 600;
-  }
-
-  .label.done :global(b) {
-    color: var(--accent-soft);
-  }
-
-  .swap {
-    display: inline-block;
-    animation: swap 0.25s;
-  }
-
-  .count {
-    margin-top: 0.5em;
-    font-family: var(--mono);
-    font-size: 0.75em;
-    color: var(--text-faint);
+  .filters feFlood {
+    flood-color: var(--text-strong);
   }
 
   .by {
     position: absolute;
     right: 1.9em;
     bottom: 1.6em;
-    display: flex;
-    align-items: baseline;
-    gap: 0.7em;
+    display: block;
     color: var(--text-2);
   }
 
-  .by > span:first-child {
-    font: 0.75em var(--mono);
-    letter-spacing: 0.06em;
-    color: var(--text-faint);
-  }
-
-  .logo :global(svg) {
+  .by :global(svg) {
     width: auto;
-    height: 2.5em;
+    height: 2em;
   }
 
   .ball {
@@ -360,6 +289,7 @@
     top: 0;
     pointer-events: none;
     will-change: transform;
+    transform: translate(-100px, -100px);
   }
 
   .ball.gone {
@@ -388,11 +318,5 @@
 
   .quick {
     transition: opacity 0.2s;
-  }
-
-  @keyframes swap {
-    from {
-      opacity: 0;
-    }
   }
 </style>

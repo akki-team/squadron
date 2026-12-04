@@ -1,4 +1,3 @@
-pub mod account;
 pub mod activity;
 pub mod agents;
 pub mod artifacts;
@@ -2626,11 +2625,6 @@ fn load_agent(files: State<AgentFiles>, id: String) -> Option<String> {
 }
 
 #[tauri::command]
-async fn account_name() -> Option<String> {
-    account::read_first_name()
-}
-
-#[tauri::command]
 async fn load_agents(files: State<'_, AgentFiles>) -> Result<Vec<String>, String> {
     Ok(spread(&json_files(&files.0), |p| {
         stored::header(&std::fs::read_to_string(p).ok()?)
@@ -3505,7 +3499,6 @@ pub fn run() {
             save_agent,
             delete_agent_file,
             load_agents,
-            account_name,
             load_entries,
             agent_texts,
             archived_texts,
