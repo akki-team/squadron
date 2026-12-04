@@ -49,7 +49,7 @@ export default {
   diffTitle: 'Diff',
   diffBody: "Les fichiers modifiés par l'agent, côte à côte. Un commentaire sur une ligne lui est renvoyé directement.",
   editorTitle: 'Éditeur et ouverture rapide',
-  editorBody: "Ouvrez n'importe quel fichier du projet à côté de la conversation ; Ctrl Maj F en retrouve un par son nom.",
+  editorBody: "Ouvrez n'importe quel fichier du projet à côté de la conversation ; {keys} en retrouve un par son nom.",
   terminalTitle: 'Terminal',
   terminalBody: 'Un terminal dans le dossier du projet, à côté de la conversation.',
   browserTitle: 'Navigateur',

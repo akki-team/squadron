@@ -253,7 +253,7 @@ export default {
   added: 'added',
   linesRemoved: 'Lines removed since the last commit',
   removed: 'removed',
-  saveHint: 'Ctrl S to save',
+  saveHint: '{keys} to save',
   newFile: 'New file',
   newFolder: 'New folder',
   deleteKey: 'Del',

@@ -17,6 +17,7 @@ import { errorText, locale, t } from './i18n/index.svelte'
 import { layout, setPanel } from './layout.svelte'
 import { active, AGENTS, EXTENSION_SLOTS, EXEC_SECRETS, execOf, argsOf, PROJECTS, USAGE, ARGS, catalogOf, EXEC, SKILLS, skillsOf, type Source, grantsOf, itemsOf, keyedItem, spotlightOf, load, NET, panelsOf, promptOf, text, themeOf, overlayOf, toolsOf, updatesOf, type Account, type CatalogEntry, type Category, type OptionValue, type Found, type Item, type Extension, type Panel, type Text } from './extensions'
 import type { Slot } from './slots'
+import { MAC } from './shortcuts'
 import { workdir, type Agent } from './stream'
 import { waitingKind } from './activity'
 import { type as typeInTerminal } from './terminals.svelte'
@@ -159,7 +160,7 @@ export const extensionItems = (slot: Slot) => itemsOf(extensions.list, slot)
 
 export const spotlightItems = () => spotlightOf(extensions.list)
 
-export const itemForKeys = (keys: string) => keyedItem(extensions.list, keys)
+export const itemForKeys = (keys: string) => keyedItem(extensions.list, keys, MAC)
 
 export const shareTool = (extension: string, tool: string, input: unknown, agent: Agent) =>
   invoke<string>('extensions_wasm_tool', { id: extension, name: tool, input: JSON.stringify(input), agent: info(agent) })
