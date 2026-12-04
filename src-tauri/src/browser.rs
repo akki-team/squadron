@@ -12,7 +12,9 @@ const SIZE: (f64, f64) = (1280.0, 800.0);
 const AWAY: f64 = -20000.0;
 const CONSOLE: &str = "(() => { const key = Symbol.for('squadron.console'); if (window[key]) return; const kept = []; Object.defineProperty(window, key, { value: kept }); const plain = (a) => { const p = Object.getPrototypeOf(a); return p === Object.prototype || p === Array.prototype || p === null }; const text = (a) => { try { if (a instanceof Error) return a.stack || String(a); if (a === null || typeof a !== 'object') return String(a); return plain(a) ? JSON.stringify(a) : Object.prototype.toString.call(a) } catch { return '?' } }; const add = (level, args) => { try { if (kept.length >= 200) kept.shift(); kept.push([level, Array.from(args, text).join(' ').slice(0, 600)]) } catch {} }; for (const level of ['error', 'warn']) { const f = console[level]; console[level] = function (...args) { add(level, args); return f.apply(this, args) } } addEventListener('error', (e) => { if (e instanceof ErrorEvent) add('error', [e.error || e.message]) }, true); addEventListener('unhandledrejection', (e) => add('error', ['Unhandled rejection:', e.reason])) })()";
 const LOGS: usize = 300;
+#[cfg(target_os = "linux")]
 const TALL: i32 = 16384;
+#[cfg(target_os = "linux")]
 const TALL_INLINE: f64 = 2000.0;
 const NATIVE_DIALOGS: &str = "for (const name of ['alert', 'confirm']) window[name] = function () { const f = document.createElement('iframe'); f.style.display = 'none'; document.documentElement.appendChild(f); try { return f.contentWindow[name](...arguments) } finally { f.remove() } }";
 
@@ -256,6 +258,7 @@ impl Browser {
         }
     }
 
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     pub(crate) fn kept(&self, tab: &str, session: &[u8]) {
         let session = base64::engine::general_purpose::STANDARD.encode(session);
         self.update(tab, |t| {
@@ -351,6 +354,7 @@ impl Browser {
         }
     }
 
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     pub(crate) fn loading(&self, tab: &str, loading: bool) {
         self.update(tab, |t| {
             if loading {
@@ -364,6 +368,7 @@ impl Browser {
         });
     }
 
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     pub(crate) fn located(&self, tab: &str, url: String) {
         self.update(tab, |t| {
             t.info.url != url && {
@@ -382,6 +387,7 @@ impl Browser {
         });
     }
 
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     pub(crate) fn failed(&self, tab: &str, error: String) {
         self.update(tab, |t| {
             t.failed = Some(error);
@@ -389,6 +395,7 @@ impl Browser {
         });
     }
 
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
     pub(crate) fn logged(&self, tab: &str, failed: bool, line: String) {
         self.update(tab, |t| {
             log(t, failed, line);
