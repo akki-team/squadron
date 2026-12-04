@@ -2026,6 +2026,23 @@ fn package_manager_busy() -> bool {
 }
 
 #[tauri::command]
+async fn title_bar_double_click(window: tauri::Window) -> Result<(), String> {
+    let pref = tauri::async_runtime::spawn_blocking(system::title_bar_pref)
+        .await
+        .ok()
+        .flatten();
+    match system::title_bar_action(pref.as_deref()) {
+        system::TitleBarAction::Minimize => window.minimize(),
+        system::TitleBarAction::Maximize if window.is_maximized().unwrap_or(false) => {
+            window.unmaximize()
+        }
+        system::TitleBarAction::Maximize => window.maximize(),
+        system::TitleBarAction::Nothing => Ok(()),
+    }
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 async fn squadron_changelog(version: String, locale: String) -> Result<String, String> {
     if !version.chars().all(|c| c.is_ascii_digit() || c == '.')
         || !locale.chars().all(|c| c.is_ascii_lowercase())
@@ -3376,6 +3393,7 @@ pub fn run() {
             system_load,
             system_processes,
             package_manager_busy,
+            title_bar_double_click,
             squadron_changelog,
             stop_turn,
             open_link,
