@@ -1,5 +1,6 @@
 use serde::Serialize;
 use std::collections::HashMap;
+#[cfg(not(target_os = "macos"))]
 use std::fs;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
