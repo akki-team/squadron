@@ -31,7 +31,7 @@ let display: Record<string, Partial<Display>> = {}
 
 export type AgentSort = { by: 'none' | 'updated' | 'created' | 'name'; desc: boolean }
 export type AgentTab = 'agents' | 'reviews'
-let sort: AgentSort = { by: 'none', desc: false }
+let sort: AgentSort = { by: 'updated', desc: true }
 let sorts: Record<string, AgentSort> = {}
 let projectsWidth = 380
 let notesWidth = 250
@@ -40,9 +40,10 @@ let orders: Record<string, string[]> = {}
 let agentTabs: Record<string, AgentTab> = {}
 let contextShown = 'percent'
 try {
-  sort = { ...sort, ...read('squadron.sort') }
-  sorts = read('squadron.sorts')
   orders = read('squadron.agent-orders')
+  const handOrdered = localStorage.getItem('squadron.sort') === null && Object.keys(orders).length > 0
+  sort = handOrdered ? { by: 'none', desc: false } : { ...sort, ...read('squadron.sort') }
+  sorts = read('squadron.sorts')
   agentTabs = read('squadron.agent-tabs')
   stored = Number(localStorage.getItem('squadron.sidebar')) || 304
   split = localStorage.getItem('squadron.diff') === 'split'
