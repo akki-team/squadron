@@ -5,6 +5,7 @@
   import { dragRegion } from './titlebar'
   import { calling, clock, ofProject, retire, unread, waiting as agentsWaiting, waitingAgents } from './agents.svelte'
   import { needsYou, pullWait } from './pulls.svelte'
+  import { tucked } from './stream'
   import { inBar, tabClosed } from './groups'
     import { getVersion } from '@tauri-apps/api/app'
   import { checkNow } from './update.svelte'
@@ -22,7 +23,7 @@
   let { onadd }: { onadd: () => void } = $props()
 
   const glow = (busy: boolean) => (busy ? `effect-${settings.tab_effect}` : '')
-  const working = (path: string) => ofProject(path).some((a) => a.status === 'working' && !pullWait(a)?.merge)
+  const working = (path: string) => ofProject(path).some((a) => a.status === 'working' && !pullWait(a)?.merge && !tucked(a))
   const failed = (path: string) => ofProject(path).filter((a) => a.status === 'error' && !a.errorSeen).length
 
   let heard = new Set<string>()

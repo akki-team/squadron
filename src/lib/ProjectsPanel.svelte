@@ -7,6 +7,7 @@
   import { addGroup, editGroup, editProject, moveProjects, orderGroups, orderProjects, projects, removeGroup, type Project } from './projects.svelte'
   import { hint, settings } from './settings.svelte'
   import StatusIcon from './StatusIcon.svelte'
+  import { tucked } from './stream'
   import { errorText, t } from './i18n/index.svelte'
 
   type GroupRow = Extract<Row, { kind: 'group' }>
@@ -41,7 +42,7 @@
     return out
   })
 
-  const stat = (path: string): Stat => ({ working: ofProject(path).some((a) => a.status === 'working') ? 1 : 0, waiting: waiting(path), failed: failed(path) })
+  const stat = (path: string): Stat => ({ working: ofProject(path).some((a) => a.status === 'working' && !tucked(a)) ? 1 : 0, waiting: waiting(path), failed: failed(path) })
   const inside = (id: string) => rollup(projects.groups, projects.list, id, stat)
   const count = (id: string) => contained(projects.groups, projects.list, id).length
   const glow = (path: string) => (stat(path).working ? `effect-${settings.projects_effect}${settings.projects_effect === 'bar' ? ' stripe' : ''}` : '')

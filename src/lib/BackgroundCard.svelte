@@ -5,13 +5,15 @@
   import { t } from './i18n/index.svelte'
   import Icon from './Icon.svelte'
   import { pullWait } from './pulls.svelte'
-  import { calls, type Agent } from './stream'
+  import { calls, folded, type Agent } from './stream'
 
   let { agent, onterminal }: { agent: Agent; onterminal: (command: string) => void } = $props()
 
   const wait = $derived(pullWait(agent))
   const merge = $derived(wait?.merge ? wait.pull : null)
   const own = $derived(agent.pullWait)
+  const plain = $derived(!merge && !own)
+  const fold = (value: boolean) => agent.background.forEach((b) => (b.folded = value))
   const started = $derived(own?.since ?? Math.min(...agent.background.map((b) => b.started)))
   const callOf = (id: string) => calls(agent).find((c) => c.id === id)
   const outputOf = (id: string) =>
@@ -20,6 +22,14 @@
       : /Output is being written to: (\S+?)\.?(\s|$)/.exec(callOf(id)?.result?.text ?? '')?.[1]
 </script>
 
+{#if plain && folded(agent)}
+  <button class="tucked" aria-expanded="false" onclick={() => fold(false)}>
+    <span class="chevron" aria-hidden="true"><Icon name="next" size={12} /></span>
+    <svg class="slow" width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="4 5" /></svg>
+    <span class="gist">{t('conversation.tuckedTasks', { count: agent.background.length })}<span class="names"> — {agent.background.map((b) => b.name).join(', ')}</span></span>
+    <span class="mono">{duration(clock.now - started)}</span>
+  </button>
+{:else}
 <section class="background" class:merge aria-label={t('conversation.inBackground')}>
   <div class="head">
     {#if merge}
@@ -51,6 +61,7 @@
         <small>{t('conversation.resumesAlone')}</small>
       </span>
       <span class="mono">{duration(clock.now - started)}</span>
+      <button class="btn btn-ghost" title={t('conversation.foldTaskHelp')} onclick={() => fold(true)}><Icon name="collapse" size={12} />{t('conversation.foldTask')}</button>
     {/if}
   </div>
   {#each agent.background as task (task.id)}
@@ -66,6 +77,7 @@
     </div>
   {/each}
 </section>
+{/if}
 
 <style>
   .background {
@@ -187,5 +199,50 @@
   .btn {
     height: 28px;
     padding: 0 12px;
+  }
+
+  .tucked {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 2px 0;
+    font-size: 12.5px;
+    color: var(--text-muted);
+    text-align: left;
+  }
+
+  .tucked:hover .gist {
+    color: var(--text-2);
+  }
+
+  .chevron {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 3px;
+    background: var(--surface-3);
+  }
+
+  .tucked svg.slow {
+    flex: none;
+    fill: none;
+    stroke: var(--background);
+    stroke-width: 3.5;
+  }
+
+  .gist {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .names {
+    color: var(--text-dim);
   }
 </style>

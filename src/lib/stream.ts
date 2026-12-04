@@ -74,7 +74,7 @@ export type Subagent = {
   log: Block[]
 }
 
-export type BackgroundTask = { id: string; toolUseId: string; name: string; started: number }
+export type BackgroundTask = { id: string; toolUseId: string; name: string; started: number; folded?: boolean }
 
 export const INTERNAL = ['TaskCreate', 'TaskUpdate', 'TaskList', 'TaskGet', 'ToolSearch']
 
@@ -429,6 +429,10 @@ export const inBackground = (agent: Agent) => [
   ...agent.subagents.filter((s) => s.status === 'running').map((s) => ({ id: s.task, toolUseId: s.id, name: s.name, started: s.started, subagent: true })),
   ...agent.background.map((b) => ({ ...b, subagent: false })),
 ]
+
+export const folded = (agent: Agent) => agent.background.length > 0 && agent.background.every((b) => b.folded)
+
+export const tucked = (agent: Agent) => agent.held && !agent.pullWait && folded(agent) && !agent.subagents.some((s) => s.status === 'running')
 
 export const running = (agent: Agent) => agent.subagents.filter((s) => s.status === 'running').length + agent.background.length
 

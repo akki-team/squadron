@@ -1,6 +1,6 @@
 import { changedFiles } from './diff'
 import type { Key } from './i18n/index.svelte'
-import { calls, type Agent, type Options } from './stream'
+import { calls, tucked, type Agent, type Options } from './stream'
 
 export type Column = 'todo' | 'progress' | 'review' | 'done'
 
@@ -29,10 +29,10 @@ export function mirror(a: Agent, detail: string): Mirror {
     id: a.id,
     project: a.project,
     name: a.name,
-    status: a.status,
+    status: tucked(a) ? 'done' : a.status,
     attention: a.attention,
     goal: a.goal,
-    held: a.held,
+    held: a.held && !tucked(a),
     detail,
     done: a.tasks.filter((t) => t.status === 'completed').length,
     total: a.tasks.length,

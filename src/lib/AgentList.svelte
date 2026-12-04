@@ -18,7 +18,7 @@
   import { behind, lists, lookUpLists, pullWait } from './pulls.svelte'
   import BackgroundTip from './BackgroundTip.svelte'
   import StatusIcon from './StatusIcon.svelte'
-  import { activity, blank, created, type Agent } from './stream'
+  import { activity, blank, created, tucked, type Agent } from './stream'
   import { asking, count, tally } from './subagents'
   import { list as join, t, type Key } from './i18n/index.svelte'
 
@@ -254,13 +254,14 @@
 
   const blocked = (agent: Agent) => !!agent.attention && agent.status !== 'working' && agent.status !== 'error' && !agent.asks.length
   const look = (agent: Agent) =>
-    blocked(agent) || pullWait(agent)?.merge ? 'waiting' : (agent.status === 'working' && agent.held) || agent.pullWait ? 'background' : agent.status
+    blocked(agent) || pullWait(agent)?.merge ? 'waiting' : tucked(agent) ? 'done' : (agent.status === 'working' && agent.held) || agent.pullWait ? 'background' : agent.status
 
   function label(agent: Agent) {
     if (blocked(agent)) return t('shell.waitingForYou')
     const wait = pullWait(agent)
     if (wait) return t(wait.merge ? 'shell.mergeYourPull' : 'shell.pullChecksRunning', { number: String(wait.pull.number) })
     if (blank(agent)) return t('shell.readyForFirst')
+    if (tucked(agent)) return t('shell.doneAgo', { ago: ago(agent.since, clock.now) })
     switch (agent.status) {
       case 'working':
         return activity(agent)

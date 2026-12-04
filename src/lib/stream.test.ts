@@ -18,7 +18,7 @@ import worktreeEnter from '../../src-tauri/tests/fixtures/worktree_enter.jsonl?r
 import worktreeFlag from '../../src-tauri/tests/fixtures/worktree_flag.jsonl?raw'
 import advisorPlain from '../../src-tauri/tests/fixtures/advisor_plain.jsonl?raw'
 import advisorRedacted from '../../src-tauri/tests/fixtures/advisor_redacted.jsonl?raw'
-import { apply, calls, continuable, exited, holding, fail, flaggedWorktree, newAgent, prompt, replayLog, starting, subagentOf, userMessage, peerMessage, type Agent, type Entry } from './stream'
+import { apply, calls, continuable, exited, holding, fail, flaggedWorktree, newAgent, prompt, replayLog, starting, subagentOf, tucked, userMessage, peerMessage, type Agent, type Entry } from './stream'
 
 function replay(agent: Agent, stream: string) {
   for (const line of stream.trim().split('\n')) apply(agent, JSON.parse(line))
@@ -571,6 +571,17 @@ describe('background work', () => {
     expect([agent.held, agent.background.map((b) => b.name)]).toEqual([false, ['Sleep']])
     apply(agent, { type: 'system', subtype: 'task_notification', task_id: 'b1', status: 'completed' })
     expect(agent.background).toEqual([])
+  })
+
+  it('shows the agent as done while its collapsed background commands run, until a new one starts', () => {
+    const agent = fresh()
+    apply(agent, started)
+    apply(agent, result)
+    expect(tucked(agent)).toBe(false)
+    agent.background.forEach((b) => (b.folded = true))
+    expect(tucked(agent)).toBe(true)
+    apply(agent, { ...started, task_id: 'b2', tool_use_id: 't2' })
+    expect(tucked(agent)).toBe(false)
   })
 
   it('ends the turn when the user stops the background command', () => {
