@@ -1144,6 +1144,10 @@ impl squadron::api::host::Host for Host {
         self.located(&self.data)
     }
 
+    fn platform(&mut self) -> String {
+        platform(std::env::consts::OS, std::env::consts::ARCH)
+    }
+
     fn options(&mut self) -> String {
         (self.hooks.options)(&self.id).to_string()
     }
@@ -2178,6 +2182,15 @@ fn bundled(root: &Path, program: &str) -> Result<PathBuf, String> {
     Ok(path)
 }
 
+fn platform(os: &str, arch: &str) -> String {
+    let arch = match arch {
+        "x86_64" => "x64",
+        "aarch64" => "arm64",
+        other => other,
+    };
+    format!("{os}-{arch}")
+}
+
 fn trapped(e: wasmtime::Error) -> String {
     format!("The extension stopped: {e:#}")
 }
@@ -2690,6 +2703,14 @@ fn pump(fed: &mpsc::Receiver<Admitted>, running: &Running, every: Duration) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn names_the_platform_as_os_and_short_arch() {
+        assert_eq!(platform("linux", "x86_64"), "linux-x64");
+        assert_eq!(platform("macos", "aarch64"), "macos-arm64");
+        assert_eq!(platform("windows", "x86_64"), "windows-x64");
+        assert_eq!(platform("linux", "riscv64"), "linux-riscv64");
+    }
 
     #[test]
     fn pauses_an_account_after_a_429_until_it_answers_again() {
