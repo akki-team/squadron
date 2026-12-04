@@ -706,6 +706,12 @@ An extension that calls it needs Squadron 0.77 and declares `"squadron": ">=0.77
 - **Turning them off**: Settings › Extensions › the extension › Options gets a "Banners at the top of Squadron" switch once the extension has called `set-banner` (remembered in localStorage), or from the banner's ⋯ menu. The list lives in `settings.json` under `banners_off`. No permission to declare.
 - The example `hello` shows one from its agent menu, "Show a banner": a meeting in 5 minutes, then started, then removed.
 
+### Platform (API 1.28)
+
+An extension that calls it needs Squadron 0.80 and declares `"squadron": ">=0.80.0"`; an older Squadron does not load it.
+
+- **`host::platform() -> string`**: `<os>-<arch>` of the machine Squadron runs on, from Rust's `std::env::consts` (`linux`, `macos`, `windows`; `x86_64` read `x64`, `aarch64` read `arm64`): `linux-x64`, `macos-arm64`, `windows-x64`… An extension that bundles a native program per system lists each one in `permissions.exec` (`./bin/engine-linux-x64`, `./bin/engine-windows-x64.exe`…) and runs the one of `platform()`. No permission to declare.
+
 ### Skills (`contributes.skills`)
 
 `"skills": ["skills/share"]` : des dossiers de l'extension, chacun avec un `SKILL.md`, qui deviennent des skills de tous les agents, nommés `<extension>:<dossier>`. Ils passent par la même popup d'accord (« Donne à vos agents les skills share »). Squadron les recopie dans `<config>/extensions-plugins/<id>/`, avec un `.claude-plugin/plugin.json`, et lance Claude Code avec `--plugin-dir` sur ce dossier. Comme les options, ils valent pour les agents lancés ou relancés après l'accord.
