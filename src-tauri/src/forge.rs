@@ -415,7 +415,9 @@ mod tests {
         let store = Memory::default();
         let vault = Vault::new(true);
         vault.write(&store, "dictation", Some("a")).unwrap();
-        vault.write(&store, "extension.jira.key", Some("b")).unwrap();
+        vault
+            .write(&store, "extension.jira.key", Some("b"))
+            .unwrap();
         let items = store.items.lock().unwrap().clone();
         assert_eq!(items.keys().collect::<Vec<_>>(), [VAULT]);
         assert_eq!(vault_of(&store).len(), 2);
