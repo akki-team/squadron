@@ -19,11 +19,11 @@ import ExtensionBanners from './lib/ExtensionBanners.svelte'
   import { loadSettings, settings, shortcut } from './lib/settings.svelte'
   import { agents, archive, archiveIdle, closeAll, find, followWaits, rescan, restore, selected, shelveHidden, show, sleepIdle, startCard, waitingDetail } from './lib/agents.svelte'
   import { run, ui } from './lib/actions.svelte'
-  import { showWindow, tray } from './lib/tray'
+  import { appMenu, showWindow, tray } from './lib/tray'
   import Customize from './lib/Customize.svelte'
   import { loadLayout } from './lib/layout-slots.svelte'
   import { checkUpdates, currentOverlay, itemForKeys, loadExtensions, runItem } from './lib/extensions.svelte'
-  import { combo } from './lib/shortcuts'
+  import { combo, MAC } from './lib/shortcuts'
   import ExtensionOverlay from './lib/ExtensionOverlay.svelte'
 import './lib/extensionFeed.svelte'
 import './lib/extensionWindows.svelte'
@@ -174,6 +174,10 @@ import './lib/extensionWindows.svelte'
   })
 
   $effect(() => {
+    if (MAC) appMenu(t('shell.quitSquadron'), () => run('quit', {})).catch(() => {})
+  })
+
+  $effect(() => {
     if (!settings.background) return
     const closing = tray({ show: t('shell.showWindow'), quit: t('shell.quit') }, () => run('quit', {}))
     return () => {
@@ -198,10 +202,13 @@ import './lib/extensionWindows.svelte'
     if (ui.customizing && event.key === 'Escape') return (ui.customizing = false)
     if (ui.projects && event.key === 'Escape' && !document.querySelector('dialog[open]')) return (ui.projects = false)
     const target = event.target as HTMLElement
-    if (target?.closest?.('.xterm, .cm-editor')) return target.closest('.composer-field') ? extensionKeys(event) : undefined
+    const composer = target?.closest?.('.composer-field')
+    if (!composer && target?.closest?.('.xterm, .cm-editor')) return
+    if (composer && event.defaultPrevented) return
     const action = shortcut(event)
     if (!action) return extensionKeys(event)
     if (action !== 'quit' && document.querySelector('dialog[open]')) return
+    if (MAC && event.key.startsWith('Arrow') && target?.closest?.('input, textarea, [contenteditable]')) return
     const inside = !projects.overview ? project : undefined
     if (SCOPED.includes(action) && !inside) return
     if (action !== 'interrupt') event.preventDefault()

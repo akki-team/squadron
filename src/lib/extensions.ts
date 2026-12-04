@@ -1,6 +1,6 @@
 import { CORAL } from './themes'
 import type { Key, Locale, Params } from './i18n/index.svelte'
-import { ACTIONS, type Action } from './shortcuts'
+import { ACTIONS, native, type Action } from './shortcuts'
 import type { Slot } from './slots'
 
 export type Text = { en: string } & Partial<Record<Locale, string>>
@@ -415,7 +415,7 @@ export const spotlightOf = (extensions: Extension[]): Item[] =>
     .flatMap((slot) => itemsOf(extensions, slot))
     .filter((i) => i.spotlight !== false)
 
-export const keyedItem = (extensions: Extension[], keys: string) => (keys ? spotlightOf(extensions).find((i) => i.keys === keys) : undefined)
+export const keyedItem = (extensions: Extension[], keys: string, mac = false) => (keys ? spotlightOf(extensions).find((i) => i.keys && native(i.keys, mac) === keys) : undefined)
 
 export const needsAgent = (item: ExtensionItem) => item.slot !== 'header.pages' && NEEDS_AGENT.some((kind) => kind in item.action)
 

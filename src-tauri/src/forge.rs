@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard};
 
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -107,23 +107,159 @@ fn entry(name: &str) -> Result<keyring::Entry, String> {
 }
 
 const KEYRING_BUSY: &str = "The system keyring is waiting to be unlocked.";
+const VAULT: &str = "vault";
 
-static SECRETS: Mutex<BTreeMap<String, Option<String>>> = Mutex::new(BTreeMap::new());
-static READING: Mutex<()> = Mutex::new(());
-
-fn cached(user: &str) -> Option<Option<String>> {
-    SECRETS
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .get(user)
-        .cloned()
+trait Store {
+    fn get(&self, name: &str) -> Result<Option<String>, String>;
+    fn set(&self, name: &str, value: Option<&str>) -> Result<(), String>;
 }
 
-fn remember(user: &str, secret: Option<String>) {
-    SECRETS
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .insert(user.into(), secret);
+struct Keyring;
+
+impl Store for Keyring {
+    fn get(&self, name: &str) -> Result<Option<String>, String> {
+        blocking_in_place(|| match entry(name)?.get_password() {
+            Ok(secret) => Ok(Some(secret)),
+            Err(keyring::Error::NoEntry) => Ok(None),
+            Err(e) => Err(e.to_string()),
+        })
+    }
+
+    fn set(&self, name: &str, value: Option<&str>) -> Result<(), String> {
+        blocking_in_place(|| {
+            let entry = entry(name)?;
+            match value {
+                Some(value) => entry.set_password(value).map_err(|e| e.to_string()),
+                None => match entry.delete_credential() {
+                    Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+                    Err(e) => Err(e.to_string()),
+                },
+            }
+        })
+    }
+}
+
+struct State {
+    secrets: Option<BTreeMap<String, String>>,
+    probed: BTreeSet<String>,
+}
+
+struct Vault {
+    single: bool,
+    state: Mutex<State>,
+    io: Mutex<()>,
+}
+
+static SECRETS: Vault = Vault::new(cfg!(target_os = "macos"));
+
+impl Vault {
+    const fn new(single: bool) -> Self {
+        Vault {
+            single,
+            state: Mutex::new(State {
+                secrets: None,
+                probed: BTreeSet::new(),
+            }),
+            io: Mutex::new(()),
+        }
+    }
+
+    fn state(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn cached(&self, user: &str) -> Option<Option<String>> {
+        let state = self.state();
+        if let Some(secret) = state.secrets.as_ref()?.get(user) {
+            return Some(Some(secret.clone()));
+        }
+        state.probed.contains(user).then_some(None)
+    }
+
+    fn io(&self) -> Result<MutexGuard<'_, ()>, String> {
+        let started = std::time::Instant::now();
+        loop {
+            match self.io.try_lock() {
+                Ok(guard) => return Ok(guard),
+                Err(std::sync::TryLockError::Poisoned(e)) => return Ok(e.into_inner()),
+                Err(_) if started.elapsed() > std::time::Duration::from_secs(2) => {
+                    return Err(KEYRING_BUSY.into());
+                }
+                Err(_) => std::thread::sleep(std::time::Duration::from_millis(50)),
+            }
+        }
+    }
+
+    fn secrets(&self, store: &dyn Store) -> Result<BTreeMap<String, String>, String> {
+        if let Some(secrets) = self.state().secrets.clone() {
+            return Ok(secrets);
+        }
+        let found = match self.single {
+            true => store.get(VAULT)?,
+            false => None,
+        };
+        let secrets = match found {
+            Some(json) => serde_json::from_str(&json).map_err(|e| e.to_string())?,
+            None => BTreeMap::new(),
+        };
+        self.state().secrets = Some(secrets.clone());
+        Ok(secrets)
+    }
+
+    fn save(&self, store: &dyn Store, secrets: &BTreeMap<String, String>) -> Result<(), String> {
+        let json = serde_json::to_string(secrets).map_err(|e| e.to_string())?;
+        store.set(VAULT, Some(&json))
+    }
+
+    fn read(&self, store: &dyn Store, user: &str) -> Result<Option<String>, String> {
+        if let Some(found) = self.cached(user) {
+            return Ok(found);
+        }
+        let _io = self.io()?;
+        let mut secrets = self.secrets(store)?;
+        if let Some(found) = secrets.get(user) {
+            return Ok(Some(found.clone()));
+        }
+        if self.state().probed.contains(user) {
+            return Ok(None);
+        }
+        let own = store.get(user)?;
+        if let Some(secret) = &own {
+            secrets.insert(user.into(), secret.clone());
+            if self.single {
+                self.save(store, &secrets)?;
+                let _ = store.set(user, None);
+            }
+            self.state().secrets = Some(secrets);
+        }
+        self.state().probed.insert(user.into());
+        Ok(own)
+    }
+
+    fn write(&self, store: &dyn Store, user: &str, secret: Option<&str>) -> Result<(), String> {
+        let _io = self.io()?;
+        let mut secrets = self.secrets(store)?;
+        let known = self.state().probed.contains(user);
+        if secrets.get(user).map(String::as_str) != secret || !(known || self.single) {
+            match secret {
+                Some(secret) => secrets.insert(user.into(), secret.into()),
+                None => secrets.remove(user),
+            };
+            if self.single {
+                self.save(store, &secrets)?;
+            } else {
+                store.set(user, secret)?;
+            }
+            self.state().secrets = Some(secrets);
+        }
+        if !known {
+            self.state().probed.insert(user.into());
+            if self.single {
+                let _ = store.set(user, None);
+            }
+        }
+        Ok(())
+    }
 }
 
 fn blocking_in_place<T>(f: impl FnOnce() -> T) -> T {
@@ -134,43 +270,11 @@ fn blocking_in_place<T>(f: impl FnOnce() -> T) -> T {
 }
 
 pub(crate) fn read_secret(user: &str) -> Result<Option<String>, String> {
-    if let Some(found) = cached(user) {
-        return Ok(found);
-    }
-    let started = std::time::Instant::now();
-    let _reading = loop {
-        match READING.try_lock() {
-            Ok(guard) => break guard,
-            Err(std::sync::TryLockError::Poisoned(e)) => break e.into_inner(),
-            Err(_) if started.elapsed() > std::time::Duration::from_secs(2) => {
-                return Err(KEYRING_BUSY.into());
-            }
-            Err(_) => std::thread::sleep(std::time::Duration::from_millis(50)),
-        }
-    };
-    if let Some(found) = cached(user) {
-        return Ok(found);
-    }
-    let found = blocking_in_place(|| match entry(user)?.get_password() {
-        Ok(secret) => Ok(Some(secret)),
-        Err(keyring::Error::NoEntry) => Ok(None),
-        Err(e) => Err(e.to_string()),
-    })?;
-    remember(user, found.clone());
-    Ok(found)
+    SECRETS.read(&Keyring, user)
 }
 
 pub(crate) fn write_secret(user: &str, secret: Option<&str>) -> Result<(), String> {
-    let entry = entry(user)?;
-    match secret {
-        Some(secret) => entry.set_password(secret).map_err(|e| e.to_string())?,
-        None => match entry.delete_credential() {
-            Ok(()) | Err(keyring::Error::NoEntry) => {}
-            Err(e) => return Err(e.to_string()),
-        },
-    }
-    remember(user, secret.map(str::to_string));
-    Ok(())
+    SECRETS.write(&Keyring, user, secret)
 }
 
 #[derive(Debug, Default, PartialEq, Serialize)]
@@ -272,14 +376,117 @@ mod tests {
         assert!(matches!(entry.get_password(), Err(keyring::Error::NoEntry)));
     }
 
+    #[derive(Default)]
+    struct Memory {
+        items: Mutex<BTreeMap<String, String>>,
+        reads: Mutex<Vec<String>>,
+        writes: Mutex<u32>,
+    }
+
+    impl Store for Memory {
+        fn get(&self, name: &str) -> Result<Option<String>, String> {
+            self.reads.lock().unwrap().push(name.into());
+            Ok(self.items.lock().unwrap().get(name).cloned())
+        }
+
+        fn set(&self, name: &str, value: Option<&str>) -> Result<(), String> {
+            let mut items = self.items.lock().unwrap();
+            match value {
+                Some(value) => {
+                    *self.writes.lock().unwrap() += 1;
+                    items.insert(name.into(), value.into())
+                }
+                None => items.remove(name),
+            };
+            Ok(())
+        }
+    }
+
+    fn vault_of(store: &Memory) -> BTreeMap<String, String> {
+        serde_json::from_str(&store.items.lock().unwrap()[VAULT]).unwrap()
+    }
+
+    fn reads(store: &Memory) -> usize {
+        store.reads.lock().unwrap().len()
+    }
+
+    #[test]
+    fn every_secret_lives_in_one_keyring_item() {
+        let store = Memory::default();
+        let vault = Vault::new(true);
+        vault.write(&store, "dictation", Some("a")).unwrap();
+        vault
+            .write(&store, "extension.jira.key", Some("b"))
+            .unwrap();
+        let items = store.items.lock().unwrap().clone();
+        assert_eq!(items.keys().collect::<Vec<_>>(), [VAULT]);
+        assert_eq!(vault_of(&store).len(), 2);
+
+        let fresh = Vault::new(true);
+        let before = reads(&store);
+        let read = |user| fresh.read(&store, user).unwrap();
+        assert_eq!(read("dictation").as_deref(), Some("a"));
+        assert_eq!(read("extension.jira.key").as_deref(), Some("b"));
+        assert_eq!(reads(&store), before + 1);
+
+        fresh.write(&store, "dictation", None).unwrap();
+        assert_eq!(read("dictation"), None);
+        assert_eq!(vault_of(&store).len(), 1);
+    }
+
+    #[test]
+    fn a_secret_kept_in_its_own_item_moves_into_the_vault_on_first_read() {
+        let store = Memory::default();
+        store.set("extension.jira.key", Some("old")).unwrap();
+        let vault = Vault::new(true);
+        let read = |user| vault.read(&store, user).unwrap();
+        assert_eq!(read("extension.jira.key").as_deref(), Some("old"));
+        assert_eq!(vault_of(&store)["extension.jira.key"], "old");
+        let items = store.items.lock().unwrap().clone();
+        assert!(!items.contains_key("extension.jira.key"));
+
+        assert_eq!(read("missing"), None);
+        let before = reads(&store);
+        assert_eq!(read("missing"), None);
+        assert_eq!(read("extension.jira.key").as_deref(), Some("old"));
+        assert_eq!(reads(&store), before);
+    }
+
+    #[test]
+    fn clearing_an_absent_secret_rewrites_nothing() {
+        let store = Memory::default();
+        store.set("bitbucket", Some("old")).unwrap();
+        let vault = Vault::new(true);
+        vault.write(&store, "bitbucket", None).unwrap();
+        vault.write(&store, "gitlab", None).unwrap();
+        assert!(store.items.lock().unwrap().is_empty());
+        assert_eq!(*store.writes.lock().unwrap(), 1);
+    }
+
+    #[test]
+    fn outside_macos_each_secret_keeps_its_own_item() {
+        let store = Memory::default();
+        store.set("bitbucket", Some("old")).unwrap();
+        let vault = Vault::new(false);
+        vault.write(&store, "bitbucket", None).unwrap();
+        vault.write(&store, "dictation", Some("a")).unwrap();
+        let items = store.items.lock().unwrap().clone();
+        assert_eq!(items.keys().collect::<Vec<_>>(), ["dictation"]);
+
+        let fresh = Vault::new(false);
+        let read = |user| fresh.read(&store, user).unwrap();
+        assert_eq!(read("dictation").as_deref(), Some("a"));
+        assert_eq!(read("bitbucket"), None);
+    }
+
     #[test]
     fn a_read_gives_up_while_another_waits_on_the_keyring_unless_cached() {
-        remember("cached-check", Some("kept".into()));
-        let _waiting = READING.lock().unwrap();
-        assert_eq!(
-            read_secret("cached-check").unwrap().as_deref(),
-            Some("kept")
-        );
-        assert_eq!(read_secret("uncached-check").unwrap_err(), KEYRING_BUSY);
+        let store = Memory::default();
+        let vault = Vault::new(true);
+        vault.write(&store, "cached", Some("kept")).unwrap();
+        let _waiting = vault.io.lock().unwrap();
+        let read = |user| vault.read(&store, user);
+        assert_eq!(read("cached").unwrap().as_deref(), Some("kept"));
+        assert_eq!(read("uncached").unwrap_err(), KEYRING_BUSY);
     }
 }

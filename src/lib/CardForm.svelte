@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { primary } from './shortcuts'
   import { untrack } from 'svelte'
   import { open as chooseFiles } from '@tauri-apps/plugin-dialog'
   import Attachment from './Attachment.svelte'
@@ -80,7 +81,7 @@
           rows="4"
           bind:value={card.prompt}
           placeholder={t('board.taskPromptPlaceholder')}
-          onkeydown={(e) => (clip.key(e), e.ctrlKey && e.key === 'Enter' && submit(e))}
+          onkeydown={(e) => (clip.key(e), primary(e) && e.key === 'Enter' && submit(e))}
           onpaste={clip.paste}
         ></textarea>
         <div class="files" aria-label={t('board.taskFiles')}>

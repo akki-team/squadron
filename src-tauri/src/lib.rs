@@ -496,7 +496,7 @@ impl Default for Config {
             defaults: claude::Options {
                 model: "opus".into(),
                 effort: "high".into(),
-                mode: "default".into(),
+                mode: "auto".into(),
                 agent: None,
                 advisor: None,
             },
@@ -518,7 +518,7 @@ impl Default for Config {
             compact_window: 0,
             cold_tokens: 50_000,
             steps: "grouped".into(),
-            thinking: "duration".into(),
+            thinking: "hidden".into(),
             language: "system".into(),
             runs: true,
             runs_linger: 10,
@@ -581,13 +581,21 @@ fn read_config(text: &str) -> Result<Config, serde_json::Error> {
 
 impl Settings {
     fn load(file: PathBuf) -> Self {
+        let fresh = || {
+            let mut config = Config::default();
+            if file.with_file_name("projects.json").exists() {
+                config.defaults.mode = "default".into();
+                config.thinking = "duration".into();
+            }
+            config
+        };
         let config = match std::fs::read_to_string(&file) {
             Ok(text) => read_config(&text).unwrap_or_else(|e| {
                 log::error!("{} is unreadable ({e}), set aside as .bak", file.display());
                 let _ = std::fs::rename(&file, file.with_extension("json.bak"));
-                Config::default()
+                fresh()
             }),
-            Err(_) => Config::default(),
+            Err(_) => fresh(),
         };
         claude::COMPACT_WINDOW.store(config.compact_window, Ordering::Relaxed);
         Self {
@@ -3907,6 +3915,27 @@ mod tests {
         let kept = r#"{"runs_notify":true,"notify_runs":"failures"}"#;
         assert_eq!(read_config(kept).unwrap().notify_runs, "failures");
         assert!(read_config("{ nope").is_err());
+    }
+
+    #[test]
+    fn starts_new_installs_in_auto_mode_with_thinking_hidden_only() {
+        let dir = std::env::temp_dir().join(format!("squadron-mode-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("settings.json");
+        let read = |file: &PathBuf| {
+            let config = Settings::load(file.clone()).config.into_inner().unwrap();
+            format!("{} {}", config.defaults.mode, config.thinking)
+        };
+        assert_eq!(read(&file), "auto hidden");
+        std::fs::write(dir.join("projects.json"), "[]").unwrap();
+        assert_eq!(read(&file), "default duration");
+        std::fs::write(&file, "{ broken").unwrap();
+        assert_eq!(read(&file), "default duration");
+        let chosen = r#"{"defaults":{"model":"opus","effort":"high","mode":"plan"}"#;
+        std::fs::write(&file, format!(r#"{chosen},"thinking":"shown"}}"#)).unwrap();
+        assert_eq!(read(&file), "plan shown");
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

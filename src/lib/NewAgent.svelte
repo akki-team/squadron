@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { label, MOD, primary } from './shortcuts'
   import { invoke } from '@tauri-apps/api/core'
   import { getCurrentWebview } from '@tauri-apps/api/webview'
   import { open as chooseFiles } from '@tauri-apps/plugin-dialog'
@@ -272,7 +273,7 @@
       event.preventDefault()
       pick = (pick + (event.key === 'ArrowDown' ? 1 : -1) + choices.length) % choices.length
       tick().then(() => document.querySelector('.mentions [aria-selected="true"]')?.scrollIntoView({ block: 'nearest' }))
-    } else if (choices.length && (event.key === 'Tab' || (event.key === 'Enter' && !event.ctrlKey && !event.shiftKey))) {
+    } else if (choices.length && (event.key === 'Tab' || (event.key === 'Enter' && !primary(event) && !event.shiftKey))) {
       event.preventDefault()
       choose(choices[pick])
     } else if (event.key === 'Backspace' && text === chosen && text.endsWith(' ') && message.selection().from === text.length) {
@@ -282,7 +283,7 @@
       event.preventDefault()
       event.stopPropagation()
       dismissed = text
-    } else if (event.ctrlKey && event.key === 'Enter') submit(event)
+    } else if (primary(event) && event.key === 'Enter') submit(event)
   }
 
   async function browseFiles() {
@@ -451,7 +452,7 @@
               rows="3"
               bind:value={goal}
               placeholder={t('board.agentGoalPlaceholder')}
-              onkeydown={(e) => e.ctrlKey && e.key === 'Enter' && submit(e)}
+              onkeydown={(e) => primary(e) && e.key === 'Enter' && submit(e)}
             ></textarea>
           </div>
           {#if prefilled}<p class="prefilled">{t('persona.prefilled')}</p>{/if}
@@ -465,7 +466,7 @@
     <footer>
       {#if armed}<span class="hint"><Trans k="board.escAgain">{#snippet key()}<kbd>{t('agent.keyEsc')}</kbd>{/snippet}</Trans></span>{/if}
       <button type="button" class="btn btn-secondary" class:armed onclick={close}>{t('common.cancel')}<span class="keys"><kbd>{t('agent.keyEsc')}</kbd></span></button>
-      <button class="btn btn-primary" disabled={!ready}>{t('board.startAgent')}<span class="keys"><kbd>Ctrl</kbd><kbd>↵</kbd></span></button>
+      <button class="btn btn-primary" disabled={!ready}>{t('board.startAgent')}<span class="keys"><kbd>{label(MOD)}</kbd><kbd>↵</kbd></span></button>
     </footer>
   </form>
 </Dialog>
