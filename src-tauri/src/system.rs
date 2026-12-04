@@ -384,9 +384,49 @@ fn locked(locks: &str, dev: u64, ino: u64) -> bool {
         .any(|file| file == id)
 }
 
+#[derive(Debug, PartialEq)]
+pub enum TitleBarAction {
+    Maximize,
+    Minimize,
+    Nothing,
+}
+
+pub fn title_bar_action(pref: Option<&str>) -> TitleBarAction {
+    match pref.map(str::trim) {
+        Some("Minimize") => TitleBarAction::Minimize,
+        Some("None") => TitleBarAction::Nothing,
+        _ => TitleBarAction::Maximize,
+    }
+}
+
+#[cfg(target_os = "macos")]
+pub fn title_bar_pref() -> Option<String> {
+    let out = std::process::Command::new("/usr/bin/defaults")
+        .args(["read", "-g", "AppleActionOnDoubleClick"])
+        .output()
+        .ok()?;
+    out.status
+        .success()
+        .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn title_bar_pref() -> Option<String> {
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn follows_the_title_bar_double_click_setting() {
+        assert_eq!(title_bar_action(Some("Minimize\n")), TitleBarAction::Minimize);
+        assert_eq!(title_bar_action(Some("None\n")), TitleBarAction::Nothing);
+        assert_eq!(title_bar_action(Some("Maximize\n")), TitleBarAction::Maximize);
+        assert_eq!(title_bar_action(Some("Fill\n")), TitleBarAction::Maximize);
+        assert_eq!(title_bar_action(None), TitleBarAction::Maximize);
+    }
 
     #[test]
     fn reads_cpu_ticks_and_memory_from_proc() {

@@ -1,6 +1,7 @@
+import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 
-type Win = { startDragging: () => Promise<void>; toggleMaximize: () => Promise<void> }
+type Win = { startDragging: () => Promise<void>; doubleClick: () => Promise<unknown> }
 type Press = { button: number; detail: number; screenX: number; screenY: number; target: EventTarget | null; preventDefault: () => void }
 type Move = { buttons: number; screenX: number; screenY: number }
 
@@ -11,7 +12,7 @@ export function titleDrag(node: EventTarget, win: Win) {
       if (event.button !== 0 || event.target !== node) return
       event.preventDefault()
       from = null
-      if (event.detail === 2) win.toggleMaximize().catch(() => {})
+      if (event.detail === 2) win.doubleClick().catch(() => {})
       else if (event.detail === 1) from = { x: event.screenX, y: event.screenY }
     },
     move(event: Move) {
@@ -27,9 +28,10 @@ export function titleDrag(node: EventTarget, win: Win) {
   }
 }
 
-// Dragging only once the mouse moves: on macOS a drag started on mousedown swallows the next click, so double-click never maximizes.
+// Dragging only once the mouse moves: on macOS a drag started on mousedown swallows the next click, so double-click never reaches the window.
 export function dragRegion(node: HTMLElement) {
-  const drag = titleDrag(node, getCurrentWindow())
+  const appWindow = getCurrentWindow()
+  const drag = titleDrag(node, { startDragging: () => appWindow.startDragging(), doubleClick: () => invoke('title_bar_double_click') })
   node.addEventListener('mousedown', drag.down)
   window.addEventListener('mousemove', drag.move)
   window.addEventListener('mouseup', drag.up)
