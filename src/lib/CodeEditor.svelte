@@ -286,7 +286,10 @@
     return {
       dom,
       top: true,
-      mount: counted,
+      mount() {
+        input.select()
+        counted()
+      },
       update(u) {
         let changed = false
         for (const tr of u.transactions)
