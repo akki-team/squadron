@@ -421,9 +421,15 @@ mod tests {
 
     #[test]
     fn follows_the_title_bar_double_click_setting() {
-        assert_eq!(title_bar_action(Some("Minimize\n")), TitleBarAction::Minimize);
+        assert_eq!(
+            title_bar_action(Some("Minimize\n")),
+            TitleBarAction::Minimize
+        );
         assert_eq!(title_bar_action(Some("None\n")), TitleBarAction::Nothing);
-        assert_eq!(title_bar_action(Some("Maximize\n")), TitleBarAction::Maximize);
+        assert_eq!(
+            title_bar_action(Some("Maximize\n")),
+            TitleBarAction::Maximize
+        );
         assert_eq!(title_bar_action(Some("Fill\n")), TitleBarAction::Maximize);
         assert_eq!(title_bar_action(None), TitleBarAction::Maximize);
     }
