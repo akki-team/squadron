@@ -117,7 +117,7 @@ export const settings = $state<Config>({
   compact_window: 0,
   cold_tokens: 50_000,
   steps: 'grouped',
-  thinking: 'duration',
+  thinking: 'hidden',
   language: 'system',
   runs: true,
   runs_linger: 10,

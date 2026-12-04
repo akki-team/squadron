@@ -518,7 +518,7 @@ impl Default for Config {
             compact_window: 0,
             cold_tokens: 50_000,
             steps: "grouped".into(),
-            thinking: "duration".into(),
+            thinking: "hidden".into(),
             language: "system".into(),
             runs: true,
             runs_linger: 10,
@@ -585,6 +585,7 @@ impl Settings {
             let mut config = Config::default();
             if file.with_file_name("projects.json").exists() {
                 config.defaults.mode = "default".into();
+                config.thinking = "duration".into();
             }
             config
         };
@@ -3899,28 +3900,23 @@ mod tests {
     }
 
     #[test]
-    fn starts_new_installs_in_auto_mode_only() {
+    fn starts_new_installs_in_auto_mode_with_thinking_hidden_only() {
         let dir = std::env::temp_dir().join(format!("squadron-mode-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("settings.json");
-        let mode = |file: &PathBuf| {
-            Settings::load(file.clone())
-                .config
-                .lock()
-                .unwrap()
-                .defaults
-                .mode
-                .clone()
+        let read = |file: &PathBuf| {
+            let config = Settings::load(file.clone()).config.into_inner().unwrap();
+            format!("{} {}", config.defaults.mode, config.thinking)
         };
-        assert_eq!(mode(&file), "auto");
+        assert_eq!(read(&file), "auto hidden");
         std::fs::write(dir.join("projects.json"), "[]").unwrap();
-        assert_eq!(mode(&file), "default");
+        assert_eq!(read(&file), "default duration");
         std::fs::write(&file, "{ broken").unwrap();
-        assert_eq!(mode(&file), "default");
-        let plan = r#"{"defaults":{"model":"opus","effort":"high","mode":"plan"}}"#;
-        std::fs::write(&file, plan).unwrap();
-        assert_eq!(mode(&file), "plan");
+        assert_eq!(read(&file), "default duration");
+        let chosen = r#"{"defaults":{"model":"opus","effort":"high","mode":"plan"}"#;
+        std::fs::write(&file, format!(r#"{chosen},"thinking":"shown"}}"#)).unwrap();
+        assert_eq!(read(&file), "plan shown");
         let _ = std::fs::remove_dir_all(dir);
     }
 
