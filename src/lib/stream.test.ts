@@ -573,7 +573,7 @@ describe('background work', () => {
     expect(agent.background).toEqual([])
   })
 
-  it('shows the agent as done while its collapsed background commands run, until a new one starts', () => {
+  it('shows the agent as done while its hidden background commands run, until a new one starts', () => {
     const agent = fresh()
     apply(agent, started)
     apply(agent, result)

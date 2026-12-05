@@ -61,7 +61,7 @@
         <small>{t('conversation.resumesAlone')}</small>
       </span>
       <span class="mono">{duration(clock.now - started)}</span>
-      <button class="btn btn-ghost" title={t('conversation.foldTaskHelp')} onclick={() => fold(true)}><Icon name="collapse" size={12} />{t('conversation.foldTask')}</button>
+      <button class="btn btn-ghost" title={t('conversation.hideTaskHelp')} onclick={() => fold(true)}><Icon name="eye-off" size={12} />{t('conversation.hideTask')}</button>
     {/if}
   </div>
   {#each agent.background as task (task.id)}
