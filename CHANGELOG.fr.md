@@ -1,5 +1,24 @@
 # Nouveautés
 
+## 0.81.0 · 2026-12-05
+
+### Conversation
+- Une tâche en arrière-plan peut être masquée : sa carte se replie en une ligne sur laquelle vous cliquez pour la réafficher, et l’agent apparaît comme terminé dans la liste des agents, le Kanban et l’onglet du projet jusqu’à la fin de la tâche.
+- Les nouvelles installations masquent par défaut la réflexion de Claude dans les conversations ; les installations existantes gardent leur réglage.
+
+### Agents
+- Les agents sont triés par défaut par dernière activité, du plus récent au plus ancien ; ceux que vous avez rangés à la main le restent.
+- Les nouvelles installations lancent les agents en mode auto par défaut ; les installations existantes gardent leur mode.
+
+### macOS
+- Les raccourcis par défaut utilisent Commande au lieu de Ctrl, Cmd+Entrée valide les formulaires, et les touches s’affichent en ⌘ ⌥ ⇧ ⌃.
+- Cmd+Q et Quitter dans le menu de l’app passent par la confirmation de fermeture de Squadron, et les raccourcis de Squadron marchent pendant la saisie d’un message.
+- Le double-clic sur l’en-tête suit le réglage de la barre de titre de macOS : zoom, réduction ou rien.
+- Squadron garde tous ses secrets dans un seul élément du trousseau, donc une mise à jour demande le mot de passe une seule fois au lieu d’une fois par secret.
+
+### Extensions
+- API 1.29.0 : page-open ouvre une des pages d’en-tête de l’extension depuis un clic dans son panneau, project-dirs donne le dossier de chaque projet aux extensions qui voient déjà les dossiers.
+
 ## 0.80.0 · 2026-12-04
 
 ### Extensions

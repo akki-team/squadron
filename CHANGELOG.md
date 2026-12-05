@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.81.0 · 2026-12-05
+
+### Conversation
+- A background task can be hidden: its card folds into one line you click to bring it back, and the agent shows as done in the agent list, the Kanban and the project tab until the task ends.
+- New installs hide Claude's thinking in conversations by default; existing installs keep their setting.
+
+### Agents
+- Agents are sorted by last activity, newest first, by default; those you ordered by hand stay so.
+- New installs start agents in auto mode by default; existing installs keep their mode.
+
+### macOS
+- Default shortcuts use Command instead of Ctrl, Cmd+Enter submits forms, and keys show as ⌘ ⌥ ⇧ ⌃.
+- Cmd+Q and the app menu's Quit go through Squadron's quit confirmation, and Squadron's shortcuts work while typing in the message field.
+- Double-clicking the header follows the macOS title bar setting: zoom, minimize or nothing.
+- Squadron keeps all its secrets in a single Keychain item, so an update asks for the password once instead of once per secret.
+
+### Extensions
+- API 1.29.0: page-open opens one of the extension's header pages from a click in its panel, project-dirs gives the folder of each project to extensions that already see folders.
+
 ## 0.80.0 · 2026-12-04
 
 ### Extensions
