@@ -618,6 +618,7 @@ impl Extensions {
 }
 
 pub const OFFICIAL: &str = "akki-team/squadron-extensions";
+const INDEXED_WAIT: Duration = Duration::from_secs(3);
 const MOVED_OFFICIAL: &str = "Jgrasp/squadron-extensions";
 const MAX_ARCHIVE: usize = 50 << 20;
 const MAX_UNPACKED: u64 = 200 << 20;
@@ -821,19 +822,27 @@ async fn from_registry(
     registry: &serde_json::Value,
     legacy: Option<serde_json::Value>,
 ) -> serde_json::Value {
-    let mut set = tokio::task::JoinSet::new();
-    for (id, place) in registry_repos(registry) {
-        set.spawn(async move { fetch_release(&place, Some(&id)).await });
-    }
-    let mut fresh = Vec::new();
-    while let Some(done) = set.join_next().await {
-        if let Ok(Ok(entry)) = done {
-            fresh.push(entry);
-        }
-    }
     let old = legacy
         .and_then(|index| index["extensions"].as_array().cloned())
         .unwrap_or_default();
+    let mut set = tokio::task::JoinSet::new();
+    for (id, place) in registry_repos(registry) {
+        let indexed = old.iter().any(|e| e["id"] == id.as_str());
+        set.spawn(async move {
+            let fetch = fetch_release(&place, Some(&id));
+            if indexed {
+                tokio::time::timeout(INDEXED_WAIT, fetch).await.ok()?.ok()
+            } else {
+                fetch.await.ok()
+            }
+        });
+    }
+    let mut fresh = Vec::new();
+    while let Some(done) = set.join_next().await {
+        if let Ok(Some(entry)) = done {
+            fresh.push(entry);
+        }
+    }
     let older = |a: &serde_json::Value, b: &serde_json::Value| {
         a["id"] == b["id"] && semver_newer(b["version"].as_str(), a["version"].as_str())
     };
