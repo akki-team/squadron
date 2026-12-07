@@ -85,7 +85,8 @@
   }
 
   function pullsButton() {
-    if (pullProjects.length === 1) openPulls(pullProjects[0].project.path)
+    if (projects.pulls && !projects.overview && !projects.usage) (projects.pulls = false), (pullsOpen = false)
+    else if (pullProjects.length === 1) openPulls(pullProjects[0].project.path)
     else pullsOpen = !pullsOpen
   }
   const visible = $derived.by(() => {

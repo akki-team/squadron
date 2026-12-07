@@ -47,6 +47,11 @@
     if (!sample) openPage(item.key)
   }
 
+  function press(item: Item) {
+    if (onScreen(item)) (open = editing = false), (projects.usage = false), (projects.page = null)
+    else go(item)
+  }
+
   function outside(event: PointerEvent) {
     if (open && !anchor?.contains(event.target as Node)) open = editing = false
   }
@@ -80,7 +85,7 @@
   <div class="anchor" bind:this={anchor}>
     {#if settings.pages_mode === 'last' && last}
       <span class="split">
-        <button class="cur" class:on={onScreen(last)} onclick={() => go(last)}><PageIcon item={last} />{shownLabel(last)}{@render badge(notice(last))}</button>
+        <button class="cur" class:on={onScreen(last)} onclick={() => press(last)}><PageIcon item={last} />{shownLabel(last)}{@render badge(notice(last))}</button>
         <button class="more" class:on={open} aria-haspopup="menu" aria-expanded={open} title={t('shell.pages')} aria-label={t('shell.pages')} onclick={() => ((open = !open), (editing = false))}
           ><Icon name="grid" />{@render badge(totalOf(listed.filter((i) => i.key !== last.key).map(notice)))}</button
         >
@@ -88,7 +93,7 @@
     {:else if settings.pages_mode === 'pinned'}
       <span class="strip">
         {#each pinned as item (item.key)}
-          <button class:on={onScreen(item)} title={shownLabel(item)} aria-label={shownLabel(item)} onclick={() => go(item)}><PageIcon {item} />{@render badge(notice(item), 'badge pip')}</button>
+          <button class:on={onScreen(item)} title={shownLabel(item)} aria-label={shownLabel(item)} onclick={() => press(item)}><PageIcon {item} />{@render badge(notice(item), 'badge pip')}</button>
         {/each}
         {#if pinned.length}<span class="sep" aria-hidden="true"></span>{/if}
         <button class:on={open} aria-haspopup="menu" aria-expanded={open} title={t('shell.pages')} aria-label={t('shell.pages')} onclick={() => ((open = !open), (editing = false))}
