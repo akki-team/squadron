@@ -121,6 +121,7 @@ describe('extensions', () => {
       expect(keys({ ...lando, contributes: { overlay } })).toEqual(['extensions.badOverlay'])
     expect(keys({ ...lando, contributes: { overlay: { page: 'fx/snow.html', area: 'header' } } })).toEqual([])
     expect(keys({ ...lando, contributes: { overlay: { page: 'fx/snow.html', area: 'header', layer: 'behind' } } })).toEqual([])
+    expect(keys({ ...lando, contributes: { overlay: { page: 'fx/snow.html', layer: 'backdrop' } } })).toEqual([])
     const found = (dir: string, manifest: unknown) => ({ dir, linked: false, manifest, error: null })
     const snow = { ...lando, id: 'snow', contributes: { overlay: { page: 'snow.html' } } }
     const list = load([found('/m/lando', lando), found('/m/snow', snow)], [])

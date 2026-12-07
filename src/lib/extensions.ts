@@ -58,7 +58,7 @@ export const WINDOWS = ['floating', 'maximized', 'fullscreen'] as const
 export type ManifestPanel = { id: string; title: Text; page: string; window?: (typeof WINDOWS)[number] }
 
 export const OVERLAY_AREAS = ['window', 'header'] as const
-export const OVERLAY_LAYERS = ['above', 'behind'] as const
+export const OVERLAY_LAYERS = ['above', 'behind', 'backdrop'] as const
 
 export type ManifestOverlay = { page: string; area?: (typeof OVERLAY_AREAS)[number]; layer?: (typeof OVERLAY_LAYERS)[number] }
 
