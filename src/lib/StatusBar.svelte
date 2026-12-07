@@ -6,6 +6,7 @@
   import { time } from './format'
   import { update } from './update.svelte'
   import { date, number, t, type Key } from './i18n/index.svelte'
+  import Icon from './Icon.svelte'
   import Updates from './Updates.svelte'
   import { ui } from './actions.svelte'
   import { updatesOf } from './extensions'
@@ -126,6 +127,9 @@
       {t('shell.memory')} {@render meter(load.used / load.total)}<span class="mono">{t('shell.gigabytes', { used: gb(load.used), total: gb(load.total) })}</span>
     </button>
   {/if}
+  {#if update.checking && !ui.updates}
+    <button class="item checking" onclick={() => (ui.updates = true)}><span class="spin" aria-hidden="true"></span>{t('shell.checkingUpdates')}</button>
+  {/if}
   {#if update.found || extensionUpdates}
     <button class="updates" title={update.error || undefined} onclick={() => (ui.updates = true)}>
       {#if update.found}
@@ -145,6 +149,8 @@
         <span class="extensions">{update.found ? t('shell.moreExtensions', { count: extensionUpdates }) : t('shell.extensionUpdates', { count: extensionUpdates })}</span>
       {/if}
     </button>
+  {:else if update.checked}
+    <span class="item up-to-date"><Icon name="check" size={11} />{t('shell.allUpToDate')}</span>
   {/if}
   <span class="spacer"></span>
   <span class="limits">
@@ -250,6 +256,48 @@
 
   .updates:hover .extensions {
     background: var(--wait-btn);
+  }
+
+  .checking {
+    height: 20px;
+    margin: 0 -8px;
+    padding: 0 8px;
+    border-radius: 3px;
+    color: var(--text-2);
+    font: inherit;
+  }
+
+  .checking:hover {
+    background: var(--surface-2);
+  }
+
+  .spin {
+    width: 10px;
+    height: 10px;
+    border: 1.5px solid var(--surface-5);
+    border-top-color: var(--ok);
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+  }
+
+  .up-to-date {
+    color: var(--ok-text);
+    animation: fade 3s forwards;
+  }
+
+  @keyframes fade {
+    70% {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .spin {
+      animation: none;
+    }
   }
 
   .too-old {

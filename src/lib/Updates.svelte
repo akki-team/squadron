@@ -18,14 +18,21 @@
   type Row = { e: Extension; entry: CatalogEntry; from: string; asking: string[] }
   type Step = { status: 'busy' | 'done' | 'error'; error?: string }
 
-  const rows: Row[] = untrack(() =>
+  const collect = (): Row[] =>
     updatesOf(extensions.list, catalog.entries ?? [], extensions.origins, extensions.hashes).flatMap((entry) => {
       const e = extensions.list.find((x) => x.id === entry.id && !x.linked)
       if (!e?.manifest) return []
       const granted = e.commands.map(commandLine)
       return [{ e, entry, from: e.manifest.version, asking: asks(entry).filter((line) => !granted.includes(line)) }]
-    }),
-  )
+    })
+
+  let rows = $state.raw<Row[]>(untrack(() => (update.checking ? [] : collect())))
+
+  $effect(() => {
+    if (!update.checking) untrack(() => (rows = collect()))
+  })
+
+  const found = $derived(update.pending.catalog ? 0 : updatesOf(extensions.list, catalog.entries ?? [], extensions.origins, extensions.hashes).length)
 
   let steps = $state<Record<string, Step>>({})
   let open = $state<string | null>(null)
@@ -88,7 +95,42 @@
 {#snippet tick()}<span class="tick"><Icon name="check" size={9} /></span>{/snippet}
 
 <Dialog title={t('extensions.updatesTitle')} width={600} {onclose}>
-  {#if done}
+  {#if update.checking}
+    <div class="hero">
+      <span class="radar" aria-hidden="true"><span class="triangle"></span></span>
+      <h2>{t('extensions.checkingTitle')}</h2>
+      <p class="summary">
+        {#if version}
+          {@const text = t('extensions.checkingSummary', { version, count: installed.length })}
+          {@render withVersion(text, version)}
+        {/if}
+      </p>
+      <div class="steps">
+        <div class="step">
+          <span class="name">Squadron</span>
+          {#if update.pending.squadron}
+            <span class="state">{t('extensions.checkingSquadron')}</span><span class="spin" aria-hidden="true"></span>
+          {:else if squadron}
+            <span class="state found">{t('extensions.squadronAvailable', { version: squadron.version })}</span><span class="ok"><Icon name="check" /></span>
+          {:else}
+            <span class="state">{t('extensions.stepUpToDate')}</span><span class="ok"><Icon name="check" /></span>
+          {/if}
+        </div>
+        <div class="step">
+          <span class="name">{t('settings.tabExtensions')}</span>
+          {#if update.pending.catalog}
+            <span class="state">{t('extensions.checkingCatalog')}</span><span class="spin" aria-hidden="true"></span>
+          {:else if catalog.error}
+            <span class="state bad" title={catalog.error}>{catalog.error}</span>
+          {:else if found}
+            <span class="state found">{t('extensions.extensionsFound', { count: found })}</span><span class="ok"><Icon name="check" /></span>
+          {:else}
+            <span class="state">{t('extensions.extensionsUpToDate')}</span><span class="ok"><Icon name="check" /></span>
+          {/if}
+        </div>
+      </div>
+    </div>
+  {:else if done}
     <div class="hero">
       <span class="seal"><Icon name="check" size={30} /></span>
       <h2>{t('extensions.upToDate')}</h2>
@@ -215,11 +257,17 @@
     <p class="note">{t('extensions.newAccessNote', { count: asking.length, list: list(asking.map((r) => nameOf(r.e))) })}</p>
   {/if}
   <footer>
-    <button class="btn btn-ghost manage" onclick={manage}><Icon name="grid" />{t('extensions.manageTitle')}</button>
-    <span class="grow"></span>
-    <button class="btn btn-secondary" onclick={onclose}>{t('common.close')}</button>
-    {#if left.length || squadron}
-      <button class="btn btn-primary" disabled={busy} onclick={all}>{squadron ? t('extensions.updateAllRestart') : t('extensions.updateAll')}</button>
+    {#if update.checking}
+      <span class="hint">{t('extensions.checkingGoesOn')}</span>
+      <span class="grow"></span>
+      <button class="btn btn-secondary" onclick={onclose}>{t('common.close')}</button>
+    {:else}
+      <button class="btn btn-ghost manage" onclick={manage}><Icon name="grid" />{t('extensions.manageTitle')}</button>
+      <span class="grow"></span>
+      <button class="btn btn-secondary" onclick={onclose}>{t('common.close')}</button>
+      {#if left.length || squadron}
+        <button class="btn btn-primary" disabled={busy} onclick={all}>{squadron ? t('extensions.updateAllRestart') : t('extensions.updateAll')}</button>
+      {/if}
     {/if}
   </footer>
 </Dialog>
@@ -534,6 +582,87 @@
     padding: 0 16px;
   }
 
+  .radar {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    margin-bottom: 16px;
+    border-radius: 50%;
+    background: var(--surface-1);
+    box-shadow: inset 0 0 0 1px var(--border-strong);
+  }
+
+  .radar::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border: 2px solid transparent;
+    border-top-color: var(--ok);
+    border-radius: 50%;
+    animation: spin 1.1s linear infinite;
+  }
+
+  .radar .triangle {
+    width: 20px;
+    height: 20px;
+  }
+
+  .steps {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+    max-width: 420px;
+    margin-top: 18px;
+    text-align: left;
+  }
+
+  .step {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 40px;
+    padding: 0 12px;
+    border-radius: 6px;
+    background: var(--surface-1);
+    box-shadow: inset 0 0 0 1px var(--border);
+    font-size: 12.5px;
+  }
+
+  .step .name {
+    flex: none;
+    font-weight: 600;
+  }
+
+  .step .state {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text-dim);
+  }
+
+  .step .state.found {
+    color: var(--text);
+  }
+
+  .step .state.bad {
+    color: var(--err-text);
+  }
+
+  .step .ok {
+    display: flex;
+    color: var(--ok);
+  }
+
+  .hint {
+    color: var(--text-faint);
+    font-size: 12px;
+  }
+
   .hero {
     display: flex;
     flex-direction: column;
@@ -686,6 +815,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
+    .radar::before,
     .spin,
     .seal,
     .seal::after,

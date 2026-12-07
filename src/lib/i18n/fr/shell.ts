@@ -164,6 +164,8 @@ export default {
   claudeTooOld: 'trop ancien',
   claudeTooOldTitle: 'Cette version de Squadron demande Claude Code {min} ou plus récent. Une version plus ancienne peut renvoyer ce que Squadron ne sait pas lire et casser une conversation.',
   updateAvailable: 'Squadron {version} est disponible',
+  checkingUpdates: 'Recherche des mises à jour…',
+  allUpToDate: 'Tout est à jour',
   moreExtensions: { one: '+{count} extension', other: '+{count} extensions' },
   limitSession: 'Session',
   limitSessionHint: 'Fenêtre de 5 heures en cours de votre forfait Claude',

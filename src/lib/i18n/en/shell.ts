@@ -162,6 +162,8 @@ export default {
   claudeTooOld: 'too old',
   claudeTooOldTitle: 'This Squadron needs Claude Code {min} or later. An older version can send back what Squadron cannot read and break a conversation.',
   updateAvailable: 'Squadron {version} is available',
+  checkingUpdates: 'Checking for updates…',
+  allUpToDate: 'Everything is up to date',
   moreExtensions: { one: '+{count} extension', other: '+{count} extensions' },
   limitSession: 'Session',
   limitSessionHint: 'Current 5-hour window of your Claude plan',
