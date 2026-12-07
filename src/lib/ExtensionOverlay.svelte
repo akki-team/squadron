@@ -1,8 +1,12 @@
 <script lang="ts">
   import { PAGE_THEME, type Overlay } from './extensions'
   import { currentTheme, extensions } from './extensions.svelte'
+  import { on } from 'svelte/events'
 
   let { overlay }: { overlay: Overlay } = $props()
+
+  // WebKit sends the wheel to this full-window iframe despite pointer-events: none, unless the page listens for wheel.
+  $effect(() => on(window, 'wheel', () => {}, { passive: true }))
 
   let frame = $state<HTMLIFrameElement>()
   let loaded = $state(false)
