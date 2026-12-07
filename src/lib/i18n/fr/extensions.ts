@@ -108,6 +108,7 @@ export default {
   install: 'Installer',
   installing: 'Installation…',
   update: 'Mettre à jour vers {version}',
+  reinstall: 'Réinstaller {version}',
   updateNow: 'Mettre à jour',
   updating: 'Mise à jour…',
   updateTitle: 'Mise à jour d’extension',

@@ -107,6 +107,7 @@ export default {
   install: 'Install',
   installing: 'Installing…',
   update: 'Update to {version}',
+  reinstall: 'Reinstall {version}',
   updateNow: 'Update',
   updating: 'Updating…',
   updateTitle: 'Extension update',

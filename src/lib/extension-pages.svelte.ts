@@ -26,7 +26,7 @@ export function fromOf(e: Extension): From {
   return !origin ? 'local' : origin === OFFICIAL ? 'official' : 'imported'
 }
 
-export const updateOf = (e: Extension) => (e.linked ? undefined : updatesOf([e], catalog.entries ?? [], extensions.origins)[0])
+export const updateOf = (e: Extension) => (e.linked ? undefined : updatesOf([e], catalog.entries ?? [], extensions.origins, extensions.hashes)[0])
 
 export const changelogOf = (e: Extension) =>
   e.linked ? [] : (catalog.entries?.find((c) => c.id === e.id && c.source === (extensions.origins[e.id] ?? OFFICIAL))?.changelog ?? [])

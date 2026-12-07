@@ -563,10 +563,10 @@ export const releasesOf = (entry: CatalogEntry, installed: string) => (entry.cha
 
 export const installedOf = (list: Extension[], id: string) => list.find((e) => e.id === id && !e.linked)
 
-export const updatesOf = (list: Extension[], entries: CatalogEntry[], origins: Record<string, string>) =>
+export const updatesOf = (list: Extension[], entries: CatalogEntry[], origins: Record<string, string>, hashes: Record<string, string> = {}) =>
   entries.filter((c) => {
     const here = installedOf(list, c.id)?.manifest
-    return !!here && originOf(origins, c.id) === c.source && newer(c.version, here.version)
+    return !!here && originOf(origins, c.id) === c.source && (newer(c.version, here.version) || (c.version === here.version && !!hashes[c.id] && hashes[c.id] !== c.sha256.toLowerCase()))
   })
 
 export const themesOf = (extensions: Extension[]) => active(extensions).filter((m) => Object.keys(m.manifest.contributes?.theme ?? {}).length || m.manifest.contributes?.overlay)

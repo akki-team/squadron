@@ -331,6 +331,16 @@ describe('extensions', () => {
     expect(updatesOf(list, entries, { hello: 'me/ext' }).map((e) => `${e.id}@${e.version}`)).toEqual(['hello@9.0.0'])
   })
 
+  it('offers the same version again when its archive changed in the catalog', () => {
+    const entry = (sha256: string) => ({ id: 'hello', version: '1.0.0', name: { en: 'hello' }, repository: 'https://github.com/a/b', archive: 'https://x', sha256 })
+    const list = load([{ dir: '/x/hello', linked: false, manifest: { id: 'hello', version: '1.0.0', api: 1, name: { en: 'hello' } }, error: null }], [])
+    const updates = (sha256: string, hashes?: Record<string, string>) => updatesOf(list, catalogOf([{ source: OFFICIAL, official: true, index: { extensions: [entry(sha256)] } }]).entries, {}, hashes).length
+    expect(updates('b'.repeat(64), { hello: 'a'.repeat(64) })).toBe(1)
+    expect(updates('B'.repeat(64), { hello: 'b'.repeat(64) })).toBe(0)
+    expect(updates('b'.repeat(64), {})).toBe(0)
+    expect(updates('b'.repeat(64))).toBe(0)
+  })
+
   it('takes a logo from an .svg file of the extension folder', () => {
     const base = { id: 'jira', version: '1.0.0', api: 1, name: { en: 'Jira' } }
     expect(keys({ ...base, logo: 'panel/logo.svg' })).toEqual([])

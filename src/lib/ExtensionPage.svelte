@@ -198,7 +198,7 @@
     </div>
     <div class="actions">
       {#if update}
-        <button class="btn btn-secondary" disabled={!!work.busy} onclick={() => attempt(() => install(update), e.id)}><Icon name="arrow-up" />{work.busy === e.id ? t('extensions.updating') : t('extensions.update', { version: update.version })}</button>
+        <button class="btn btn-secondary" disabled={!!work.busy} onclick={() => attempt(() => install(update), e.id)}><Icon name="arrow-up" />{work.busy === e.id ? t('extensions.updating') : t(update.version === e.manifest?.version ? 'extensions.reinstall' : 'extensions.update', { version: update.version })}</button>
       {/if}
       {#if e.linked}
         <button class="btn btn-ghost" onclick={() => reveal(e)}><Icon name="folder" />{t('extensions.openItsFolder')}</button>
@@ -452,7 +452,7 @@
       <div class="about">
         <dl>
           <dt>{t('extensions.version')}</dt>
-          <dd class="mono">{update ? t('extensions.versionNext', { version: e.manifest?.version ?? '', next: update.version }) : (e.manifest?.version ?? '')}</dd>
+          <dd class="mono">{update && update.version !== e.manifest?.version ? t('extensions.versionNext', { version: e.manifest?.version ?? '', next: update.version }) : (e.manifest?.version ?? '')}</dd>
           <dt>{t('extensions.from')}</dt>
           <dd>{from}</dd>
           <dt>{t('extensions.location')}</dt>

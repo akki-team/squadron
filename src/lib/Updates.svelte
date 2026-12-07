@@ -19,7 +19,7 @@
   type Step = { status: 'busy' | 'done' | 'error'; error?: string }
 
   const rows: Row[] = untrack(() =>
-    updatesOf(extensions.list, catalog.entries ?? [], extensions.origins).flatMap((entry) => {
+    updatesOf(extensions.list, catalog.entries ?? [], extensions.origins, extensions.hashes).flatMap((entry) => {
       const e = extensions.list.find((x) => x.id === entry.id && !x.linked)
       if (!e?.manifest) return []
       const granted = e.commands.map(commandLine)
@@ -176,7 +176,7 @@
           <span class="what">
             <span class="l1">
               <strong>{nameOf(row.e)}</strong>
-              <span class="version">{row.from}{' → '}<b>{row.entry.version}</b></span>
+              <span class="version">{#if row.from === row.entry.version}<b>{row.from}</b>{:else}{row.from}{' → '}<b>{row.entry.version}</b>{/if}</span>
               <span class="pill {fromOf(row.e)}">{fromOf(row.e) === 'official' ? `✓ ${t('extensions.official')}` : `⇄ ${t('extensions.imported', { owner: ownerOf(row.entry.source) })}`}</span>
             </span>
             {#if step?.status === 'error'}

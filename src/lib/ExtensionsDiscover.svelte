@@ -136,7 +136,7 @@
         <button class="what" onclick={() => settingsOf(e)}>
           <span class="l1">
             <strong>{item.name}</strong>
-            <span class="version">{e.manifest?.version ?? ''}{#if update}{' → '}<b>{update.version}</b>{/if}</span>
+            <span class="version">{e.manifest?.version ?? ''}{#if update && update.version !== e.manifest?.version}{' → '}<b>{update.version}</b>{/if}</span>
             <span class="pill {fromOf(e)}">{fromOf(e) === 'official' ? `✓ ${t('extensions.official')}` : fromOf(e) === 'imported' ? `⇄ ${t('extensions.imported', { owner: ownerOf(item.source ?? '') })}` : `▣ ${t('extensions.local')}`}</span>
             {#if pendingOf(e).length}<span class="pill pending">{t('extensions.toAllow')}</span>{:else if problem}<span class="pill error" title={problem}>⚠ {t('extensions.error')}</span>{:else if brokenAccounts(e)}<span class="pill error" title={t('extensions.accountBroken')}>{t('extensions.accountProblem')}</span>{/if}
           </span>
@@ -144,7 +144,7 @@
         </button>
         <span class="tail">
           {#if update}
-            <button class="btn btn-secondary update" disabled={!!work.busy} title={t('extensions.update', { version: update.version })} onclick={() => attempt(() => install(update), e.id)}>
+            <button class="btn btn-secondary update" disabled={!!work.busy} title={t(update.version === e.manifest?.version ? 'extensions.reinstall' : 'extensions.update', { version: update.version })} onclick={() => attempt(() => install(update), e.id)}>
               <Icon name="arrow-up" />{work.busy === e.id ? t('extensions.updating') : t('extensions.updateNow')}
             </button>
           {/if}
