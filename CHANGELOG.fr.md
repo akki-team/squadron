@@ -1,5 +1,11 @@
 # Nouveautés
 
+## 0.82.1 · 2026-12-07
+
+### Correctifs
+- Avec un thème qui anime toute la fenêtre, l’Overview, la liste des projets et les autres listes défilent de nouveau à la molette.
+- Sur macOS, enregistrer ou supprimer un secret ne demande plus le mot de passe du trousseau.
+
 ## 0.82.0 · 2026-12-07
 
 ### Agents

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.82.1 · 2026-12-07
+
+### Fixes
+- With a theme that animates the whole window, the Overview, the projects list and the other lists scroll with the mouse wheel again.
+- On macOS, saving or removing a secret no longer asks for the Keychain password.
+
 ## 0.82.0 · 2026-12-07
 
 ### Agents
