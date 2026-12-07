@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.83.0 · 2026-12-07
+
+### Extensions
+- A theme can draw its animation behind the whole interface with `"layer": "backdrop"`: it shows wherever the theme makes the app's backgrounds translucent, for example behind the conversation.
+
 ## 0.82.1 · 2026-12-07
 
 ### Fixes
