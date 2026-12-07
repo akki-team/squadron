@@ -43,6 +43,7 @@
     class:loaded
     class:header={overlay.area === 'header'}
     class:behind={overlay.layer === 'behind'}
+    class:backdrop={overlay.layer === 'backdrop'}
     onload={() => (theme(), options(), (loaded = true))}
   ></iframe>
 {/key}
@@ -74,7 +75,14 @@
     z-index: 34;
   }
 
-  :global(:root:has(iframe.behind) .app > header) {
+  iframe.backdrop {
+    z-index: -1;
+  }
+
+  :global(:root:has(iframe.behind) .app > header),
+  :global(:root:has(iframe.backdrop) body),
+  :global(:root:has(iframe.backdrop) .app),
+  :global(:root:has(iframe.backdrop) .app > header) {
     background: transparent;
   }
 </style>
