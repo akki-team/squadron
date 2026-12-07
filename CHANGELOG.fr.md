@@ -1,5 +1,10 @@
 # Nouveautés
 
+## 0.83.0 · 2026-12-07
+
+### Extensions
+- Un thème peut dessiner son animation derrière toute l’interface avec `"layer": "backdrop"` : elle apparaît partout où le thème rend les fonds de l’app semi-transparents, par exemple derrière la conversation.
+
 ## 0.82.1 · 2026-12-07
 
 ### Correctifs
