@@ -169,6 +169,40 @@
     window.addEventListener('pointerup', up)
   }
 
+  let lasso = $state<{ left: number; top: number; width: number; height: number } | null>(null)
+
+  function rope(event: PointerEvent) {
+    const list = event.currentTarget as HTMLElement
+    if (event.button !== 0 || (event.target as HTMLElement).closest('[data-item], button')) return
+    if (event.offsetX > list.clientWidth || event.offsetY > list.clientHeight) return
+    event.preventDefault()
+    const [x0, y0] = [event.clientX, event.clientY + list.scrollTop]
+    const base = event.ctrlKey || event.metaKey || event.shiftKey ? [...chosen] : []
+    let drawn = false
+    const move = (e: PointerEvent) => {
+      if (!e.buttons) return up()
+      const y = e.clientY + list.scrollTop
+      if (!drawn && Math.hypot(e.clientX - x0, y - y0) < 5) return
+      drawn = true
+      const box = list.getBoundingClientRect()
+      const [left, right, top, bottom] = [Math.min(x0, e.clientX), Math.max(x0, e.clientX), Math.min(y0, y), Math.max(y0, y)]
+      lasso = { left: left - box.left, top: top - box.top, width: right - left, height: bottom - top }
+      const hit = [...list.querySelectorAll<HTMLElement>('[data-item]')].filter((el) => {
+        const r = el.getBoundingClientRect()
+        return r.left < right && r.right > left && r.top + list.scrollTop < bottom && r.bottom + list.scrollTop > top
+      })
+      chosen = [...new Set([...base, ...hit.map((el) => el.dataset.item!)])]
+    }
+    const up = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      if (!drawn) chosen = base
+      lasso = null
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+  }
+
   function openAgent(event: MouseEvent, agent: Agent) {
     if (event.ctrlKey || event.metaKey || event.shiftKey) return
     chosen = []
@@ -492,7 +526,8 @@
   </div>
 
   {#if tab === 'reviews'}
-    <div class="list" role="tabpanel">
+    <div class="list" role="tabpanel" tabindex="-1" onpointerdown={rope}>
+      {#if lasso}<div class="lasso" style:left="{lasso.left}px" style:top="{lasso.top}px" style:width="{lasso.width}px" style:height="{lasso.height}px" aria-hidden="true"></div>{/if}
       {#each groups as [key, group] (key)}
         <span class="group">{t(key)}</span>
         {#each group as agent (agent.id)}
@@ -517,7 +552,8 @@
       <button class="new review-pull" onclick={() => projects.pulls || togglePulls()}><Icon name="plus" size={12} />{t('shell.reviewPull')}</button>
     </div>
   {:else if shown.length}
-    <div class="list" role="tabpanel" use:sortable={{ enabled: shown.length > 1 && !editing, onplace: drop }}>
+    <div class="list" role="tabpanel" tabindex="-1" onpointerdown={rope} use:sortable={{ enabled: shown.length > 1 && !editing, onplace: drop }}>
+      {#if lasso}<div class="lasso" style:left="{lasso.left}px" style:top="{lasso.top}px" style:width="{lasso.width}px" style:height="{lasso.height}px" aria-hidden="true"></div>{/if}
       {#each shown as agent, i (agent.id)}
         {#if pinned && i === pinned}<span class="divider" aria-hidden="true"></span>{/if}
         {#if editing === agent.id}
@@ -812,6 +848,16 @@
     gap: 4px;
     margin: 0 -4px;
     padding: 2px 4px;
+    position: relative;
+  }
+
+  .lasso {
+    position: absolute;
+    z-index: 4;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--accent-soft) 8%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-soft) 70%, transparent);
+    pointer-events: none;
   }
 
   .divider {
