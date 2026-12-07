@@ -97,13 +97,14 @@ pub(crate) fn client() -> reqwest::Client {
     reqwest::Client::new()
 }
 
+const SERVICE: &str = if cfg!(debug_assertions) {
+    "squadron-dev"
+} else {
+    "squadron"
+};
+
 fn entry(name: &str) -> Result<keyring::Entry, String> {
-    let service = if cfg!(debug_assertions) {
-        "squadron-dev"
-    } else {
-        "squadron"
-    };
-    keyring::Entry::new(service, name).map_err(|e| e.to_string())
+    keyring::Entry::new(SERVICE, name).map_err(|e| e.to_string())
 }
 
 const KEYRING_BUSY: &str = "The system keyring is waiting to be unlocked.";
@@ -125,6 +126,24 @@ impl Store for Keyring {
         })
     }
 
+    #[cfg(target_os = "macos")]
+    fn set(&self, name: &str, value: Option<&str>) -> Result<(), String> {
+        use security_framework::passwords::{delete_generic_password, set_generic_password};
+        blocking_in_place(|| {
+            match value {
+                Some(value) => set_generic_password(SERVICE, name, value.as_bytes()),
+                None => match delete_generic_password(SERVICE, name) {
+                    Err(e) if e.code() == security_framework_sys::base::errSecItemNotFound => {
+                        Ok(())
+                    }
+                    done => done,
+                },
+            }
+            .map_err(|e| e.to_string())
+        })
+    }
+
+    #[cfg(not(target_os = "macos"))]
     fn set(&self, name: &str, value: Option<&str>) -> Result<(), String> {
         blocking_in_place(|| {
             let entry = entry(name)?;
