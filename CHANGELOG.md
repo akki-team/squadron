@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.82.0 · 2026-12-07
+
+### Agents
+- Drag a rectangle from the empty space of the agent list to select several agents.
+
+### Interface
+- Clicking the Pull requests button or an extension page button in the header again closes the page it opened.
+
+### Extensions
+- Check for updates no longer waits on a slow GitHub release: after 3 s it uses the catalog's index for that extension.
+- An installed extension is offered again when the catalog publishes another archive for the same version.
+
 ## 0.81.0 · 2026-12-05
 
 ### Conversation
