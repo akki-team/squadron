@@ -24,7 +24,7 @@ import { type as typeInTerminal } from './terminals.svelte'
 import { settings } from './settings.svelte'
 import { revealFile } from './editor.svelte'
 
-export const extensions = $state({ list: [] as Extension[], sources: [] as string[], origins: {} as Record<string, string>, accounts: {} as Record<string, Account[]>, options: {} as Record<string, Record<string, OptionValue>>, errors: {} as Record<string, string>, unloaded: [] as string[], shown: {} as Record<string, { badge?: string | null; badges?: Record<string, string>; label?: string | null; vignette?: { html: string; width: number } | null; waiting?: Waiting | null }> })
+export const extensions = $state({ list: [] as Extension[], sources: [] as string[], origins: {} as Record<string, string>, hashes: {} as Record<string, string>, accounts: {} as Record<string, Account[]>, options: {} as Record<string, Record<string, OptionValue>>, errors: {} as Record<string, string>, unloaded: [] as string[], shown: {} as Record<string, { badge?: string | null; badges?: Record<string, string>; label?: string | null; vignette?: { html: string; width: number } | null; waiting?: Waiting | null }> })
 
 type Waiting = { count: number; detail: string; project: string | null }
 
@@ -106,10 +106,11 @@ export const commandLine = (key: string) =>
 const app = getVersion().catch(() => '')
 
 export async function loadExtensions() {
-  const listing = await invoke<{ extensions: Found[]; disabled: string[]; approved: Record<string, string[]>; sources: string[]; origins: Record<string, string>; accounts?: Record<string, Account[]>; options?: Record<string, Record<string, OptionValue>> }>('extensions_list')
+  const listing = await invoke<{ extensions: Found[]; disabled: string[]; approved: Record<string, string[]>; sources: string[]; origins: Record<string, string>; hashes?: Record<string, string>; accounts?: Record<string, Account[]>; options?: Record<string, Record<string, OptionValue>> }>('extensions_list')
   extensions.list = load(listing.extensions, listing.disabled, listing.approved, await app)
   extensions.sources = listing.sources
   extensions.origins = listing.origins
+  extensions.hashes = listing.hashes ?? {}
   extensions.accounts = listing.accounts ?? {}
   extensions.options = listing.options ?? {}
   if (getCurrentWindow().label !== 'main') return
@@ -343,9 +344,10 @@ export async function checkUpdates() {
   if (getCurrentWindow().label !== 'main') return
   await loadCatalog()
   const told: string[] = JSON.parse(localStorage.getItem(TOLD) ?? '[]')
-  const fresh = updatesOf(extensions.list, catalog.entries ?? [], extensions.origins).filter((c) => !told.includes(`${c.id}@${c.version}`))
+  const keyOf = (c: CatalogEntry) => (extensions.list.some((e) => e.id === c.id && !e.linked && e.manifest?.version === c.version) ? `${c.id}@${c.version}#${c.sha256}` : `${c.id}@${c.version}`)
+  const fresh = updatesOf(extensions.list, catalog.entries ?? [], extensions.origins, extensions.hashes).filter((c) => !told.includes(keyOf(c)))
   if (!fresh.length) return
-  localStorage.setItem(TOLD, JSON.stringify([...told, ...fresh.map((c) => `${c.id}@${c.version}`)]))
+  localStorage.setItem(TOLD, JSON.stringify([...told, ...fresh.map(keyOf)]))
   for (const c of fresh) await notify('updates', t('extensions.updateTitle'), t('extensions.updateBody', { name: text(c.name, locale()), version: c.version }), { settings: 'discover' })
 }
 

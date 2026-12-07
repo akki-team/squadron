@@ -194,7 +194,7 @@
       <button role="tab" class="ext" class:off={!e.enabled} aria-selected={tab === `ext:${pageOf(e)}`} onclick={() => (ui.settings = `ext:${pageOf(e)}`)}>
         <ExtensionLogo id={e.id} name={nameOf(e)} logo={e.logo} size={16} />
         <span class="name">{nameOf(e)}</span>
-        {#if waitingOf(e)}<span class="wait" title={t('extensions.toAllow')}></span>{:else if problemOf(e) || brokenAccounts(e)}<span class="broken" title={problemOf(e) || t('extensions.accountBroken')}></span>{:else if update}<span class="tag" title={t('extensions.update', { version: update.version })}>{t('extensions.updateNow')}</span>{/if}
+        {#if waitingOf(e)}<span class="wait" title={t('extensions.toAllow')}></span>{:else if problemOf(e) || brokenAccounts(e)}<span class="broken" title={problemOf(e) || t('extensions.accountBroken')}></span>{:else if update}<span class="tag" title={t(update.version === e.manifest?.version ? 'extensions.reinstall' : 'extensions.update', { version: update.version })}>{t('extensions.updateNow')}</span>{/if}
       </button>
     {/each}
     {#if enabled.length > LISTED}

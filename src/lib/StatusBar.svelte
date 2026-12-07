@@ -49,7 +49,7 @@
     pinned = false
   }
 
-  const extensionUpdates = $derived(updatesOf(extensions.list, catalog.entries ?? [], extensions.origins).length)
+  const extensionUpdates = $derived(updatesOf(extensions.list, catalog.entries ?? [], extensions.origins, extensions.hashes).length)
 
   $effect(() => {
     const path = settings.claude

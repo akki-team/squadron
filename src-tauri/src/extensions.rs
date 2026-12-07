@@ -25,6 +25,8 @@ pub struct Choices {
     #[serde(default)]
     pub origins: std::collections::BTreeMap<String, String>,
     #[serde(default)]
+    pub hashes: BTreeMap<String, String>,
+    #[serde(default)]
     pub accounts: BTreeMap<String, Vec<Account>>,
     #[serde(default)]
     pub options: BTreeMap<String, BTreeMap<String, Value>>,
@@ -242,6 +244,7 @@ pub struct Listing {
     pub approved: std::collections::BTreeMap<String, Vec<String>>,
     pub sources: Vec<String>,
     pub origins: std::collections::BTreeMap<String, String>,
+    pub hashes: BTreeMap<String, String>,
     pub accounts: BTreeMap<String, Vec<Account>>,
     pub options: BTreeMap<String, Map<String, Value>>,
 }
@@ -317,6 +320,7 @@ impl Extensions {
             approved: choices.approved,
             sources: choices.sources,
             origins: choices.origins,
+            hashes: choices.hashes,
             accounts: choices.accounts,
             options,
         }
@@ -1101,6 +1105,9 @@ impl Extensions {
         placed?;
         let mut choices = self.choices();
         choices.origins.insert(id.into(), source.into());
+        choices
+            .hashes
+            .insert(id.into(), sha256.to_ascii_lowercase());
         self.save(&choices)
     }
 
@@ -1129,6 +1136,7 @@ impl Extensions {
         let id = placed?;
         let mut choices = self.choices();
         choices.origins.remove(&id);
+        choices.hashes.remove(&id);
         self.save(&choices)?;
         Ok(id)
     }
@@ -1161,6 +1169,7 @@ impl Extensions {
             std::fs::remove_dir_all(&target).map_err(|e| e.to_string())?;
             let mut choices = self.choices();
             choices.origins.remove(id);
+            choices.hashes.remove(id);
             return self.save(&choices);
         }
         for account in self.accounts(id) {
@@ -1171,6 +1180,7 @@ impl Extensions {
         choices.disabled.retain(|d| d != id);
         choices.approved.remove(id);
         choices.origins.remove(id);
+        choices.hashes.remove(id);
         choices.options.remove(id);
         self.save(&choices)
     }
@@ -1452,10 +1462,12 @@ mod tests {
         );
         let mut choices = m.choices();
         choices.origins.insert("pika".into(), "o/r".into());
+        choices.hashes.insert("pika".into(), "ab".into());
         m.save(&choices).unwrap();
         assert_eq!(m.import(&flat).unwrap(), "pika");
         assert!(!m.dir.join("pika/overlay.html").exists());
         assert!(!m.list().origins.contains_key("pika"));
+        assert!(!m.list().hashes.contains_key("pika"));
 
         for (name, bytes) in [
             ("none.zip", zipped(&[("readme.md", b"hi")])),
@@ -1501,7 +1513,9 @@ mod tests {
             &[("extension.json", br#"{"id":"hello","version":"2"}"#)],
             None,
         );
-        m.install("o/r", "hello", &next, &sum(&next)).unwrap();
+        m.install("o/r", "hello", &next, &sum(&next).to_uppercase())
+            .unwrap();
+        assert_eq!(m.list().hashes["hello"], sum(&next));
         assert!(!m.dir.join("hello/panel").exists());
         assert!(
             std::fs::read_to_string(m.dir.join("hello/extension.json"))
@@ -1529,6 +1543,7 @@ mod tests {
         m.approve("hello", vec!["exec:git".into()]).unwrap();
         m.uninstall("hello", &|_, _, _| Ok(())).unwrap();
         assert!(!m.list().origins.contains_key("hello"));
+        assert!(!m.list().hashes.contains_key("hello"));
         assert!(!m.dir.join("hello").exists());
         assert!(!m.list().approved.contains_key("hello"));
         assert!(m.uninstall("hello", &|_, _, _| Ok(())).is_err());

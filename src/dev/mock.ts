@@ -1344,6 +1344,7 @@ mockIPC(
           approved: JSON.parse(localStorage.getItem('extensions-approved') ?? '{}'),
           sources: [],
           origins: { jira: 'akki-team/squadron-extensions', lando: 'akki-team/squadron-extensions', 'team-share': 'akki-team/squadron-extensions' },
+          hashes: {},
           accounts: JSON.parse(localStorage.getItem('extensions-accounts') ?? DEMO_ACCOUNTS),
           extensions: [
             {
