@@ -9,11 +9,20 @@ import { loadCatalog } from './extensions.svelte'
 import { errorText, t } from './i18n/index.svelte'
 import { notify } from './notify.svelte'
 
-export const update = $state<{ found: Update | null; progress: number | null; error: string; checking: boolean }>({
+export const update = $state<{
+  found: Update | null
+  progress: number | null
+  error: string
+  checking: boolean
+  pending: { squadron: boolean; catalog: boolean }
+  checked: boolean
+}>({
   found: null,
   progress: null,
   error: '',
   checking: false,
+  pending: { squadron: false, catalog: false },
+  checked: false,
 })
 
 const TOLD = 'squadron.update-told'
@@ -62,15 +71,26 @@ export function openChangelog() {
 }
 
 export async function checkNow() {
+  ui.updates = true
+  if (update.checking) return
   update.checking = true
+  update.checked = false
+  update.pending = { squadron: true, catalog: true }
   try {
-    await Promise.all([import.meta.env.DEV ? null : check().then((found) => (update.found = found)), loadCatalog()])
+    await Promise.all([
+      (import.meta.env.DEV ? Promise.resolve() : check().then((found) => (update.found = found))).finally(() => (update.pending.squadron = false)),
+      loadCatalog().finally(() => (update.pending.catalog = false)),
+    ])
+    if (ui.updates) await new Promise((done) => setTimeout(done, 500))
   } catch {
+    ui.updates = false
     return message(t('settings.updateFailed'), { title: t('settings.updateFailedTitle'), icon: 'github' })
   } finally {
     update.checking = false
   }
-  ui.updates = true
+  if (ui.updates) return
+  update.checked = true
+  setTimeout(() => (update.checked = false), 3000)
 }
 
 export async function install() {
