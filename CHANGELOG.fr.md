@@ -1,5 +1,17 @@
 # Nouveautés
 
+## 0.82.0 · 2026-12-07
+
+### Agents
+- Tracez un rectangle depuis l’espace vide de la liste des agents pour en sélectionner plusieurs.
+
+### Interface
+- Un second clic sur le bouton Pull requests ou sur un bouton de page d’extension dans l’en-tête referme la page qu’il a ouverte.
+
+### Extensions
+- La recherche de mises à jour n’attend plus une release GitHub lente : au bout de 3 s, elle utilise l’index du catalogue pour cette extension.
+- Une extension installée est de nouveau proposée quand le catalogue publie une autre archive pour la même version.
+
 ## 0.81.0 · 2026-12-05
 
 ### Conversation
