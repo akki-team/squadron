@@ -13,6 +13,7 @@
   import { projects } from './projects.svelte'
   import { drag } from './resize'
   import { hint, shortcut } from './settings.svelte'
+  import { label, native } from './shortcuts'
   import OpenWith from './OpenWith.svelte'
   import QuickOpen from './QuickOpen.svelte'
   import SidePanel from './SidePanel.svelte'
@@ -462,7 +463,7 @@
             <span class="legend" title={t('shell.linesAdded')}><span class="added"></span>{t('shell.added')}</span>
             <span class="legend" title={t('shell.linesRemoved')}><span class="removed"></span>{t('shell.removed')}</span>
           {/if}
-          <span>{t('shell.saveHint')}</span>
+          <span>{t('shell.saveHint', { keys: label(native('Ctrl+S')) })}</span>
         </div>
       {:else if notice}
         <div class="status"><span class="grow">{notice}</span></div>

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { errorText, t, type Key } from './i18n/index.svelte'
   import { saveSettings, settings } from './settings.svelte'
-  import { ACTIONS, binding, combo, label, usable, type Action } from './shortcuts'
+  import { ACTIONS, binding, combo, defaultKeys, label, MOD, native, usable, type Action } from './shortcuts'
 
   const SECTIONS: [Key, Action[]][] = [
     ['settings.agents', ['newAgent', 'jump', 'interrupt', 'find', 'dictate']],
@@ -90,10 +90,10 @@
     if (!value) return
     const other = ACTIONS.find(([id]) => id !== recording && binding(settings.keys, id) === value)
     if (other) conflict = t('settings.conflictUsed', { keys: label(value), action: t(other[1]) })
-    else if (!usable(value)) conflict = t('settings.conflictTyping', { keys: label(value) })
+    else if (!usable(value)) conflict = t('settings.conflictTyping', { keys: label(value), mod: label(MOD), alt: label('Alt') })
     else {
       const { [recording]: _, ...rest } = settings.keys
-      save(value === ACTIONS.find(([id]) => id === recording)![2] ? rest : { ...rest, [recording]: value })
+      save(value === defaultKeys(recording) ? rest : { ...rest, [recording]: value })
       start(null)
     }
   }
@@ -157,7 +157,7 @@
           <strong>{t(what)}</strong>
           {#if hint}<small>{t(hint)}</small>{/if}
         </span>
-        <kbd class="combo">{keys.map(label).join(' / ')}</kbd>
+        <kbd class="combo">{keys.map((k) => label(native(k))).join(' / ')}</kbd>
       </div>
     {/each}
   </div>

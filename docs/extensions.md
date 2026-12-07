@@ -345,7 +345,7 @@ world squadron-extension {
 "permissions": { "network": ["api.github.com"] }
 ```
 
-- **Secrets** : chaque secret a son champ dans Settings › Extensions, sous l'extension. La valeur va dans le keyring du système (`extension.<id>.<secret>`). Squadron ne la renvoie jamais, ni à la fenêtre, ni à l'extension : il dit seulement si elle est renseignée.
+- **Secrets** : chaque secret a son champ dans Settings › Extensions, sous l'extension. La valeur va dans le keyring du système (`extension.<id>.<secret>`) ; sous macOS, tous les secrets de Squadron partagent un seul élément du trousseau, `vault`, pour qu'une mise à jour de l'app ne redemande le mot de passe qu'une fois. Squadron ne la renvoie jamais, ni à la fenêtre, ni à l'extension : il dit seulement si elle est renseignée.
 - **Domaines** : `permissions.network` liste des noms d'hôte exacts. Ils passent par la même popup d'accord que les commandes (« Requêtes HTTPS vers api.github.com »). Un domaine nouveau redemande l'accord.
 - **`host::fetch`** : HTTPS seulement, vers un hôte autorisé, 30 s et 8 Mo au plus. Une redirection vers un hôte non autorisé n'est pas suivie : l'extension reçoit la réponse 3xx.
 - **Jeton dans une requête** : `{{token}}` dans la valeur d'un en-tête, par exemple `("Authorization", "Bearer {{token}}")`. Squadron le remplace par le secret, et le remplace par `[secret]` s'il revient dans la réponse. Seulement dans les en-têtes, pas dans l'URL ni le corps.

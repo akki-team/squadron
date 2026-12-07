@@ -49,7 +49,7 @@ export default {
   diffTitle: 'Diff',
   diffBody: 'The files the agent changed, side by side. A comment on a line goes straight back to it.',
   editorTitle: 'Editor and quick open',
-  editorBody: 'Open any file of the project beside the conversation; Ctrl Shift F finds one by name.',
+  editorBody: 'Open any file of the project beside the conversation; {keys} finds one by name.',
   terminalTitle: 'Terminal',
   terminalBody: 'A terminal in the project folder, beside the conversation.',
   browserTitle: 'Browser',

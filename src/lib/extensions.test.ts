@@ -167,6 +167,8 @@ describe('extensions', () => {
     const list = load([{ dir: '/m/lando', linked: false, manifest: keyed, error: null }], [], {})
     expect(keyedItem(list, 'Ctrl+Shift+L')?.key).toBe('lando.logs')
     expect(keyedItem(list, 'F9')?.key).toBe('lando.docs')
+    expect(keyedItem(list, 'Shift+Meta+L', true)?.key).toBe('lando.logs')
+    expect(keyedItem(list, 'Ctrl+Shift+L', true)).toBeUndefined()
     expect(keyedItem(list, '')).toBeUndefined()
     expect(keyedItem(load([{ dir: '/m/lando', linked: false, manifest: keyed, error: null }], ['lando'], {}), 'F9')).toBeUndefined()
   })

@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import { label, MOD, primary } from './shortcuts'
   import type { Person } from './ChangedFiles.svelte'
 
   const selves: Record<string, Promise<Person | null>> = {}
@@ -1034,10 +1035,10 @@
               rows="2"
               bind:value={generalNote}
               placeholder={t('review.commentOnWholePull')}
-              onkeydown={(e) => e.ctrlKey && e.key === 'Enter' && (e.preventDefault(), addGeneral('review'))}
+              onkeydown={(e) => primary(e) && e.key === 'Enter' && (e.preventDefault(), addGeneral('review'))}
             ></textarea>
             <div class="actions">
-              <span class="hint"><Trans k="review.ctrlEnterAdds">{#snippet keys()}<kbd>Ctrl ↵</kbd>{/snippet}</Trans></span>
+              <span class="hint"><Trans k="review.ctrlEnterAdds">{#snippet keys()}<kbd>{label(MOD)} ↵</kbd>{/snippet}</Trans></span>
               {@render addTo('general', pull, !generalNote.trim(), postGeneral, () => addGeneral('agent'))}
             </div>
           </form>
@@ -1300,7 +1301,7 @@
           placeholder={t('review.replyTo', { author: th.root.author })}
           onkeydown={(e) => {
             if (e.key === 'Escape') (e.stopPropagation(), (replying = null))
-            else if (e.ctrlKey && e.key === 'Enter') reply(th, e)
+            else if (primary(e) && e.key === 'Enter') reply(th, e)
           }}
         ></textarea>
         <div class="thread-actions">
@@ -1371,21 +1372,21 @@
         if (e.key === 'Escape') {
           e.stopPropagation()
           commenting = null
-        } else if (e.ctrlKey && e.key === 'Enter') comment(e)
+        } else if (primary(e) && e.key === 'Enter') comment(e)
       }}
     ></textarea>
     <div class="actions">
       {#if existing}
         <button type="button" class="btn btn-danger" onclick={remove}>{t('common.delete')}</button>
-        <span class="hint">{existing.inReview ? t('review.inTheReview') : t('review.inYourNextMessage')} · <kbd>Ctrl ↵</kbd></span>
+        <span class="hint">{existing.inReview ? t('review.inTheReview') : t('review.inYourNextMessage')} · <kbd>{label(MOD)} ↵</kbd></span>
         <button type="button" class="btn btn-secondary" onclick={() => (commenting = null)}>{t('common.cancel')}</button>
         <button class="btn btn-primary" disabled={!note.trim()}>{t('common.save')}</button>
       {:else if reviewing && pull}
-        {#if postError}<span class="hint bad" role="alert">{problem}</span>{:else}<span class="hint"><Trans k="review.ctrlEnterAdds">{#snippet keys()}<kbd>Ctrl ↵</kbd>{/snippet}</Trans></span>{/if}
+        {#if postError}<span class="hint bad" role="alert">{problem}</span>{:else}<span class="hint"><Trans k="review.ctrlEnterAdds">{#snippet keys()}<kbd>{label(MOD)} ↵</kbd>{/snippet}</Trans></span>{/if}
         <button type="button" class="btn btn-secondary" onclick={() => (commenting = null)}>{t('common.cancel')}</button>
         {@render addTo('line', pull, !note.trim(), postNow, forAgent)}
       {:else}
-        <span class="hint">{t('review.addedToNextMessage')} · <kbd>Ctrl ↵</kbd></span>
+        <span class="hint">{t('review.addedToNextMessage')} · <kbd>{label(MOD)} ↵</kbd></span>
         <button type="button" class="btn btn-secondary" onclick={() => (commenting = null)}>{t('common.cancel')}</button>
         <button class="btn btn-primary" disabled={!note.trim()}>{t('review.addComment')}</button>
       {/if}
