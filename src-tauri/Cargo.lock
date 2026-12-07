@@ -5249,6 +5249,8 @@ dependencies = [
  "rmcp",
  "rustls",
  "schemars 1.2.3",
+ "security-framework 3.7.0",
+ "security-framework-sys",
  "serde",
  "serde_json",
  "sha2",
