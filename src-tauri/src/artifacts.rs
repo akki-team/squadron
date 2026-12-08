@@ -75,7 +75,6 @@ const ENTRIES: [(&str, &str); 3] = [
     ("index.md", "markdown"),
     ("index.svg", "svg"),
 ];
-const CSP: &str = "default-src 'self' artifact: http://artifact.localhost https: data: blob: 'unsafe-inline' 'unsafe-eval'; connect-src 'self' artifact: http://artifact.localhost data: blob:; form-action 'none'";
 
 #[derive(Serialize, Debug, PartialEq)]
 pub struct Artifact {
@@ -445,25 +444,25 @@ fn respond(status: u16, mime: &str, body: Vec<u8>) -> http::Response<Vec<u8>> {
         .status(status)
         .header("Content-Type", mime)
         .header("Cache-Control", "no-store")
-        .header("Content-Security-Policy", CSP)
         .header("Access-Control-Allow-Origin", "*")
         .body(body)
         .unwrap()
 }
 
-pub fn serve(root: &Path, path: &str) -> http::Response<Vec<u8>> {
+pub fn asset(path: &str) -> Option<http::Response<Vec<u8>>> {
     if path == PICKER_PATH {
-        return respond(200, mime(Path::new("pick.js")), PICKER.into());
+        return Some(respond(200, mime(Path::new("pick.js")), PICKER.into()));
     }
     if path == THEME_PATH {
-        return respond(200, mime(Path::new("theme.css")), theme().into());
+        return Some(respond(200, mime(Path::new("theme.css")), theme().into()));
     }
-    if let Some((_, _, _, bytes)) = path
+    let (_, _, _, bytes) = path
         .strip_prefix(FONTS_PATH)
-        .and_then(|name| FONTS.iter().find(|(file, ..)| *file == name))
-    {
-        return respond(200, mime(Path::new("font.woff2")), bytes.to_vec());
-    }
+        .and_then(|name| FONTS.iter().find(|(file, ..)| *file == name))?;
+    Some(respond(200, mime(Path::new("font.woff2")), bytes.to_vec()))
+}
+
+pub fn serve(root: &Path, path: &str) -> http::Response<Vec<u8>> {
     let Some(file) = resolve(root, path) else {
         return respond(404, "text/plain", b"Not found".to_vec());
     };
@@ -625,18 +624,17 @@ mod tests {
         assert!(
             body.ends_with("<p>Hi</p><script src=\"/__squadron/pick.js\"></script></body></html>")
         );
-        assert_eq!(serve(&root, "/__squadron/pick.js").status(), 200);
+        assert_eq!(asset("/__squadron/pick.js").unwrap().status(), 200);
         let theme =
-            String::from_utf8(serve(&root, "/__squadron/theme.css").body().clone()).unwrap();
+            String::from_utf8(asset("/__squadron/theme.css").unwrap().body().clone()).unwrap();
         assert!(theme.contains("--accent: #e08a5b") && !theme.contains("@import"));
         for (file, ..) in FONTS {
             assert!(theme.contains(file));
-            assert_eq!(
-                serve(&root, &format!("/__squadron/fonts/{file}")).status(),
-                200
-            );
+            assert!(asset(&format!("/__squadron/fonts/{file}")).is_some());
         }
-        assert_eq!(serve(&root, "/__squadron/fonts/../pick.js").status(), 404);
+        assert!(asset("/__squadron/fonts/../pick.js").is_none());
+        assert!(asset("/a1/page/index.html").is_none());
+        assert_eq!(serve(&root, "/__squadron/pick.js").status(), 404);
         for bad in [
             "/a1/page/../../secret.txt",
             "/a1/page/%2e%2e/%2e%2e/x",

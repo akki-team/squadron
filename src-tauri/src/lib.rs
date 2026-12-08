@@ -21,6 +21,7 @@ pub mod git;
 pub mod keys;
 mod links;
 mod ondemand;
+pub mod pages;
 pub mod permissions;
 pub mod pilot;
 pub mod plugins;
@@ -1258,6 +1259,11 @@ fn artifacts_dir() -> Result<PathBuf, String> {
 #[tauri::command]
 fn list_artifacts(agent: String) -> Result<Vec<artifacts::Artifact>, String> {
     artifacts::list(artifacts_root()?, &agent)
+}
+
+#[tauri::command]
+fn page_bases() -> Result<[String; 2], String> {
+    pages::bases().ok_or_else(|| "The page server is not ready.".into())
 }
 
 #[tauri::command]
@@ -3378,30 +3384,6 @@ pub fn run() {
                 let _ = main.set_focus();
             }
         }))
-        .register_asynchronous_uri_scheme_protocol("artifact", |_, request, responder| {
-            let path = request.uri().path().to_string();
-            std::thread::spawn(move || match artifacts::ROOT.get() {
-                Some(root) => responder.respond(artifacts::serve(root, &path)),
-                None => responder.respond(
-                    http::Response::builder()
-                        .status(503)
-                        .body(Vec::new())
-                        .unwrap(),
-                ),
-            });
-        })
-        .register_asynchronous_uri_scheme_protocol("extension", |ctx, request, responder| {
-            let (app, path) = (ctx.app_handle().clone(), request.uri().path().to_string());
-            std::thread::spawn(move || match app.try_state::<extensions::Extensions>() {
-                Some(extensions) => responder.respond(extensions.serve(&path)),
-                None => responder.respond(
-                    http::Response::builder()
-                        .status(503)
-                        .body(Vec::new())
-                        .unwrap(),
-                ),
-            });
-        })
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
         .plugin(links::init())
@@ -3508,6 +3490,7 @@ pub fn run() {
             download_attachment,
             artifacts_dir,
             list_artifacts,
+            page_bases,
             read_artifact,
             write_artifact,
             set_artifact_link,
@@ -3732,7 +3715,7 @@ pub fn run() {
             artifacts::sweep(&root, &keep);
             let _ = artifacts::ROOT.set(root.clone());
             let handle = app.handle().clone();
-            artifacts::watch(root, move |agent| {
+            artifacts::watch(root.clone(), move |agent| {
                 let _ = handle.emit("artifacts-changed", agent);
             });
             let captures = app.path().app_data_dir()?.join("captures");
@@ -3810,7 +3793,15 @@ pub fn run() {
                 extension_tools.clone(),
                 browser_mcp::Tools::new(browser.clone()),
                 askpass.clone().router(),
+                pages::router(root.clone(), {
+                    let handle = app.handle().clone();
+                    move |path| match handle.try_state::<extensions::Extensions>() {
+                        Some(extensions) => extensions.serve(path),
+                        None => http::Response::builder().status(503).body(Vec::new()).unwrap(),
+                    }
+                }),
             ))?;
+            let _ = pages::PORT.set(port);
             let helpers = app.path().app_data_dir()?.join("bin");
             ssh::start_own_agent(&helpers);
             match std::env::current_exe().and_then(|exe| askpass::install(&helpers, &exe)) {

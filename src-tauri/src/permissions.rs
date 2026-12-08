@@ -191,6 +191,7 @@ pub async fn serve_with_pilot(
     extensions: crate::extension_tools::Tools,
     browser: crate::browser_mcp::Tools,
     askpass: axum::Router,
+    pages: axum::Router,
 ) -> std::io::Result<u16> {
     listen(
         axum::Router::new()
@@ -210,7 +211,8 @@ pub async fn serve_with_pilot(
                 axum::Router::new().nest_service("/browser", service(browser)),
                 Route::Browser,
             ))
-            .nest_service("/askpass", askpass),
+            .nest_service("/askpass", askpass)
+            .merge(pages),
     )
     .await
 }

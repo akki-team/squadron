@@ -408,6 +408,7 @@ mod tests {
             tools.clone(),
             crate::browser_mcp::Tools::new(crate::browser::Browser::detached()),
             axum::Router::new(),
+            axum::Router::new(),
         )
         .await
         .unwrap();

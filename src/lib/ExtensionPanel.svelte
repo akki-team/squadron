@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { frames } from './frames'
   import { untrack } from 'svelte'
   import { locale, t } from './i18n/index.svelte'
   import { PAGE_THEME, text, type Panel } from './extensions'
@@ -14,7 +15,7 @@
 
   const owner = $derived(extensions.list.find((m) => m.id === panel.extension)?.manifest?.name)
 
-  const base = navigator.userAgent.includes('Windows') ? 'http://extension.localhost' : 'extension://localhost'
+  const base = frames.extensions
 
   function theme() {
     const style = getComputedStyle(document.documentElement)

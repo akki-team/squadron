@@ -918,6 +918,8 @@ mockIPC(
         return null
       case 'open_artifact_folder':
         return null
+      case 'page_bases':
+        return ['', '']
       case 'read_project_file':
         if (files.has(a.path)) return files.get(a.path)
         if (a.path.endsWith('.csv')) return 'url;status;title;hits\nhttps://neogeofanatic.com/;200;Neo Geo Fanatic;12 480\nhttps://neogeofanatic.com/games/metal-slug;200;"Metal Slug, the classic";3 214\nhttps://neogeofanatic.com/old-page;404;;87\nhttps://neogeofanatic.com/shop;301;Shop;1 905\n'
