@@ -10,12 +10,14 @@ use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, Url, WebviewBuilde
 const PAGE: &str = include_str!("browser-page.js");
 const SIZE: (f64, f64) = (1280.0, 800.0);
 const AWAY: f64 = -20000.0;
+#[cfg(target_os = "linux")]
 const CONSOLE: &str = "(() => { const key = Symbol.for('squadron.console'); if (window[key]) return; const kept = []; Object.defineProperty(window, key, { value: kept }); const plain = (a) => { const p = Object.getPrototypeOf(a); return p === Object.prototype || p === Array.prototype || p === null }; const text = (a) => { try { if (a instanceof Error) return a.stack || String(a); if (a === null || typeof a !== 'object') return String(a); return plain(a) ? JSON.stringify(a) : Object.prototype.toString.call(a) } catch { return '?' } }; const add = (level, args) => { try { if (kept.length >= 200) kept.shift(); kept.push([level, Array.from(args, text).join(' ').slice(0, 600)]) } catch {} }; for (const level of ['error', 'warn']) { const f = console[level]; console[level] = function (...args) { add(level, args); return f.apply(this, args) } } addEventListener('error', (e) => { if (e instanceof ErrorEvent) add('error', [e.error || e.message]) }, true); addEventListener('unhandledrejection', (e) => add('error', ['Unhandled rejection:', e.reason])) })()";
 const LOGS: usize = 300;
 #[cfg(target_os = "linux")]
 const TALL: i32 = 16384;
 #[cfg(target_os = "linux")]
 const TALL_INLINE: f64 = 2000.0;
+#[cfg(target_os = "linux")]
 const NATIVE_DIALOGS: &str = "for (const name of ['alert', 'confirm']) window[name] = function () { const f = document.createElement('iframe'); f.style.display = 'none'; document.documentElement.appendChild(f); try { return f.contentWindow[name](...arguments) } finally { f.remove() } }";
 
 #[derive(Clone, Debug, Serialize)]
@@ -535,8 +537,6 @@ impl Browser {
             WebviewUrl::External("about:blank".parse().map_err(|e| format!("{e}"))?),
         )
         .data_directory(self.0.dir.clone())
-        .initialization_script(NATIVE_DIALOGS)
-        .initialization_script(CONSOLE)
         .on_navigation(move |url| {
             let ok = safe(url.as_str(), &blocked);
             if !ok {
@@ -853,7 +853,9 @@ impl Browser {
 
 #[cfg(target_os = "linux")]
 mod native {
-    use super::{AWAY, Browser, Image, Inner, PAGE, SIZE, TALL, TALL_INLINE};
+    use super::{
+        AWAY, Browser, CONSOLE, Image, Inner, NATIVE_DIALOGS, PAGE, SIZE, TALL, TALL_INLINE,
+    };
     use gtk::prelude::*;
     use javascriptcore::ValueExt;
     use serde_json::{Value, json};
@@ -943,6 +945,17 @@ mod native {
                 settings.set_hardware_acceleration_policy(HardwareAccelerationPolicy::Never);
             }
             if let Some(content) = v.user_content_manager() {
+                content.remove_all_scripts();
+                content.unregister_script_message_handler("ipc");
+                for script in [NATIVE_DIALOGS, CONSOLE] {
+                    content.add_script(&UserScript::new(
+                        script,
+                        UserContentInjectedFrames::TopFrame,
+                        UserScriptInjectionTime::Start,
+                        &[],
+                        &[],
+                    ));
+                }
                 content.add_script(&UserScript::for_world(
                     PAGE,
                     UserContentInjectedFrames::TopFrame,

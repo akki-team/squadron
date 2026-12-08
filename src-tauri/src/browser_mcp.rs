@@ -935,6 +935,12 @@ pub async fn self_test(browser: Browser) {
         )
     };
     let first = browser.status().tabs.last().unwrap().id.clone();
+    let bridge = browser
+        .eval_main(&first, "[typeof window.__TAURI_INTERNALS__, typeof window.webkit?.messageHandlers?.ipc, typeof window.ipc]")
+        .await
+        .unwrap();
+    println!("BRIDGE {bridge}\n");
+    assert_eq!(bridge, json!(["undefined", "undefined", "undefined"]));
     let width = "[innerWidth, matchMedia('(max-width: 500px)').matches]";
     let page = resize(390).await;
     let phone = browser.eval_main(&first, width).await.unwrap();
