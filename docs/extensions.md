@@ -105,7 +105,7 @@ Les identifiants des éléments sont préfixés par l'extension (`lando.logs`). 
 ### Design
 
 - **Dans les zones de Squadron, aucune liberté.** L'extension fournit un libellé `en` et `fr`, une icône, un état et l'action du clic, et Squadron dessine l'élément en Cuivre. L'interface reste cohérente, et une refonte de Squadron ne casse aucune extension.
-- **Dans ses propres panneaux, liberté totale.** Une page HTML/CSS/JS au choix, dans un iframe isolé, servie par un schéma `extension://<id>/` sur le modèle du schéma `artifact:`. Squadron fournit une `extension-kit.css` (variables Cuivre, boutons, champs) et pousse les variables du thème quand elles changent. Son usage est facultatif.
+- **Dans ses propres panneaux, liberté totale.** Une page HTML/CSS/JS au choix, dans un iframe isolé, servie par le serveur local de Squadron, comme les artifacts. Squadron fournit une `extension-kit.css` (variables Cuivre, boutons, champs) et pousse les variables du thème quand elles changent. Son usage est facultatif.
 - **Jamais hors de son rectangle** : une extension n'ajoute pas de popup par-dessus l'application et n'injecte pas de CSS dans Squadron.
 
 ### Logique : Rust compilé en WASM

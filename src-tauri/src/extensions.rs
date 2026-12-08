@@ -624,6 +624,7 @@ fn respond(status: u16, kind: &str, body: Vec<u8>) -> http::Response<Vec<u8>> {
         .status(status)
         .header("Content-Type", kind)
         .header("Cache-Control", "no-store")
+        .header("Access-Control-Allow-Origin", "*")
         .body(body)
         .unwrap()
 }
