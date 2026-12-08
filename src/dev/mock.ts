@@ -750,7 +750,8 @@ mockIPC(
         return
       }
       case 'set_workdir':
-        return
+      case 'project_worktree':
+        return a.dir ?? null
       case 'git_branch':
         return `feat/${String(a.path).split('/').at(-1)}`
       case 'stop_turn':
@@ -874,7 +875,7 @@ mockIPC(
       case 'restore_agent':
         projectOf.set(a.id, a.project)
         emit('agent-line', { id: a.id, line: JSON.stringify(catalog) })
-        return
+        return a.dir ?? null
       case 'artifacts_dir':
         return '/home/demo/.local/share/squadron/artifacts'
       case 'list_artifacts':

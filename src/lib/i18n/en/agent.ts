@@ -12,6 +12,8 @@ export default {
   alwaysEdit: '{agent} will edit the files of its folder without asking, except .git, .claude and .mcp.json, until you take it back in its options or Squadron restarts. Bash commands will still ask.',
   editsAllowed: 'Edits the files of its folder without asking',
   askEditsAgain: 'Ask again',
+  worktreeRefused: '{path} is neither the project {project} nor one of its git worktrees (git worktree list). Create the worktree from the project with git worktree add, then call set_worktree again.',
+  editsAskAgain: 'Edits ask again in this other worktree',
   alwaysBash: 'Allows {rule} in {project}, for all its agents.',
   alwaysBashOthers: {
     one: 'Allows {rule} in {project}, for all its agents, including the {count} other running subagent. They may ask the same.',
