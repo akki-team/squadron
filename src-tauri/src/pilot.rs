@@ -62,7 +62,7 @@ struct StartAgent {
     model: Option<String>,
     /// low, medium, high, xhigh or max. The user's default when left empty.
     effort: Option<String>,
-    /// default, plan, acceptEdits or auto. The user confirms every start in Squadron, whatever the mode.
+    /// default, plan, acceptEdits or auto. The user's default when left empty: leave it empty unless the user asks for a mode, since default means asking before each change. The user confirms every start in Squadron, whatever the mode.
     mode: Option<String>,
     /// Name of a Claude Code agent type the session runs as for its whole life, such as crew:architect: its prompt and tools replace the default ones, and its model and effort apply unless you give yours.
     agent: Option<String>,
