@@ -6,7 +6,8 @@
   import { t, type Key } from './i18n/index.svelte'
   import { codeOf, nameOf } from './taskref'
   import { defaultsFor, home, projects, type Project } from './projects.svelte'
-  import { hint, settings } from './settings.svelte'
+  import { hint, holds, is, settings } from './settings.svelte'
+  import { binding } from './shortcuts'
   import StatusIcon from './StatusIcon.svelte'
   import { GOAL_RELAUNCHES, type Goal, type Options } from './stream'
 
@@ -105,7 +106,7 @@
 
   function grab(event: PointerEvent, card: Card) {
     if (event.button !== 0 || (event.target as HTMLElement).closest('button')) return
-    if (event.ctrlKey || event.metaKey || event.shiftKey) return pick(event, card)
+    if (holds(event, 'selectCards') || event.shiftKey) return pick(event, card)
     picked = []
     const [x0, y0] = [event.clientX, event.clientY]
     let moved = false
@@ -161,7 +162,7 @@
     const stage = event.currentTarget as HTMLElement
     const box = stage.getBoundingClientRect()
     const [x0, y0] = [event.clientX, event.clientY]
-    const base = event.ctrlKey || event.metaKey ? picked : []
+    const base = holds(event, 'selectCards') ? picked : []
     let drawn = false
     const move = (e: PointerEvent) => {
       if (!e.buttons) return up()
@@ -196,10 +197,10 @@
 
   function keys(event: KeyboardEvent, card: Card, column: Column) {
     if (event.target !== event.currentTarget) return
-    if (event.key === 'Enter') open(card)
-    else if (event.altKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+    if (is(event, 'editCard')) open(card)
+    else if (is(event, 'cardLeft') || is(event, 'cardRight')) {
       event.preventDefault()
-      const next = COLUMNS[COLUMNS.findIndex(([c]) => c === column) + (event.key === 'ArrowLeft' ? -1 : 1)]
+      const next = COLUMNS[COLUMNS.findIndex(([c]) => c === column) + (is(event, 'cardLeft') ? -1 : 1)]
       if (!next) return
       focusId = card.id
       save(moveCard(cards, card.id, next[0]), card.id)
@@ -300,7 +301,7 @@
                 class:picked={picked.includes(card.id)}
                 class:before={drag && drag.over === column && drag.before === card.id && drag.id !== card.id}
                 tabindex="0"
-                aria-keyshortcuts="Enter Alt+ArrowLeft Alt+ArrowRight"
+                aria-keyshortcuts={[binding(settings.keys, 'editCard'), binding(settings.keys, 'cardLeft'), binding(settings.keys, 'cardRight')].join(' ')}
                 onpointerdown={(e) => grab(e, card)}
                 ondragstart={(e) => e.preventDefault()}
                 onkeydown={(e) => keys(e, card, column)}

@@ -1,6 +1,26 @@
 import { t, type Key } from './i18n/index.svelte'
 
-export type Action = 'newAgent' | 'jump' | 'kanban' | 'editor' | 'terminal' | 'diff' | 'quickOpen' | 'sidebar' | 'find' | 'interrupt' | 'back' | 'forward' | 'search' | 'projects' | 'dictate' | 'quit'
+export type Action =
+  | 'newAgent' | 'jump' | 'kanban' | 'editor' | 'terminal' | 'diff' | 'quickOpen' | 'sidebar' | 'find' | 'interrupt' | 'back' | 'forward' | 'search' | 'projects' | 'dictate' | 'quit'
+  | 'send' | 'newLine' | 'previous' | 'suggestion' | 'guess' | 'link'
+  | 'save' | 'nextSpot' | 'previousSpot' | 'comment'
+  | 'task' | 'editCard' | 'cardLeft' | 'cardRight' | 'selectCards'
+  | 'start' | 'rename' | 'selectAgents' | 'nextSubagent' | 'previousSubagent' | 'subagentFull'
+
+export type Scope = 'global' | 'composer' | 'editor' | 'kanban' | 'agents'
+
+const SCOPES: [Scope, Action[], Action[]][] = [
+  ['composer', ['send', 'newLine', 'previous', 'suggestion', 'guess', 'link'], ['send', 'newLine', 'previous', 'suggestion', 'guess']],
+  ['editor', ['save', 'nextSpot', 'previousSpot', 'comment'], ['save', 'comment']],
+  ['kanban', ['task', 'editCard', 'cardLeft', 'cardRight', 'selectCards'], ['task']],
+  ['agents', ['start', 'rename', 'selectAgents', 'nextSubagent', 'previousSubagent', 'subagentFull'], ['start']],
+]
+
+export const scopeOf = (action: Action): Scope => SCOPES.find(([, actions]) => actions.includes(action))?.[0] ?? 'global'
+
+const typing = (action: Action) => scopeOf(action) === 'global' || SCOPES.some(([, , fields]) => fields.includes(action))
+
+export const isClick = (action: Action) => ['link', 'selectCards', 'selectAgents'].includes(action)
 
 export const ACTIONS: [Action, Key, string][] = [
   ['newAgent', 'common.newAgent', 'Ctrl+N'],
@@ -19,6 +39,27 @@ export const ACTIONS: [Action, Key, string][] = [
   ['projects', 'settings.actionProjects', 'Ctrl+P'],
   ['dictate', 'settings.actionDictate', 'Ctrl+Shift+Space'],
   ['quit', 'settings.actionQuit', 'Ctrl+Q'],
+  ['send', 'settings.actionSend', 'Enter'],
+  ['newLine', 'settings.actionNewLine', 'Shift+Enter'],
+  ['previous', 'settings.actionPrevious', 'ArrowUp'],
+  ['suggestion', 'settings.actionSuggestion', 'Tab'],
+  ['guess', 'settings.actionGuess', 'ArrowRight'],
+  ['link', 'settings.actionLink', 'Ctrl+Click'],
+  ['save', 'settings.actionSave', 'Ctrl+S'],
+  ['nextSpot', 'settings.actionNextSpot', 'N'],
+  ['previousSpot', 'settings.actionPreviousSpot', 'Shift+N'],
+  ['comment', 'settings.actionComment', 'Ctrl+Enter'],
+  ['task', 'settings.actionTask', 'Ctrl+Enter'],
+  ['editCard', 'settings.actionEditCard', 'Enter'],
+  ['cardLeft', 'settings.actionCardLeft', 'Alt+ArrowLeft'],
+  ['cardRight', 'settings.actionCardRight', 'Alt+ArrowRight'],
+  ['selectCards', 'settings.actionSelectCards', 'Ctrl+Click'],
+  ['start', 'settings.actionStart', 'Ctrl+Enter'],
+  ['rename', 'settings.actionRename', 'F2'],
+  ['selectAgents', 'settings.actionSelectAgents', 'Ctrl+Click'],
+  ['nextSubagent', 'settings.actionNextSubagent', 'J'],
+  ['previousSubagent', 'settings.actionPreviousSubagent', 'K'],
+  ['subagentFull', 'settings.actionSubagentFull', 'F'],
 ]
 
 export const MAC = typeof navigator !== 'undefined' && navigator.platform.startsWith('Mac')
@@ -52,13 +93,31 @@ export function combo(e: Keys) {
   return [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Meta', key].filter(Boolean).join('+')
 }
 
-export const usable = (value: string) => /(^|\+)(Ctrl|Alt|Meta)\+/.test(value) || /^(Escape|F\d{1,2})$/.test(value)
+const modified = (value: string) => /(^|\+)(Ctrl|Alt|Meta)\+/.test(value)
+
+export const clicked = ({ ctrlKey, altKey, shiftKey, metaKey }: Omit<Keys, 'key'>) => combo({ ctrlKey, altKey, shiftKey, metaKey, key: 'Click' })
+
+export const held = (e: Omit<Keys, 'key'>, value: string) =>
+  value
+    .split('+')
+    .slice(0, -1)
+    .every((name) => e[`${name.toLowerCase()}Key` as 'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey'])
+
+export function usable(value: string, action: Action = 'newAgent') {
+  if (isClick(action)) return value.endsWith('+Click') && modified(value)
+  if (value.endsWith('Click')) return false
+  if (scopeOf(action) === 'global') return modified(value) || /^(Escape|F\d{1,2})$/.test(value)
+  return !typing(action) || modified(value) || !/(^|\+)(.|Space)$/.test(value)
+}
+
+export const clash = (a: Action, b: Action) =>
+  a !== b && (scopeOf(a) === scopeOf(b) || (scopeOf(a) === 'global' && typing(b)) || (scopeOf(b) === 'global' && typing(a)))
 
 export const binding = (keys: Record<string, string>, action: Action, mac = MAC) => keys[action] || defaultKeys(action, mac)
 
 export const pressed = (e: Keys, keys: Record<string, string>, mac = MAC) => {
   const value = combo(e)
-  return value ? ACTIONS.find(([id]) => binding(keys, id, mac) === value)?.[0] : undefined
+  return value ? ACTIONS.find(([id]) => scopeOf(id) === 'global' && binding(keys, id, mac) === value)?.[0] : undefined
 }
 
 const KEYS: Record<string, Key> = {
@@ -73,7 +132,7 @@ const KEYS: Record<string, Key> = {
 
 const MAC_MODIFIERS: Record<string, string> = { Ctrl: '⌃', Alt: '⌥', Shift: '⇧', Meta: '⌘' }
 
-const ARROWS: Record<string, string> = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑' }
+const ARROWS: Record<string, string> = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓' }
 
 export const label = (value: string, mac = MAC) =>
   value

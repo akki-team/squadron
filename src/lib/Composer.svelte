@@ -4,6 +4,7 @@
   import { languages } from '@codemirror/language-data'
   import { Compartment, EditorState, Prec, StateEffect, StateField, Transaction, type Range } from '@codemirror/state'
   import { Decoration, EditorView, ViewPlugin, WidgetType, placeholder as hint, type DecorationSet, type ViewUpdate } from '@codemirror/view'
+  import { holds } from './settings.svelte'
   import { classHighlighter } from '@lezer/highlight'
   import { minimalSetup } from 'codemirror'
   import { mount, unmount } from 'svelte'
@@ -123,7 +124,7 @@
     toDOM() {
       const host = document.createElement('span')
       host.addEventListener('mousedown', (event) => {
-        if (!(event.ctrlKey || event.metaKey) || event.button !== 0) return
+        if (!holds(event, 'link') || event.button !== 0) return
         event.preventDefault()
         invoke('open_link', { url: this.url })
       })

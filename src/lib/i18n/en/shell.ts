@@ -80,7 +80,7 @@ export default {
   archivedAgentsOf: 'Archived agents of {name}',
   importConversations: 'Import conversations',
   importConversationsOf: 'Import conversations of {name} from the Claude app or Claude Code',
-  renameHint: 'Double-click or F2 to rename',
+  renameHint: 'Double-click or {key} to rename',
   agentsShowHere: '{name} agents will show up here, with their state.',
   agentsOnceFound: 'You can create agents once the folder is found again.',
   projectCost: 'Project cost · {cost}',
