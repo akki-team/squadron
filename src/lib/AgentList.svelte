@@ -7,7 +7,7 @@
   import { layout, orderAgents, resetSort, setAgentTab, setPanel, setSort, type AgentSort, type AgentTab } from './layout.svelte'
   import { sortable } from './layout-slots.svelte'
   import { projects, togglePulls, type Project } from './projects.svelte'
-  import { hint, saveSettings, settings } from './settings.svelte'
+  import { hint, holds, is, saveSettings, settings } from './settings.svelte'
   import ArchivePanel from './ArchivePanel.svelte'
   import AgentChips from './AgentChips.svelte'
   import ChipKey from './ChipKey.svelte'
@@ -144,7 +144,7 @@
   })
 
   function sweep(event: PointerEvent, agent: Agent) {
-    if (event.button !== 0 || !(event.ctrlKey || event.metaKey || event.shiftKey)) return
+    if (event.button !== 0 || !(holds(event, 'selectAgents') || event.shiftKey)) return
     event.preventDefault()
     const ids = rows.map((a) => a.id)
     const base = [...chosen]
@@ -177,7 +177,7 @@
     if (event.offsetX > list.clientWidth || event.offsetY > list.clientHeight) return
     event.preventDefault()
     const [x0, y0] = [event.clientX, event.clientY + list.scrollTop]
-    const base = event.ctrlKey || event.metaKey || event.shiftKey ? [...chosen] : []
+    const base = holds(event, 'selectAgents') || event.shiftKey ? [...chosen] : []
     let drawn = false
     const move = (e: PointerEvent) => {
       if (!e.buttons) return up()
@@ -204,7 +204,7 @@
   }
 
   function openAgent(event: MouseEvent, agent: Agent) {
-    if (event.ctrlKey || event.metaKey || event.shiftKey) return
+    if (holds(event, 'selectAgents') || event.shiftKey) return
     chosen = []
     projects.board = projects.pulls = false
     setPanel(project.path, null)
@@ -569,12 +569,12 @@
             data-keep={sort.by !== 'none' && !agent.pinned ? '' : undefined}
             aria-current={agent.id === current?.id ? 'true' : undefined}
             aria-pressed={chosen.length ? chosen.includes(agent.id) : undefined}
-            title={t('shell.renameHint')}
+            title={t('shell.renameHint', { key: hint('rename') })}
             onpointerdown={(e) => sweep(e, agent)}
             onclick={(e) => openAgent(e, agent)}
             ondblclick={() => startRename(agent)}
             oncontextmenu={(e) => open(agent, e)}
-            onkeydown={(e) => e.key === 'F2' && startRename(agent)}
+            onkeydown={(e) => is(e, 'rename') && startRename(agent)}
           >
             {@render card(agent)}
           </button>

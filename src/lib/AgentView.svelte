@@ -31,7 +31,7 @@
   import { errorText, t, type Key } from './i18n/index.svelte'
   import { ask } from './asking.svelte'
   import Trans from './Trans.svelte'
-  import { hint, settings } from './settings.svelte'
+  import { hint, is, settings } from './settings.svelte'
   import SubagentsPanel from './SubagentsPanel.svelte'
   import ArtifactsPanel from './ArtifactsPanel.svelte'
   import BrowserPanel from './BrowserPanel.svelte'
@@ -825,13 +825,13 @@
         reveal()
         return
       }
-      if (event.key === 'Tab' || (event.key === 'Enter' && !event.shiftKey && suggestions[pick].text.trim() !== text.trim())) {
+      if (is(event, 'suggestion') || (is(event, 'send') && suggestions[pick].text.trim() !== text.trim())) {
         event.preventDefault()
         complete(suggestions[pick])
         return
       }
     }
-    if (event.key === 'ArrowRight' && !text && agent.guess && placeholder === agent.guess) {
+    if (is(event, 'guess') && !text && agent.guess && placeholder === agent.guess) {
       event.preventDefault()
       show(agent.guess!)
       return
@@ -847,9 +847,12 @@
       dismissed = text
       return
     }
-    if (event.key === 'Enter' && !event.shiftKey) {
+    if (is(event, 'send')) {
       submit(event)
-    } else if (event.key === 'ArrowUp' && !text && undoable(agent)) {
+    } else if (is(event, 'newLine') && !['Enter', 'Shift+Enter'].includes(combo(event))) {
+      event.preventDefault()
+      composer.insert('\n')
+    } else if (is(event, 'previous') && !text && undoable(agent)) {
       event.preventDefault()
       undo(agent).then((message) => {
         if (!message) return
@@ -857,7 +860,7 @@
         comments = message.comments ?? []
         show(message.text)
       })
-    } else if (event.key === 'ArrowUp' && text === (recall === -1 ? '' : sent[sent.length - 1 - recall]) && !text.slice(0, area.from).includes('\n') && recall < sent.length - 1) {
+    } else if (is(event, 'previous') && text === (recall === -1 ? '' : sent[sent.length - 1 - recall]) && !text.slice(0, area.from).includes('\n') && recall < sent.length - 1) {
       event.preventDefault()
       if (recall === -1) draft = text
       recall++
@@ -1402,7 +1405,7 @@
               </div>
               <div class="keys-help" role="presentation">
                 {#if suggestions.length}<Trans k="agent.keysMove">{#snippet up()}<kbd>↑</kbd>{/snippet}{#snippet down()}<kbd>↓</kbd>{/snippet}</Trans>{' · '}<Trans k="agent.keysChoose"
-                    >{#snippet tab()}<kbd>Tab</kbd>{/snippet}{#snippet enter()}<kbd>{t('agent.keyEnter')}</kbd>{/snippet}</Trans
+                    >{#snippet tab()}<kbd>{hint('suggestion')}</kbd>{/snippet}{#snippet enter()}<kbd>{hint('send')}</kbd>{/snippet}</Trans
                   >{' · '}{/if}{#if text === chosen && text.endsWith(' ')}<Trans k="agent.keysBack">{#snippet key()}<kbd>⌫</kbd>{/snippet}</Trans>{' · '}{/if}<Trans k="agent.keysClose"
                   >{#snippet key()}<kbd>{t('agent.keyEsc')}</kbd>{/snippet}</Trans
                 >

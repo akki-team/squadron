@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import { label as keyLabel, MOD, primary } from './shortcuts'
+  import { hint, is } from './settings.svelte'
   import { judgementOf, type Remark } from './pulls.svelte'
 
   export type Thread = { root: Remark; all: Remark[] }
@@ -237,10 +237,10 @@
                 bind:value={text}
                 onkeydown={(e) => {
                   if (e.key === 'Escape') (e.stopPropagation(), (editing = null))
-                  else if (primary(e) && e.key === 'Enter') save(e)
+                  else if (is(e, 'comment')) save(e)
                 }}
               ></textarea>
-              <span class="keys">{t('review.saveOrCancel', { mod: keyLabel(MOD) })}</span>
+              <span class="keys">{t('review.saveOrCancel', { keys: hint('comment') })}</span>
               <div class="actions">
                 <button type="button" class="btn btn-secondary" onclick={() => (editing = null)}>{t('common.cancel')}</button>
                 <button class="btn btn-primary" disabled={!text.trim()}>{t('common.save')}</button>
@@ -320,7 +320,7 @@
           placeholder={t('review.replyTo', { author: th.root.author })}
           onkeydown={(e) => {
             if (e.key === 'Escape') (e.stopPropagation(), (replying = null))
-            else if (primary(e) && e.key === 'Enter') reply(th, e)
+            else if (is(e, 'comment')) reply(th, e)
           }}
         ></textarea>
         <div class="actions">

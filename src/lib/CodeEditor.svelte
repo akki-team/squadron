@@ -19,6 +19,7 @@
   import { basicSetup } from 'codemirror'
   import { lineMarks } from './diff'
   import { t as say } from './i18n/index.svelte'
+  import { is } from './settings.svelte'
 
   export type Goto = { line: number; query?: { search: string; caseSensitive: boolean; wholeWord: boolean; regexp: boolean } }
 
@@ -322,7 +323,7 @@
     return EditorState.create({
       doc: text,
       extensions: [
-        Prec.highest(keymap.of([{ key: 'Mod-s', run: (view) => (bridge?.save(key, view.state.doc.toString()), true) }])),
+        Prec.highest(keymap.of([{ any: (view, event) => is(event, 'save') && (bridge?.save(key, view.state.doc.toString()), true) }])),
         syntaxHighlighting(style),
         search({ top: true, createPanel: findPanel }),
         basicSetup,

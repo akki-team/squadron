@@ -1,13 +1,17 @@
 <script lang="ts">
   import { errorText, t, type Key } from './i18n/index.svelte'
   import { saveSettings, settings } from './settings.svelte'
-  import { ACTIONS, binding, combo, defaultKeys, label, MOD, native, usable, type Action } from './shortcuts'
+  import { ACTIONS, binding, clash, clicked, combo, defaultKeys, isClick, label, MOD, usable, type Action } from './shortcuts'
 
   const SECTIONS: [Key, Action[]][] = [
     ['settings.agents', ['newAgent', 'jump', 'interrupt', 'find', 'dictate']],
     ['settings.tabPanels', ['kanban', 'editor', 'terminal', 'diff', 'quickOpen', 'sidebar']],
     ['settings.shortcutsNavigation', ['search', 'projects', 'back', 'forward']],
     ['settings.groupSquadron', ['quit']],
+    ['settings.shortcutsComposer', ['send', 'newLine', 'previous', 'suggestion', 'guess', 'link']],
+    ['settings.shortcutsEditor', ['save', 'nextSpot', 'previousSpot', 'comment']],
+    ['settings.shortcutsKanban', ['task', 'editCard', 'cardLeft', 'cardRight', 'selectCards']],
+    ['settings.shortcutsAgents', ['start', 'rename', 'selectAgents', 'nextSubagent', 'previousSubagent', 'subagentFull']],
   ]
   const HINTS: Partial<Record<Action, Key>> = {
     newAgent: 'settings.actionNewAgentHint',
@@ -15,49 +19,19 @@
     interrupt: 'settings.actionInterruptHint',
     search: 'settings.actionSearchHint',
     dictate: 'settings.actionDictateHint',
+    previous: 'settings.actionPreviousHint',
+    suggestion: 'settings.actionSuggestionHint',
+    guess: 'settings.actionGuessHint',
+    nextSpot: 'settings.actionNextSpotHint',
+    previousSpot: 'settings.actionPreviousSpotHint',
+    comment: 'settings.actionCommentHint',
+    selectCards: 'settings.actionRangeHint',
+    start: 'settings.actionStartHint',
+    selectAgents: 'settings.actionRangeHint',
+    nextSubagent: 'settings.actionSubagentHint',
+    previousSubagent: 'settings.actionSubagentHint',
+    subagentFull: 'settings.actionSubagentHint',
   }
-  const FIXED: [Key, [Key, Key | null, string[]][]][] = [
-    [
-      'settings.fixedComposer',
-      [
-        ['settings.fixedSend', null, ['Enter']],
-        ['settings.fixedNewLine', null, ['Shift+Enter']],
-        ['settings.fixedTakeBack', 'settings.fixedTakeBackHint', ['ArrowUp']],
-        ['settings.fixedHistory', 'settings.fixedHistoryHint', ['ArrowUp']],
-        ['settings.fixedSuggestion', 'settings.fixedSuggestionHint', ['Tab']],
-        ['settings.fixedGuess', 'settings.fixedGuessHint', ['ArrowRight']],
-        ['settings.fixedLink', null, ['Ctrl+Click']],
-      ],
-    ],
-    [
-      'settings.fixedEditor',
-      [
-        ['settings.fixedSave', null, ['Ctrl+S']],
-        ['settings.fixedSpot', 'settings.fixedSpotHint', ['N', 'Shift+N']],
-        ['settings.fixedComment', 'settings.fixedCommentHint', ['Ctrl+Enter']],
-      ],
-    ],
-    [
-      'settings.fixedKanban',
-      [
-        ['settings.fixedTask', null, ['Ctrl+Enter']],
-        ['settings.fixedEditCard', null, ['Enter']],
-        ['settings.fixedMoveCard', null, ['Alt+ArrowLeft', 'ArrowRight']],
-        ['settings.fixedSelectCards', 'settings.fixedRangeHint', ['Ctrl+Click']],
-      ],
-    ],
-    [
-      'settings.fixedAgents',
-      [
-        ['settings.fixedStart', 'settings.fixedStartHint', ['Ctrl+Enter']],
-        ['settings.fixedRename', null, ['F2']],
-        ['settings.fixedSelectAgents', 'settings.fixedRangeHint', ['Ctrl+Click']],
-        ['settings.fixedSubagent', 'settings.fixedSubagentHint', ['J', 'K']],
-        ['settings.fixedSubagentFull', 'settings.fixedSubagentHint', ['F']],
-      ],
-    ],
-  ]
-
   let recording = $state<Action | null>(null)
   let conflict = $state('')
   let error = $state('')
@@ -83,14 +57,27 @@
   }
 
   function record(event: KeyboardEvent) {
-    if (!recording) return
+    if (!recording || isClick(recording)) return
     event.preventDefault()
     event.stopPropagation()
-    const value = combo(event)
-    if (!value) return
-    const other = ACTIONS.find(([id]) => id !== recording && binding(settings.keys, id) === value)
+    if (combo(event)) apply(recording, combo(event))
+  }
+
+  function recordClick(event: MouseEvent) {
+    if (!recording || !isClick(recording) || event.button !== 0 || !(event.ctrlKey || event.altKey || event.metaKey || event.shiftKey)) return
+    event.preventDefault()
+    event.stopPropagation()
+    const swallow = (e: Event) => (e.preventDefault(), e.stopPropagation())
+    window.addEventListener('click', swallow, { capture: true, once: true })
+    window.addEventListener('mouseup', () => setTimeout(() => window.removeEventListener('click', swallow, { capture: true })), { once: true })
+    apply(recording, clicked(event))
+  }
+
+  function apply(recording: Action, value: string) {
+    const other = ACTIONS.find(([id]) => clash(id, recording) && binding(settings.keys, id) === value)
     if (other) conflict = t('settings.conflictUsed', { keys: label(value), action: t(other[1]) })
-    else if (!usable(value)) conflict = t('settings.conflictTyping', { keys: label(value), mod: label(MOD), alt: label('Alt') })
+    else if (!usable(value, recording))
+      conflict = t(isClick(recording) ? 'settings.conflictClick' : 'settings.conflictTyping', { keys: label(value), mod: label(MOD), alt: label('Alt') })
     else {
       const { [recording]: _, ...rest } = settings.keys
       save(value === defaultKeys(recording) ? rest : { ...rest, [recording]: value })
@@ -101,7 +88,7 @@
   const name = (id: Action) => ACTIONS.find(([action]) => action === id)![1]
 </script>
 
-<svelte:window onkeydowncapture={record} />
+<svelte:window onkeydowncapture={record} onmousedowncapture={recordClick} />
 
 <p class="intro">{t('settings.shortcutsIntro')}</p>
 
@@ -119,7 +106,7 @@
           {/if}
         </span>
         {#if recording === id}
-          <span class="listening" role="status">{t('settings.pressKeys')}</span>
+          <span class="listening" role="status">{t(isClick(id) ? 'settings.pressClick' : 'settings.pressKeys')}</span>
           <button class="btn btn-ghost" onclick={() => start(null)}>{t('common.cancel')}</button>
         {:else}
           <button class="combo" class:custom={!!settings.keys[id]} title={t('settings.change')} onclick={() => start(id)}>
@@ -142,26 +129,6 @@
     <button class="btn btn-ghost" onclick={() => (start(null), save({}))}>{t('settings.shortcutsReset')}</button>
   </div>
 {/if}
-
-<div class="fixed-head">
-  <strong>{t('settings.fixedTitle')}</strong>
-  <small>{t('settings.fixedIntro')}</small>
-</div>
-
-{#each FIXED as [title, rows] (title)}
-  <h3>{t(title)}</h3>
-  <div class="options">
-    {#each rows as [what, hint, keys] (what)}
-      <div class="option fixed">
-        <span class="label">
-          <strong>{t(what)}</strong>
-          {#if hint}<small>{t(hint)}</small>{/if}
-        </span>
-        <kbd class="combo">{keys.map((k) => label(native(k))).join(' / ')}</kbd>
-      </div>
-    {/each}
-  </div>
-{/each}
 
 <style>
   .intro {
@@ -197,10 +164,6 @@
     border-top: 1px solid var(--border);
   }
 
-  .option.fixed {
-    min-height: 44px;
-  }
-
   .label {
     flex: 1;
     min-width: 0;
@@ -212,11 +175,6 @@
   .label strong {
     font-size: 13px;
     font-weight: 600;
-  }
-
-  .fixed .label strong {
-    font-weight: 500;
-    color: var(--text-2);
   }
 
   .label small {
@@ -251,12 +209,6 @@
     color: var(--accent-soft);
   }
 
-  kbd.combo {
-    box-shadow: none;
-    background: var(--surface-2);
-    color: var(--text-dim);
-  }
-
   .listening {
     min-width: 96px;
     height: 30px;
@@ -281,25 +233,6 @@
 
   .tail .btn-ghost {
     height: 32px;
-  }
-
-  .fixed-head {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    margin-top: 18px;
-    padding-top: 18px;
-    border-top: 1px solid var(--border);
-  }
-
-  .fixed-head strong {
-    font-size: 13.5px;
-    font-weight: 600;
-  }
-
-  .fixed-head small {
-    color: var(--text-dim);
-    font-size: 12px;
   }
 
   .bad,

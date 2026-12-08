@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { emitTo } from '@tauri-apps/api/event'
 import { setLanguage, type Language } from './i18n/index.svelte'
-import { label, pressed, binding, type Action } from './shortcuts'
+import { label, pressed, binding, combo, held, type Action } from './shortcuts'
 import type { DictationConfig } from './dictation'
 import type { Follow } from './plugins'
 import type { Options } from './stream'
@@ -167,6 +167,10 @@ export const settings = $state<Config>({
 export const shortcut = (event: KeyboardEvent) => pressed(event, settings.keys)
 
 export const hint = (action: Action) => label(binding(settings.keys, action))
+
+export const is = (event: KeyboardEvent, action: Action) => combo(event) === binding(settings.keys, action)
+
+export const holds = (event: MouseEvent, action: Action) => held(event, binding(settings.keys, action))
 
 export async function loadSettings() {
   Object.assign(settings, await invoke<Config>('get_settings'))
