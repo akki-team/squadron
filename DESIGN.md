@@ -194,7 +194,7 @@ Background `--text`, text `--ink`. The bubble has its bottom-right corner pinche
 
 ## Layout
 
-- Window without system decorations, minimum width 1000px.
+- Window without system decorations, minimum size 1000 × 500px, brought back into the screen when the resolution shrinks.
 - **Header** 54px, `--bg-app`, `1fr auto 1fr` grid, bottom line `--border`.
 - **Agent list** 304px by default, adjustable from 240 to 560px.
 - **Main area** `--bg-main`: agent header (60px min), optional info panel, conversation, composer, 26px status bar.

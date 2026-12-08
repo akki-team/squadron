@@ -16,7 +16,7 @@
         "height": 900,
         "resizable": true,
         "minWidth": 1000,
-        "minHeight": 640,
+        "minHeight": 500,
         "decorations": false,
         "visible": false
       }
