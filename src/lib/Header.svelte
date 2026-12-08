@@ -90,7 +90,7 @@
     else pullsOpen = !pullsOpen
   }
   const visible = $derived.by(() => {
-    const shown = tabs.slice(0, Math.max(fit, tabs.filter((p) => p.pinned).length))
+    const shown = tabs.slice(0, fit)
     const active = projects.list.find((p) => p.path === projects.current)
     if (active && !shown.includes(active)) shown[shown.length - 1] = active
     return shown
@@ -314,9 +314,11 @@
                       title={t('shell.agentsInError', { count: failed(project.path) })}>!</span
                     >{/if}
                 </button>
-                <button class="pin" aria-label={t('shell.pinNamed', { name: project.name })} title={t('shell.pinToTabBar')} onclick={() => editProject(project.path, { pinned: true })}>
-                  <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 6 4 4H6l4-4zM12 14v6" /></svg>
-                </button>
+                {#if !project.pinned}
+                  <button class="pin" aria-label={t('shell.pinNamed', { name: project.name })} title={t('shell.pinToTabBar')} onclick={() => editProject(project.path, { pinned: true })}>
+                    <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 6 4 4H6l4-4zM12 14v6" /></svg>
+                  </button>
+                {/if}
               </span>
             {/each}
             <span class="rule" aria-hidden="true"></span>
