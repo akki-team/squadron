@@ -67,6 +67,7 @@ export type Config = {
   notify_when: NotifyWhen
   notify_off: string[]
   banners_off: string[]
+  extension_places_off: Record<string, string[]>
   notify_sound: string[]
   notify_turn_secs: number
   notify_runs: NotifyRuns
@@ -133,6 +134,7 @@ export const settings = $state<Config>({
   notify_when: 'background',
   notify_off: [],
   banners_off: [],
+  extension_places_off: {},
   notify_sound: ['question', 'permission', 'plan', 'password', 'push'],
   notify_turn_secs: 60,
   notify_runs: 'failures',

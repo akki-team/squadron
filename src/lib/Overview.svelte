@@ -32,7 +32,7 @@
       .sort((a, b) => Number(b.all.some((x) => x.attention)) - Number(a.all.some((x) => x.attention))),
   )
   const pending = $derived(waitingAgents().length)
-  const fromExtensions = $derived(waitCount())
+  const fromExtensions = $derived(waitCount('overview'))
 
   function label(agent: Agent) {
     if (look(agent) === 'waiting' && agent.status !== 'waiting') return t('shell.waitingForYou')
@@ -83,9 +83,9 @@
   </div>
 
   <div class="scroll">
-    {#if extensionWaits().length}
+    {#if extensionWaits('overview').length}
       <ul class="waits">
-        {#each extensionWaits() as wait (wait.item.key)}
+        {#each extensionWaits('overview') as wait (wait.item.key)}
           {@const project = projects.list.find((p) => p.path === wait.project)}
           <li>
             <span class="badge">{wait.count}</span>

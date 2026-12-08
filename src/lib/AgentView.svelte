@@ -39,7 +39,7 @@
   import { noted, pointed, popOut as popOutArtifacts, refresh as refreshArtifacts, shelf } from './artifacts.svelte'
   import TerminalPanel from './TerminalPanel.svelte'
   import { type as typeInTerminal } from './terminals.svelte'
-  import { badgeOf, extensionItem, extensionPanel, hiddenIn, runItem, vignetteOf } from './extensions.svelte'
+  import { badgeOf, extensionItem, extensionPanel, hiddenIn, runItem, shownIn, vignetteOf } from './extensions.svelte'
   import ExtensionVignette from './ExtensionVignette.svelte'
   import ExtensionPanel from './ExtensionPanel.svelte'
   import { run } from './shells.svelte'
@@ -1038,7 +1038,7 @@
               >
                 <ItemIcon icon={item.icon} extension={item.extension} />
                 {labelOf('agent.tools', id)}
-                {#if vignetteOf(id)}<ExtensionVignette {...vignetteOf(id)!} />{:else if badgeOf(id, agent.project)}<span class="count">{badgeOf(id, agent.project)}</span>{/if}
+                {#if shownIn(item.extension, 'tool')}{#if vignetteOf(id)}<ExtensionVignette {...vignetteOf(id)!} />{:else if badgeOf(id, agent.project)}<span class="count">{badgeOf(id, agent.project)}</span>{/if}{/if}
               </button>
             {:else}
               {@render (id === 'editor' ? editorTool : id === 'terminal' ? terminalTool : id === 'diff' ? diffTool : id === 'pulls' ? pullsTool : id === 'runs' ? runsTool : id === 'browser' ? browserTool : kanbanTool)()}

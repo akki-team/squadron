@@ -21,7 +21,7 @@ import { MAC } from './shortcuts'
 import { workdir, type Agent } from './stream'
 import { waitingKind } from './activity'
 import { type as typeInTerminal } from './terminals.svelte'
-import { settings } from './settings.svelte'
+import { patchSettings, settings } from './settings.svelte'
 import { revealFile } from './editor.svelte'
 
 export const extensions = $state({ list: [] as Extension[], sources: [] as string[], origins: {} as Record<string, string>, hashes: {} as Record<string, string>, accounts: {} as Record<string, Account[]>, options: {} as Record<string, Record<string, OptionValue>>, errors: {} as Record<string, string>, unloaded: [] as string[], shown: {} as Record<string, { badge?: string | null; badges?: Record<string, string>; label?: string | null; vignette?: { html: string; width: number } | null; waiting?: Waiting | null }> })
@@ -46,13 +46,37 @@ export function hideWait(key: string) {
   localStorage.setItem(WAITS_HIDDEN, JSON.stringify(waitsHidden))
 }
 
-export const extensionWaits = () =>
+export const PLACES = ['tab', 'overview', 'pages', 'tool', 'desktop'] as const
+export type Place = (typeof PLACES)[number]
+
+export const shownIn = (extension: string, place: Place) => !settings.extension_places_off[extension]?.includes(place)
+
+export async function setShownIn(extension: string, place: Place, on: boolean) {
+  const off = (settings.extension_places_off[extension] ?? []).filter((p) => p !== place)
+  const { [extension]: _, ...others } = settings.extension_places_off
+  const next = on ? off : [...off, place]
+  await patchSettings({ extension_places_off: next.length ? { ...others, [extension]: next } : others })
+}
+
+const PLACES_USED = 'squadron.extension-places'
+const placesUsed: Record<string, Place[]> = $state(JSON.parse(localStorage.getItem(PLACES_USED) ?? '{}'))
+
+function use(extension: string, ...places: Place[]) {
+  const fresh = places.filter((p) => !placesUsed[extension]?.includes(p))
+  if (!fresh.length) return
+  placesUsed[extension] = [...(placesUsed[extension] ?? []), ...fresh]
+  localStorage.setItem(PLACES_USED, JSON.stringify(placesUsed))
+}
+
+export const placesOf = (extension: string) => PLACES.filter((p) => placesUsed[extension]?.includes(p) || !shownIn(extension, p))
+
+export const extensionWaits = (place: Place) =>
   EXTENSION_SLOTS.flatMap((slot) => itemsOf(extensions.list, slot)).flatMap((item) => {
     const w = extensions.shown[item.key]?.waiting
-    return w && waitsHidden[item.key] !== waitId(w) ? [{ item, ...w }] : []
+    return w && waitsHidden[item.key] !== waitId(w) && shownIn(item.extension, place) ? [{ item, ...w }] : []
   })
 
-export const waitCount = (project?: string) => extensionWaits().reduce((n, w) => n + (project === undefined || w.project === project ? w.count : 0), 0)
+export const waitCount = (place: Place, project?: string) => extensionWaits(place).reduce((n, w) => n + (project === undefined || w.project === project ? w.count : 0), 0)
 
 const info = (agent: Agent) => ({ id: agent.id, name: agent.name, project: agent.project, dir: workdir(agent) })
 
@@ -404,6 +428,7 @@ listen<{ extension: string; call: string; [key: string]: unknown }>('extensions-
   if (p.call === 'error') extensions.errors[p.extension] = String(p.error)
   if (p.call === 'panel-post') for (const post of posts) post({ extension: p.extension, panel: String(p.panel), message: String(p.message) })
   if (p.call === 'settings-post') for (const post of posts) post({ extension: p.extension, panel: SETTINGS_PAGE, message: String(p.message) })
+  if ((p.call === 'set-badge' && p.value != null) || (p.call === 'set-vignette' && p.html)) usedBy(p.extension, `${p.extension}.${p.item}`)
   if (p.call === 'set-badge' && typeof p.project === 'string') {
     const key = `${p.extension}.${p.item}`
     const { [p.project]: _, ...badges } = extensions.shown[key]?.badges ?? {}
@@ -415,6 +440,8 @@ listen<{ extension: string; call: string; [key: string]: unknown }>('extensions-
   if (p.call === 'set-waiting') {
     const key = `${p.extension}.${p.item}`
     const count = Number(p.count)
+    if (count) use(p.extension, 'overview', ...(p.project ? ['tab' as const] : []))
+    if (count && extensionItem('header.pages', key)) use(p.extension, 'pages')
     extensions.shown[key] = { ...extensions.shown[key], waiting: count ? { count, detail: String(p.detail ?? ''), project: (p.project as string | null) ?? null } : null }
     if (!count && key in waitsHidden) {
       delete waitsHidden[key]
@@ -440,7 +467,14 @@ listen<{ extension: string; call: string; [key: string]: unknown }>('extensions-
   if (p.call === 'notify') await notifyFrom(p.extension, String(p.title), String(p.body), typeof p.page === 'string' ? p.page : null, p.data)
 })
 
+function usedBy(extension: string, key: string) {
+  if (extensionItem('header.pages', key)) use(extension, 'pages')
+  if (extensionItem('agent.tools', key)) use(extension, 'tool')
+}
+
 async function notifyFrom(id: string, title: string, body: string, page: string | null, data: unknown) {
+  use(id, 'desktop')
+  if (!shownIn(id, 'desktop')) return
   const extension = extensions.list.find((m) => m.id === id)
   const name = extension?.manifest ? text(extension.manifest.name, locale()) : id
   const logo = extension?.logo && extension.manifest?.logo ? `${extension.dir}/${extension.manifest.logo}` : undefined
