@@ -14,7 +14,7 @@
   import { errorText, locale, t } from './i18n/index.svelte'
   import type { Account, AccountField, Extension, ExtensionOption, OptionValue, Text } from './extensions'
   import { fieldGroups, newer } from './extensions'
-  import { accountForms, answerAccountForm, approve, checkAccount, checkAccounts, checks, checksAccounts, commandLine, extensions, install, keepCheck, removeAccount, saveAccount, setOption, testAccount, uninstall, type AccountCheck } from './extensions.svelte'
+  import { accountForms, answerAccountForm, approve, checkAccount, checkAccounts, checks, checksAccounts, commandLine, extensions, install, keepCheck, placesOf, removeAccount, saveAccount, setOption, setShownIn, shownIn, testAccount, uninstall, type AccountCheck } from './extensions.svelte'
   import { ago } from './format'
   import { attempt, changelogOf, fromOf, named, nameOf, originOf, pendingOf, problemOf, updateOf, work } from './extension-pages.svelte'
   import { home } from './projects.svelte'
@@ -32,7 +32,9 @@
   const page = $derived(contributes?.settings?.page)
   const values = $derived(extensions.options[id] ?? {})
   const bannerRow = $derived(banners.callers.includes(id) || settings.banners_off.includes(id))
-  const empty = $derived(!contributes?.secrets?.length && !contributes?.accounts && cleanup === undefined && !options.length && !page && !bannerRow)
+  const places = $derived(placesOf(id))
+  const desktopOff = $derived(settings.notify_when === 'never' || settings.notify_off.includes('extensions'))
+  const empty = $derived(!contributes?.secrets?.length && !contributes?.accounts && cleanup === undefined && !options.length && !page && !bannerRow && !places.length)
 
   const releases = $derived(e ? changelogOf(e) : [])
   let unfolded = $state<Record<string, boolean>>({})
@@ -368,7 +370,7 @@
       <p class="hint">{t('extensions.accountsHint')}</p>
     {/if}
 
-    {#if options.length || cleanup !== undefined || bannerRow}
+    {#if options.length || cleanup !== undefined}
       <h3>{t('extensions.options')}</h3>
       <div class="options">
         {#each options as o (o.id)}
@@ -398,6 +400,19 @@
           </select>
         </label>
         {/if}
+      </div>
+    {/if}
+
+    {#if places.length || bannerRow}
+      <h3>{t('extensions.whereItShows')}</h3>
+      <div class="options">
+        {#each places as place (place)}
+          {@const dim = place === 'desktop' && desktopOff}
+          <label class="option" class:dim>
+            <span class="label"><strong>{t(`extensions.${place}Place`)}</strong><small>{dim ? t('extensions.desktopPlaceOff') : t(`extensions.${place}PlaceHint`)}</small></span>
+            <input class="switch" type="checkbox" role="switch" checked={shownIn(id, place)} disabled={dim} onchange={(event) => setShownIn(id, place, event.currentTarget.checked)} />
+          </label>
+        {/each}
         {#if bannerRow}
         <label class="option">
           <span class="label"><strong>{t('extensions.bannersOption')}</strong><small>{t('extensions.bannersOptionHint', { name: e ? nameOf(e) : id })}</small></span>
@@ -1056,6 +1071,10 @@
 
   .option + .option {
     border-top: 1px solid var(--border);
+  }
+
+  .option.dim {
+    opacity: 0.5;
   }
 
   .option .label {

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { ui } from './actions.svelte'
   import { text, type Item } from './extensions'
-  import { extensionItem, extensions, lastPage, openPage } from './extensions.svelte'
+  import { extensionItem, extensions, lastPage, openPage, shownIn } from './extensions.svelte'
   import { locale, t } from './i18n/index.svelte'
   import Icon from './Icon.svelte'
   import { all, hidden, place, sortable, toggle } from './layout-slots.svelte'
@@ -31,7 +31,7 @@
   const notice = (item: Item) => {
     if (!settings.pages_badges || sample === 'quiet') return null
     if (sample) return SAMPLE[listed.findIndex((i) => i.key === item.key)] ?? null
-    return noticeOf(extensions.shown[item.key])
+    return shownIn(item.extension, 'pages') ? noticeOf(extensions.shown[item.key]) : null
   }
 
   const onScreen = (item: Item) => !sample && projects.usage && projects.page === item.key
