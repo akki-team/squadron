@@ -5,6 +5,7 @@
   import { clock } from './agents.svelte'
   import { tokens } from './format'
   import { date, t, type Key } from './i18n/index.svelte'
+  import { is } from './settings.svelte'
   import Markdown from './Markdown.svelte'
   import PermissionCard from './PermissionCard.svelte'
   import { argument, replayLog, subagentOf, type Agent, type Subagent, type ToolCall } from './stream'
@@ -88,10 +89,10 @@
 
   function keys(event: KeyboardEvent) {
     const target = event.target as HTMLElement
-    if (event.ctrlKey || event.metaKey || event.altKey || target.closest('input, textarea, [contenteditable], dialog')) return
-    if (event.key === 'j' && next) onview(next.id)
-    else if (event.key === 'k' && previous) onview(previous.id)
-    else if (event.key === 'f') onsize(size === 'screen' ? 'panel' : 'screen')
+    if (target.closest('input, textarea, [contenteditable], dialog')) return
+    if (is(event, 'nextSubagent') && next) onview(next.id)
+    else if (is(event, 'previousSubagent') && previous) onview(previous.id)
+    else if (is(event, 'subagentFull')) onsize(size === 'screen' ? 'panel' : 'screen')
   }
 
   function leave(event: KeyboardEvent) {

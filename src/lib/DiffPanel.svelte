@@ -1,5 +1,4 @@
 <script lang="ts" module>
-  import { label, MOD, primary } from './shortcuts'
   import type { Person } from './ChangedFiles.svelte'
 
   const selves: Record<string, Promise<Person | null>> = {}
@@ -22,7 +21,7 @@
   import Markdown from './Markdown.svelte'
   import { ask } from './asking.svelte'
   import { show } from './agents.svelte'
-  import { settings } from './settings.svelte'
+  import { hint, is, settings } from './settings.svelte'
   import { askMerge, behind, closeRound, hostName, inRound, judgementOf, markReviewed, merge, openRound, post, reviewChanges, reviews, setViewed, viewedFiles, type Pull, type Remark } from './pulls.svelte'
   import SidePanel from './SidePanel.svelte'
   import PullThreads, { stateOf, type ThreadState } from './PullThreads.svelte'
@@ -390,10 +389,10 @@
   })
 
   function nextKey(e: KeyboardEvent) {
-    if (!reviewing || !spots.length || e.ctrlKey || e.altKey || e.metaKey || e.key.toLowerCase() !== 'n' || !body?.offsetParent) return
+    if (!reviewing || !spots.length || !(is(e, 'nextSpot') || is(e, 'previousSpot')) || !body?.offsetParent) return
     if ((e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable="true"]')) return
     e.preventDefault()
-    step(e.shiftKey ? -1 : 1)
+    step(is(e, 'nextSpot') ? 1 : -1)
   }
 
   function open(line: Line) {
@@ -1035,10 +1034,10 @@
               rows="2"
               bind:value={generalNote}
               placeholder={t('review.commentOnWholePull')}
-              onkeydown={(e) => primary(e) && e.key === 'Enter' && (e.preventDefault(), addGeneral('review'))}
+              onkeydown={(e) => is(e, 'comment') && (e.preventDefault(), addGeneral('review'))}
             ></textarea>
             <div class="actions">
-              <span class="hint"><Trans k="review.ctrlEnterAdds">{#snippet keys()}<kbd>{label(MOD)} ↵</kbd>{/snippet}</Trans></span>
+              <span class="hint"><Trans k="review.ctrlEnterAdds">{#snippet keys()}<kbd>{hint('comment')}</kbd>{/snippet}</Trans></span>
               {@render addTo('general', pull, !generalNote.trim(), postGeneral, () => addGeneral('agent'))}
             </div>
           </form>
@@ -1301,7 +1300,7 @@
           placeholder={t('review.replyTo', { author: th.root.author })}
           onkeydown={(e) => {
             if (e.key === 'Escape') (e.stopPropagation(), (replying = null))
-            else if (primary(e) && e.key === 'Enter') reply(th, e)
+            else if (is(e, 'comment')) reply(th, e)
           }}
         ></textarea>
         <div class="thread-actions">
@@ -1372,21 +1371,21 @@
         if (e.key === 'Escape') {
           e.stopPropagation()
           commenting = null
-        } else if (primary(e) && e.key === 'Enter') comment(e)
+        } else if (is(e, 'comment')) comment(e)
       }}
     ></textarea>
     <div class="actions">
       {#if existing}
         <button type="button" class="btn btn-danger" onclick={remove}>{t('common.delete')}</button>
-        <span class="hint">{existing.inReview ? t('review.inTheReview') : t('review.inYourNextMessage')} · <kbd>{label(MOD)} ↵</kbd></span>
+        <span class="hint">{existing.inReview ? t('review.inTheReview') : t('review.inYourNextMessage')} · <kbd>{hint('comment')}</kbd></span>
         <button type="button" class="btn btn-secondary" onclick={() => (commenting = null)}>{t('common.cancel')}</button>
         <button class="btn btn-primary" disabled={!note.trim()}>{t('common.save')}</button>
       {:else if reviewing && pull}
-        {#if postError}<span class="hint bad" role="alert">{problem}</span>{:else}<span class="hint"><Trans k="review.ctrlEnterAdds">{#snippet keys()}<kbd>{label(MOD)} ↵</kbd>{/snippet}</Trans></span>{/if}
+        {#if postError}<span class="hint bad" role="alert">{problem}</span>{:else}<span class="hint"><Trans k="review.ctrlEnterAdds">{#snippet keys()}<kbd>{hint('comment')}</kbd>{/snippet}</Trans></span>{/if}
         <button type="button" class="btn btn-secondary" onclick={() => (commenting = null)}>{t('common.cancel')}</button>
         {@render addTo('line', pull, !note.trim(), postNow, forAgent)}
       {:else}
-        <span class="hint">{t('review.addedToNextMessage')} · <kbd>{label(MOD)} ↵</kbd></span>
+        <span class="hint">{t('review.addedToNextMessage')} · <kbd>{hint('comment')}</kbd></span>
         <button type="button" class="btn btn-secondary" onclick={() => (commenting = null)}>{t('common.cancel')}</button>
         <button class="btn btn-primary" disabled={!note.trim()}>{t('review.addComment')}</button>
       {/if}

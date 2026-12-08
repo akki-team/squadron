@@ -337,7 +337,7 @@ export default {
   draftsOfReview: 'Your drafts',
   notPostedYet: 'not posted yet',
   roundDraft: 'Round {n} · draft',
-  saveOrCancel: '{mod} ↵ saves · Esc cancels',
+  saveOrCancel: '{keys} saves · Esc cancels',
   showInDiff: 'Show in the diff',
   closedThreads: 'Closed',
   reopen: 'Reopen',

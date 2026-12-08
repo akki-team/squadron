@@ -5,7 +5,7 @@
   import { contained, groupOf, parentOf, rollup, rows, tabClosed, within, type Row, type Stat } from './groups'
   import { foldGroup, layout, MIN_PROJECTS, resizeProjects } from './layout.svelte'
   import { addGroup, editGroup, editProject, moveProjects, orderGroups, orderProjects, projects, removeGroup, type Project } from './projects.svelte'
-  import { hint, settings } from './settings.svelte'
+  import { hint, holds, settings } from './settings.svelte'
   import StatusIcon from './StatusIcon.svelte'
   import { tucked } from './stream'
   import { errorText, t } from './i18n/index.svelte'
@@ -85,7 +85,7 @@
 
   function pick(event: MouseEvent, project: Project) {
     if (suppress) return (suppress = false)
-    if (event.ctrlKey || event.metaKey) {
+    if (holds(event, 'selectAgents')) {
       selected = selected.includes(project.path) ? selected.filter((p) => p !== project.path) : [...selected, project.path]
       anchor = project.path
       return
@@ -224,7 +224,7 @@
   let suppress = false
 
   function down(event: PointerEvent, row: Row) {
-    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || editing) return
+    if (event.button !== 0 || holds(event, 'selectAgents') || event.shiftKey || editing) return
     press = { x: event.clientX, y: event.clientY, row, started: false }
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up, { once: true })

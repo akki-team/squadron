@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { binding, combo, defaultKeys, label, native, pressed, primary, usable } from './shortcuts'
+import { binding, clash, clicked, combo, defaultKeys, held, label, native, pressed, primary, usable } from './shortcuts'
 
 const key = (key: string, mods: Partial<Record<'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey', boolean>> = {}) => ({
   key,
@@ -58,5 +58,40 @@ describe('shortcuts', () => {
     expect(usable('E')).toBe(false)
     expect(usable('Shift+E')).toBe(false)
     expect(usable('Shift+Meta+E')).toBe(true)
+  })
+
+  it('keeps contextual shortcuts out of the global ones', () => {
+    expect(pressed(key('ArrowRight'), {}, false)).toBeUndefined()
+    expect(pressed(key('Enter', { ctrlKey: true }), {}, false)).toBeUndefined()
+    expect(binding({}, 'guess', false)).toBe('ArrowRight')
+    expect(defaultKeys('comment', true)).toBe('Meta+Enter')
+    expect(defaultKeys('selectCards', true)).toBe('Meta+Click')
+  })
+
+  it('accepts keys according to where the shortcut fires', () => {
+    expect(usable('Tab', 'guess')).toBe(true)
+    expect(usable('ArrowRight', 'newAgent')).toBe(false)
+    expect(usable('G', 'guess')).toBe(false)
+    expect(usable('Shift+G', 'send')).toBe(false)
+    expect(usable('Alt+G', 'guess')).toBe(true)
+    expect(usable('J', 'nextSubagent')).toBe(true)
+    expect(usable('Alt+Click', 'link')).toBe(true)
+    expect(usable('Shift+Click', 'selectAgents')).toBe(false)
+    expect(usable('Ctrl+Click', 'send')).toBe(false)
+    expect(usable('Enter', 'link')).toBe(false)
+  })
+
+  it('reports clashes inside a place and with global keys fired while typing', () => {
+    expect(clash('send', 'guess')).toBe(true)
+    expect(clash('comment', 'task')).toBe(false)
+    expect(clash('newAgent', 'send')).toBe(true)
+    expect(clash('forward', 'cardRight')).toBe(false)
+    expect(clash('send', 'send')).toBe(false)
+  })
+
+  it('reads clicks with their modifiers', () => {
+    expect(clicked(key('', { ctrlKey: true }))).toBe('Ctrl+Click')
+    expect(held(key('', { altKey: true, shiftKey: true }), 'Alt+Click')).toBe(true)
+    expect(held(key('', { ctrlKey: true }), 'Alt+Click')).toBe(false)
   })
 })
