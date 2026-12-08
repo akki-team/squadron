@@ -34,7 +34,9 @@ export const badgeOf = (key: string, project?: string) => (project && extensions
 
 export const vignetteOf = (key: string) => extensions.shown[key]?.vignette
 
-export const hiddenIn = (key: string, project: string | undefined) => !!projects.list.find((p) => p.path === project)?.items_hidden?.includes(key)
+const optedOut = (key: string, project: string | undefined) => extensionItem('agent.tools', key)?.projects === 'opt-in' && !settings.item_projects[key]?.includes(project ?? '')
+
+export const hiddenIn = (key: string, project: string | undefined) => optedOut(key, project) || !!projects.list.find((p) => p.path === project)?.items_hidden?.includes(key)
 
 const WAITS_HIDDEN = 'squadron.waits-hidden'
 const waitsHidden: Record<string, string> = $state(JSON.parse(localStorage.getItem(WAITS_HIDDEN) ?? '{}'))
@@ -454,6 +456,7 @@ listen<{ extension: string; call: string; [key: string]: unknown }>('extensions-
   }
   if ((p.call === 'agents' || p.call === 'project-tabs' || p.call === 'archive-agent') && getCurrentWindow().label === 'main') answerHost(String(p.reply), p.call, String(p.agent))
   if ((p.call === 'set-project-item-hidden' || p.call === 'item-hidden-projects') && getCurrentWindow().label === 'main') answerHidden(String(p.reply), p.call, p.extension, String(p.item), String(p.project), p.hidden === true)
+  if ((p.call === 'set-item-projects' || p.call === 'item-projects') && getCurrentWindow().label === 'main') answerProjects(String(p.reply), p.call, p.extension, String(p.item), p.projects)
   if (p.call === 'set-banner' && getCurrentWindow().label === 'main') answerBanner(String(p.reply), p.extension, (p.banner as Parameters<typeof answerBanner>[2]) ?? null)
   if (p.call === 'insert-prompt' && String(p.agent) !== shownAgent()) console.warn(`${p.extension}: insert-prompt only reaches the agent on screen`)
   if (p.call === 'insert-prompt' && find(String(p.agent)) && String(p.agent) === shownAgent()) pointed[String(p.agent)] = [...(pointed[String(p.agent)] ?? []), String(p.text)]
@@ -555,9 +558,20 @@ async function answerHidden(reply: string, call: string, extension: string, item
   } catch (e) {
     return answer(null, errorText(e))
   }
-  const action = found.action
-  const panel = 'panel.open' in action && panelsOf(extensions.list).find((q) => q.extension === extension && q.id === action['panel.open'])
-  if (hidden && panel && layout.panels[path] === panel.key) setPanel(path, null)
+  answer(null)
+}
+
+async function answerProjects(reply: string, call: string, extension: string, item: string, list: unknown) {
+  const answer = (value: unknown, error: string | null = null) => invoke('extensions_wasm_answer', { reply, value, error })
+  const key = `${extension}.${item}`
+  if (extensionItem('agent.tools', key)?.projects !== 'opt-in') return answer(null, `${item} is not one of the extension’s agent.tools items with "projects": "opt-in".`)
+  if (call === 'item-projects') return answer(settings.item_projects[key] ?? [])
+  const folders = [...new Set(list as string[])]
+  try {
+    await patchSettings({ item_projects: { ...$state.snapshot(settings.item_projects), [key]: folders } })
+  } catch (e) {
+    return answer(null, errorText(e))
+  }
   answer(null)
 }
 
@@ -572,6 +586,13 @@ export const currentOverlay = () => (reduced.current ? null : overlayOf(extensio
 let themed: string[] = []
 
 $effect.root(() => {
+  $effect(() => {
+    for (const [project, kind] of Object.entries(layout.panels)) {
+      const panel = panelsOf(extensions.list).find((q) => q.key === kind)
+      const items = panel ? extensionItems('agent.tools').filter((i) => i.extension === panel.extension && 'panel.open' in i.action && i.action['panel.open'] === panel.id) : []
+      if (items.length && items.every((i) => hiddenIn(i.key, project))) setPanel(project, null)
+    }
+  })
   $effect(() => {
     const theme = currentTheme()
     const style = document.documentElement.style

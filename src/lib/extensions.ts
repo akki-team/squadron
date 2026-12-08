@@ -18,7 +18,7 @@ export type ExtensionAction =
   | { 'panel.open': string }
   | { 'artifact.share': ShareAction }
 
-export type ExtensionItem = { slot: Slot; id: string; label: Text; hint?: Text; icon?: string; action: ExtensionAction; words?: string[]; spotlight?: boolean; keys?: string }
+export type ExtensionItem = { slot: Slot; id: string; label: Text; hint?: Text; icon?: string; action: ExtensionAction; words?: string[]; spotlight?: boolean; keys?: string; projects?: 'opt-in' }
 
 export type ExtensionTool = { name: string; description: string; command?: string; input?: Record<string, unknown> }
 
@@ -316,6 +316,7 @@ export function validate(raw: unknown, taken: string[] = []): { manifest?: Manif
         if (item.icon !== undefined && item.icon !== LOGO && !ICONS.includes(item.icon as string)) problems.push(['extensions.badIcon', { ...at, icons: [...ICONS, LOGO].join(', ') }])
         if (item.words !== undefined && (!Array.isArray(item.words) || !item.words.every(oneLine))) problems.push(['extensions.badWords', at])
         if (item.spotlight !== undefined && typeof item.spotlight !== 'boolean') problems.push(['extensions.badSpotlight', at])
+        if (item.projects !== undefined && (item.projects !== 'opt-in' || item.slot !== 'agent.tools' || !wasm)) problems.push(['extensions.badItemProjects', at])
         if (item.keys !== undefined && (!keysOk(item.keys) || item.slot === 'artifact.actions')) problems.push(['extensions.badKeys', at])
         const wrong = actionProblem(item.action, item.slot as Slot, wasm, panelIds)
         if (wrong) problems.push([wrong[0], { ...at, ...wrong[1] }])
