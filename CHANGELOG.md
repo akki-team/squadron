@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.84.0 · 2026-12-08
+
+### Composer
+- Files copied in the file manager can be pasted into the message field: they are attached to the message.
+
+### Agents
+- Agents started by another agent run in your default permission mode, unless you ask for another one.
+
+### Extensions
+- Each extension's settings page lets you choose where it shows: project tabs, Overview, Extensions button, project buttons, desktop notifications and banners.
+- API 1.30: a project button marked `"projects": "opt-in"` shows only in the projects the extension names with `set-item-projects`. Your own Hide and Show choices still apply on top.
+
+### Updates
+- Check for updates opens the Updates dialog at once and shows Squadron and the extension catalog being checked, or the status bar does once you close it.
+
 ## 0.83.0 · 2026-12-07
 
 ### Extensions

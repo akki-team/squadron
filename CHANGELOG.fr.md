@@ -1,5 +1,20 @@
 # Nouveautés
 
+## 0.84.0 · 2026-12-08
+
+### Zone de saisie
+- Les fichiers copiés dans le gestionnaire de fichiers se collent dans le champ du message : ils sont joints au message.
+
+### Agents
+- Un agent lancé par un autre agent démarre dans votre mode de permission par défaut, sauf si vous en demandez un autre.
+
+### Extensions
+- La page de réglages de chaque extension vous laisse choisir où elle apparaît : onglets des projets, Overview, bouton Extensions, boutons des projets, notifications du bureau et bannières.
+- API 1.30 : un bouton de projet marqué `"projects": "opt-in"` n’apparaît que dans les projets que l’extension nomme avec `set-item-projects`. Vos propres choix Masquer et Afficher s’appliquent toujours par-dessus.
+
+### Mises à jour
+- « Rechercher des mises à jour » ouvre aussitôt la fenêtre des mises à jour et montre la vérification de Squadron et du catalogue d’extensions, ou la barre d’état le fait une fois la fenêtre fermée.
+
 ## 0.83.0 · 2026-12-07
 
 ### Extensions
