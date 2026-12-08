@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.85.0 · 2026-12-08
+
+### Interface
+- Every shortcut can be changed in Settings › Shortcuts, including the composer, editor, Kanban and agent ones. Two identical shortcuts show an error, and each one can be reset to its default.
+- Squadron's window comes back into the screen when the resolution shrinks, can be made shorter and can shrink to 800 px wide.
+- Pinned tabs that no longer fit move to the other projects menu.
+
 ## 0.84.0 · 2026-12-08
 
 ### Composer
