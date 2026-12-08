@@ -23,8 +23,8 @@ export function imagePaste(attach: (paths: string[]) => void, fail: (error: stri
   let raw = false
 
   async function system() {
-    const path = await invoke<string | null>('paste_image').catch((e) => (fail(errorText(e)), null))
-    if (path) attach([path])
+    const paths = await invoke<string[]>('paste_clipboard').catch((e) => (fail(errorText(e)), []))
+    if (paths.length) attach(paths)
   }
 
   function key(event: KeyboardEvent) {
@@ -40,8 +40,9 @@ export function imagePaste(attach: (paths: string[]) => void, fail: (error: stri
     raw = false
     const data = event.clipboardData
     const files = copiedFiles(data?.getData('text/uri-list') ?? '')
-    if (files.length) {
+    if (files.length || data?.types.includes('text/uri-list')) {
       event.preventDefault()
+      if (!files.length) return system()
       fail('')
       return attach(files)
     }

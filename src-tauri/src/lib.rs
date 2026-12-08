@@ -2838,7 +2838,7 @@ fn close_tabs(browser: &browser::Browser, agent: &str) {
 }
 
 #[tauri::command]
-async fn paste_image(app: AppHandle, window: tauri::Window) -> Result<Option<PathBuf>, String> {
+async fn paste_clipboard(app: AppHandle, window: tauri::Window) -> Result<Vec<PathBuf>, String> {
     let folder = app
         .path()
         .app_data_dir()
@@ -2851,26 +2851,37 @@ async fn paste_image(app: AppHandle, window: tauri::Window) -> Result<Option<Pat
         window
             .run_on_main_thread(move || {
                 let clipboard = gtk::Clipboard::get(&gtk::gdk::SELECTION_CLIPBOARD);
-                clipboard.request_image(move |_, image| {
-                    let saved = image.map(|pixbuf| {
-                        let file = folder.join("screenshot.png");
-                        std::fs::create_dir_all(&folder)
-                            .map_err(|e| e.to_string())
-                            .and_then(|_| {
-                                pixbuf.savev(&file, "png", &[]).map_err(|e| e.to_string())
-                            })
-                            .map(|_| file)
+                clipboard.request_uris(move |clipboard, uris| {
+                    let files: Vec<PathBuf> = uris
+                        .iter()
+                        .filter_map(|uri| gtk::glib::filename_from_uri(uri).ok())
+                        .map(|(path, _)| path)
+                        .collect();
+                    if !files.is_empty() {
+                        let _ = tx.send(Ok(files));
+                        return;
+                    }
+                    clipboard.request_image(move |_, image| {
+                        let saved = image.map(|pixbuf| {
+                            let file = folder.join("screenshot.png");
+                            std::fs::create_dir_all(&folder)
+                                .map_err(|e| e.to_string())
+                                .and_then(|_| {
+                                    pixbuf.savev(&file, "png", &[]).map_err(|e| e.to_string())
+                                })
+                                .map(|_| vec![file])
+                        });
+                        let _ = tx.send(saved.unwrap_or(Ok(Vec::new())));
                     });
-                    let _ = tx.send(saved);
                 });
             })
             .map_err(|e| e.to_string())?;
-        rx.await.unwrap_or(None).transpose()
+        rx.await.unwrap_or(Ok(Vec::new()))
     }
     #[cfg(not(target_os = "linux"))]
     {
         let _ = (window, folder);
-        Ok(None)
+        Ok(Vec::new())
     }
 }
 
@@ -3584,7 +3595,7 @@ pub fn run() {
             save_capture,
             open_attachment,
             reveal_attachment,
-            paste_image,
+            paste_clipboard,
             copy_text,
             copy_image,
             project_sessions,
