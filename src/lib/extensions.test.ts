@@ -82,6 +82,10 @@ describe('extensions', () => {
     expect(item({ words: 'logs' })).toEqual(['extensions.badWords'])
     expect(item({ words: ['a\nb'] })).toEqual(['extensions.badWords'])
     expect(item({ spotlight: 'no' })).toEqual(['extensions.badSpotlight'])
+    expect(keys({ ...lando, wasm: 'x.wasm', contributes: { items: [{ slot: 'agent.tools', id: 'a', label: { en: 'A' }, action: { squadron: 'kanban' }, projects: 'opt-in' }] } })).toEqual([])
+    expect(item({ projects: 'opt-in' })).toEqual(['extensions.badItemProjects'])
+    expect(keys({ ...lando, wasm: 'x.wasm', contributes: { items: [{ slot: 'agent.menu', id: 'a', label: { en: 'A' }, action: { squadron: 'kanban' }, projects: 'opt-in' }] } })).toEqual(['extensions.badItemProjects'])
+    expect(keys({ ...lando, wasm: 'x.wasm', contributes: { items: [{ slot: 'agent.tools', id: 'a', label: { en: 'A' }, action: { squadron: 'kanban' }, projects: 'all' }] } })).toEqual(['extensions.badItemProjects'])
     expect(keys({ ...lando, contributes: { items: [lando.contributes.items[0], lando.contributes.items[0]] } })).toEqual(['extensions.twiceItem'])
   })
 

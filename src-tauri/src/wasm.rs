@@ -1131,6 +1131,21 @@ impl squadron::api::host::Host for Host {
             .map_err(|e| e.to_string())
     }
 
+    fn set_item_projects(&mut self, item: String, projects: Vec<String>) -> Result<(), String> {
+        self.may(READ_AGENTS)?;
+        self.ask(
+            "set-item-projects",
+            json!({"item": item, "projects": projects}),
+        )
+        .map(|_| ())
+    }
+
+    fn item_projects(&mut self, item: String) -> Result<Vec<String>, String> {
+        self.may(READ_AGENTS)?;
+        serde_json::from_value(self.ask("item-projects", json!({"item": item}))?)
+            .map_err(|e| e.to_string())
+    }
+
     fn archive_agent(&mut self, agent: String) -> Result<(), String> {
         self.may(ARCHIVE_AGENTS)?;
         self.ask("archive-agent", json!({"agent": agent}))
@@ -3150,6 +3165,45 @@ mod tests {
         assert_eq!(told[0]["call"], "set-banner");
         assert_eq!(told[0]["banner"], good);
         assert_eq!(told[1]["banner"], Value::Null);
+    }
+
+    #[test]
+    fn sets_the_projects_of_an_item_only_with_agents_read() {
+        use squadron::api::host::Host as _;
+        let window = |call: &str, v: &Value| match (call, v["item"].as_str()) {
+            ("set-item-projects", Some("sprint")) => Ok(Value::Null),
+            ("set-item-projects", _) => Err("logs is not opt-in.".into()),
+            ("item-projects", _) => Ok(json!(["/p"])),
+            _ => Err("unexpected".into()),
+        };
+
+        let (mut denied, told) = host(&["exec:git"], window);
+        assert!(
+            denied
+                .set_item_projects("sprint".into(), vec!["/p".into()])
+                .unwrap_err()
+                .contains("agents:read")
+        );
+        assert!(
+            denied
+                .item_projects("sprint".into())
+                .unwrap_err()
+                .contains("agents:read")
+        );
+        assert!(told.lock().unwrap().is_empty());
+
+        let (mut host, told) = host(&[READ_AGENTS], window);
+        host.set_item_projects("sprint".into(), vec!["/p".into()])
+            .unwrap();
+        assert_eq!(
+            host.set_item_projects("logs".into(), vec![]).unwrap_err(),
+            "logs is not opt-in."
+        );
+        assert_eq!(host.item_projects("sprint".into()).unwrap(), ["/p"]);
+        let told = told.lock().unwrap();
+        assert_eq!(told[0]["call"], "set-item-projects");
+        assert_eq!(told[0]["projects"], json!(["/p"]));
+        assert_eq!(told[2]["call"], "item-projects");
     }
 
     #[test]

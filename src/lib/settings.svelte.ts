@@ -63,6 +63,7 @@ export type Config = {
   plugin_lines: 'off' | 'tag' | 'card' | 'gutter'
   plugin_card: 'normal' | 'minimal'
   plugin_projects: Record<string, string[]>
+  item_projects: Record<string, string[]>
   plugin_groups: Record<string, Follow>
   notify_when: NotifyWhen
   notify_off: string[]
@@ -130,6 +131,7 @@ export const settings = $state<Config>({
   plugin_lines: 'tag',
   plugin_card: 'normal',
   plugin_projects: {},
+  item_projects: {},
   plugin_groups: {},
   notify_when: 'background',
   notify_off: [],
