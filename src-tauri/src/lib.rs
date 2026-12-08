@@ -3249,6 +3249,42 @@ fn keep_place(window: &tauri::Window) {
     }
 }
 
+fn fit_screen(window: &tauri::WebviewWindow) {
+    if window.is_maximized().unwrap_or(true)
+        || window.is_fullscreen().unwrap_or(true)
+        || window.is_minimized().unwrap_or(true)
+    {
+        return;
+    }
+    let (Some(monitor), Ok(at), Ok(size)) = (
+        window
+            .current_monitor()
+            .ok()
+            .flatten()
+            .or_else(|| window.primary_monitor().ok().flatten()),
+        window.outer_position(),
+        window.outer_size(),
+    ) else {
+        return;
+    };
+    let area = monitor.work_area();
+    if size.width > area.size.width || size.height > area.size.height {
+        let _ = window.maximize();
+        return;
+    }
+    let x = at.x.clamp(
+        area.position.x,
+        area.position.x + (area.size.width - size.width) as i32,
+    );
+    let y = at.y.clamp(
+        area.position.y,
+        area.position.y + (area.size.height - size.height) as i32,
+    );
+    if (x, y) != (at.x, at.y) {
+        let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
+    }
+}
+
 fn restore_place(app: &tauri::App, config: &std::path::Path) {
     let (Some(window), Some(place)) = (
         app.get_webview_window("main"),
@@ -3648,6 +3684,12 @@ pub fn run() {
                 }
             }
             restore_place(app, &config);
+            #[cfg(target_os = "linux")]
+            if let (Some(window), Some(screen)) = (app.get_webview_window("main"), gtk::gdk::Screen::default()) {
+                let target = window.clone();
+                screen.connect_monitors_changed(move |_| fit_screen(&target));
+                screen.connect_size_changed(move |_| fit_screen(&window));
+            }
             std::thread::spawn(|| {
                 let _ = forge::write_secret("bitbucket", None);
                 let _ = forge::write_secret("gitlab", None);
