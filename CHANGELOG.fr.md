@@ -1,5 +1,12 @@
 # Nouveautés
 
+## 0.85.0 · 2026-12-08
+
+### Interface
+- Tous les raccourcis se modifient dans Réglages › Raccourcis, y compris ceux de la zone de saisie, de l’éditeur, du Kanban et des agents. Deux raccourcis identiques affichent une erreur, et chacun peut revenir à sa valeur par défaut.
+- La fenêtre de Squadron revient dans l’écran quand la résolution diminue, peut être moins haute et se réduire jusqu’à 800 px de large.
+- Les onglets épinglés qui ne tiennent plus passent dans le menu des autres projets.
+
 ## 0.84.0 · 2026-12-08
 
 ### Zone de saisie
