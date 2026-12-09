@@ -16,7 +16,13 @@ document.addEventListener('animationstart', (event) => {
 if (import.meta.env.DEV && !('__TAURI_INTERNALS__' in window)) await import('./dev/mock')
 addEventListener('click', links)
 addEventListener('auxclick', links)
-if ('__TAURI_INTERNALS__' in window) followZoom()
+if ('__TAURI_INTERNALS__' in window) {
+  followZoom()
+  const { invoke } = await import('@tauri-apps/api/core')
+  const report = (error: unknown) => void invoke('log_webview_error', { text: error instanceof Error ? `${error}\n${error.stack ?? ''}`.trim() : String(error) }).catch(() => {})
+  addEventListener('error', (e) => report(e.error ?? e.message))
+  addEventListener('unhandledrejection', (e) => report(e.reason))
+}
 await loadFrames()
 
 const label = getCurrentWindow().label

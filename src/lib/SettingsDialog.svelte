@@ -3,6 +3,7 @@
   import Dialog from './Dialog.svelte'
   import AboutSquadron from './AboutSquadron.svelte'
   import QuickStart from './QuickStart.svelte'
+  import Troubleshooting from './Troubleshooting.svelte'
   import ClaudeSettings from './ClaudeSettings.svelte'
   import CodeHosting from './CodeHosting.svelte'
   import { rememberSettingsTab, ui, type SettingsTab } from './actions.svelte'
@@ -71,6 +72,7 @@
       [
         ['about', 'settings.tabAbout'],
         ['quickstart', 'settings.tabQuickStart'],
+        ['troubleshooting', 'trouble.tab'],
       ],
     ],
   ]
@@ -218,6 +220,8 @@
       <AboutSquadron />
     {:else if tab === 'quickstart'}
       <QuickStart onstart={onclose} />
+    {:else if tab === 'troubleshooting'}
+      <Troubleshooting />
     {:else if tab === 'hosting'}
       <CodeHosting />
     {:else if tab === 'layout'}

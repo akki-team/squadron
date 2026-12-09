@@ -35,6 +35,7 @@ pub mod stored;
 pub mod sudo;
 pub mod system;
 pub mod terminal;
+mod troubleshoot;
 pub mod usage;
 pub mod wasm;
 
@@ -3575,6 +3576,9 @@ pub fn run() {
             set_claude_path,
             claude_version,
             min_claude_version,
+            troubleshoot::diagnostics,
+            troubleshoot::log_webview_error,
+            troubleshoot::similar_issues,
             suggest_title,
             read_dossier,
             write_dossier,
@@ -3679,13 +3683,11 @@ pub fn run() {
             if cfg!(debug_assertions) && !app.config().identifier.starts_with(DEV_ID) {
                 return Err("Start the dev build with `pnpm app`: it keeps its own data, apart from the installed Squadron.".into());
             }
-            if cfg!(debug_assertions) {
-                app.handle().plugin(
-                    tauri_plugin_log::Builder::default()
-                        .level(log::LevelFilter::Info)
-                        .build(),
-                )?;
-            }
+            app.handle().plugin(
+                tauri_plugin_log::Builder::default()
+                    .level(log::LevelFilter::Info)
+                    .build(),
+            )?;
             let config = app.path().app_config_dir()?;
             if cfg!(debug_assertions) && !config.exists() {
                 std::fs::create_dir_all(&config)?;
