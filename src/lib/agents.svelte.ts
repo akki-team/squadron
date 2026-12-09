@@ -214,7 +214,12 @@ listen<{ id: string; line: string }>('agent-line', ({ payload }) => {
   if (was !== 'done' && agent.status === 'done' && !onScreen(agent)) markUnread(agent.id, true)
   const next = agent.worktree
   if (next?.path !== previous?.path) {
-    if (!next) invoke('set_workdir', { id: agent.id, dir: null }).catch(() => {})
+    if (!next)
+      invoke('set_workdir', { id: agent.id, dir: null }).catch(() => {
+        if (agent.worktree) return
+        agent.worktree = previous
+        persist(agent)
+      })
     else
       invoke<string | null>('set_workdir', { id: agent.id, dir: next.path })
         .then(async (dir) => {
@@ -498,7 +503,7 @@ async function adopt({ link, ...data }: Agent & { link?: Chip }) {
   agents.list.push(agent)
   const moved = find(agent.id)!
   if (moved.artifacts?.length) migrate(moved).then(() => persist(moved))
-  await invoke<string | null>('restore_agent', {
+  await invoke<{ dir: string | null; isolated: boolean }>('restore_agent', {
     id: agent.id,
     project: agent.project,
     options: agent.options,
@@ -506,10 +511,12 @@ async function adopt({ link, ...data }: Agent & { link?: Chip }) {
     fork: !!agent.forkOf,
     at: agent.forkOf ? agent.forkAt : null,
     dir: agent.worktree?.path ?? null,
+    isolated: agent.isolated ?? null,
   })
-    .then((kept) => {
-      if (moved.worktree && !kept) {
-        moved.worktree = null
+    .then(({ dir, isolated }) => {
+      if ((moved.worktree && !dir) || (isolated && !moved.isolated)) {
+        if (!dir) moved.worktree = null
+        if (isolated) moved.isolated = true
         persist(moved)
       }
     })
@@ -884,7 +891,10 @@ export async function create(project: string, name: string, options: Options, te
   }
   persist(agent)
   try {
-    await invoke('create_agent', { id: agent.id, project, options: $state.snapshot(agent.options), text, worktree: worktree || null, dir: dir ?? null, files })
+    if (await invoke<boolean>('create_agent', { id: agent.id, project, options: $state.snapshot(agent.options), text, worktree: worktree || null, dir: dir ?? null, files })) {
+      agent.isolated = true
+      persist(agent)
+    }
     if (dir) branchOf(agent)
     if (options.mode !== 'plan') await arm(agent)
     if (settings.remote_new_agents) await invoke('remote_control', { id: agent.id, enabled: true }).catch(() => {})
@@ -1174,6 +1184,7 @@ export async function fork(id: string, upTo?: number) {
   copy.forkOf = resumes ? source.name : null
   copy.forkAt = point.at ?? null
   copy.worktree = resumes ? snapshot.worktree : null
+  if (resumes && source.isolated) copy.isolated = true
   copy.status = 'done'
   copy.action = t('shell.forkedFrom', { name: source.name })
   const message = upTo === undefined ? undefined : snapshot.entries[upTo]

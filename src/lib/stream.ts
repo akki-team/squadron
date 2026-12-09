@@ -190,6 +190,7 @@ export type Agent = {
   usage?: ContextUsage & { at: number }
   hooks?: { text: string; tokens: number }[]
   review?: { project: string; number: number; base?: string; title?: string; head?: string }
+  isolated?: boolean
   imported?: string
   unsent?: unknown[]
   resumes?: number

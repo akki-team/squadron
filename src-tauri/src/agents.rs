@@ -24,14 +24,44 @@ struct Agent {
     stale: bool,
     servers: Vec<String>,
     tools: Vec<String>,
+    isolated: bool,
+}
+
+impl Agent {
+    fn isolated_in(&self, dir: &Path) -> bool {
+        self.isolated || reviews_branch(dir)
+    }
 }
 
 pub static REVIEWS: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
 
+fn inside(root: &Path, dir: &Path) -> bool {
+    match (root.canonicalize(), dir.canonicalize()) {
+        (Ok(root), Ok(real)) => real != root && real.starts_with(root),
+        _ => false,
+    }
+}
+
 pub fn reviews_branch(dir: &Path) -> bool {
-    REVIEWS
-        .get()
-        .is_some_and(|root| dir.parent() == Some(root.as_path()))
+    REVIEWS.get().is_some_and(|root| inside(root, dir))
+}
+
+pub fn was_review(dir: &Path) -> bool {
+    reviews_branch(dir)
+        || REVIEWS
+            .get()
+            .is_some_and(|root| dir.parent() == Some(root.as_path()))
+}
+
+pub fn review_checkout(root: &Path, dir: &Path) -> bool {
+    let real = dir.canonicalize().ok().or_else(|| {
+        let name = dir.file_name()?;
+        Some(dir.parent()?.canonicalize().ok()?.join(name))
+    });
+    match (root.canonicalize(), real) {
+        (Ok(root), Some(real)) => real.parent() == Some(root.as_path()),
+        _ => false,
+    }
 }
 
 #[derive(Default)]
@@ -121,6 +151,7 @@ impl Agents {
         options: Options,
         session_id: Option<String>,
         fork: bool,
+        isolated: bool,
     ) -> Result<(), String> {
         options.check()?;
         if id.is_empty() || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
@@ -135,7 +166,7 @@ impl Agents {
             .lock()
             .unwrap()
             .entry(id.to_string())
-            .or_insert(Agent {
+            .or_insert_with(|| Agent {
                 project,
                 options,
                 session: None,
@@ -148,19 +179,29 @@ impl Agents {
                 stale: false,
                 servers: Vec::new(),
                 tools: Vec::new(),
-            });
+                isolated,
+            })
+            .isolated |= isolated;
         Ok(())
     }
 
-    pub fn set_dir(&self, id: &str, dir: Option<PathBuf>) -> Result<Option<PathBuf>, String> {
-        let project = self
-            .list
+    pub fn isolated(&self, id: &str) -> bool {
+        self.list
             .lock()
             .unwrap()
             .get(id)
-            .ok_or("Unknown agent.")?
-            .project
-            .clone();
+            .is_some_and(|a| a.isolated)
+    }
+
+    pub fn set_dir(&self, id: &str, dir: Option<PathBuf>) -> Result<Option<PathBuf>, String> {
+        let (project, isolated, home) = {
+            let list = self.list.lock().unwrap();
+            let agent = list.get(id).ok_or("Unknown agent.")?;
+            (agent.project.clone(), agent.isolated, agent.dir.is_none())
+        };
+        if isolated && !dir.as_deref().map_or(home, reviews_branch) {
+            return Err("A review agent stays in its review checkout.".into());
+        }
         let real = match &dir {
             Some(d) => crate::git::worktree_of(&project, d)?,
             None => None,
@@ -208,7 +249,7 @@ impl Agents {
             .cloned()
             .collect();
         let alive = agent.session.as_ref().is_some_and(Session::alive);
-        let toggles = if alive && !reviews_branch(&dir) {
+        let toggles = if alive && !agent.isolated_in(&dir) {
             on_demand.connector_toggles(&dir, &names, &added)?
         } else {
             Vec::new()
@@ -564,7 +605,8 @@ fn spawn(
         agents.mcp(id).as_deref(),
     );
     let workdir = dir.to_path_buf();
-    if reviews_branch(dir) {
+    let isolated = agent.isolated_in(dir);
+    if isolated {
         cmd.args(["--setting-sources", "user", "--strict-mcp-config"]);
     }
     let off: Vec<&str> = claude::OPTIONAL_TOOLS
@@ -656,7 +698,7 @@ fn spawn(
     })?;
     let mut session = session;
     let _ = session.control(serde_json::json!({"subtype": "initialize"}));
-    if !reviews_branch(&workdir) {
+    if !isolated {
         let toggles = app
             .state::<crate::ondemand::OnDemand>()
             .connector_toggles(&workdir, &agent.servers, &[])
@@ -715,7 +757,7 @@ mod tests {
             advisor: None,
         };
         agents
-            .register("a1", PathBuf::from("/tmp"), options, None, false)
+            .register("a1", PathBuf::from("/tmp"), options, None, false, false)
             .unwrap();
         assert!(agents.set_tools("a1", vec!["Bash".into()]).is_err());
         assert!(agents.set_tools("nobody", vec![]).is_err());
@@ -747,6 +789,7 @@ mod tests {
                 PathBuf::from("/tmp"),
                 options,
                 Some(session.into()),
+                false,
                 false,
             )
             .unwrap();
@@ -784,6 +827,7 @@ mod tests {
                 options.clone(),
                 Some("2654721f-e7e6-4b3c-a2a7-25979e1d1873".into()),
                 true,
+                false,
             )
             .unwrap();
         assert!(
@@ -793,6 +837,7 @@ mod tests {
                     PathBuf::from("/tmp"),
                     options,
                     Some("--resume".into()),
+                    false,
                     false
                 )
                 .is_err()
@@ -823,5 +868,147 @@ mod tests {
         assert!(agents.set_dir("a1", None).is_ok());
         assert!(agents.new_worktree("a1", "--tmux").is_err());
         assert!(agents.new_worktree("a1", "a b").is_err());
+    }
+
+    fn options() -> Options {
+        Options {
+            model: "haiku".into(),
+            effort: "low".into(),
+            mode: "default".into(),
+            agent: None,
+            advisor: None,
+        }
+    }
+
+    fn git(dir: &Path, args: &[&str]) {
+        let ok = std::process::Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args([
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                "-c",
+                "commit.gpgsign=false",
+            ])
+            .args(args)
+            .output()
+            .unwrap()
+            .status
+            .success();
+        assert!(ok, "git {args:?}");
+    }
+
+    #[test]
+    fn recognises_a_review_checkout_by_its_real_path() {
+        let tmp = std::env::temp_dir().join(format!("squadron-inside-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        let root = tmp.join("data/reviews");
+        std::fs::create_dir_all(root.join("p-1")).unwrap();
+        std::fs::create_dir_all(tmp.join("outside")).unwrap();
+        std::os::unix::fs::symlink(tmp.join("data"), tmp.join("linked")).unwrap();
+        std::os::unix::fs::symlink(tmp.join("outside"), root.join("p-2")).unwrap();
+        let linked = tmp.join("linked/reviews");
+        assert!(inside(&root, &root.join("p-1")));
+        assert!(inside(&linked, &root.join("p-1")));
+        assert!(inside(&root, &linked.join("p-1")));
+        assert!(inside(&root, &root.join("p-1/../p-1")));
+        assert!(!inside(&root, &root));
+        assert!(!inside(&root, &root.join("p-1/../..")));
+        assert!(!inside(&root, &root.join("p-2")));
+        assert!(!inside(&root, &root.join("missing")));
+        assert!(review_checkout(&root, &root.join("p-1")));
+        assert!(review_checkout(&linked, &root.join("missing")));
+        assert!(!review_checkout(&root, &root.join("p-2")));
+        assert!(!review_checkout(&root, &root.join("p-1/sub")));
+        assert!(!review_checkout(&root, &root.join("p-1/..")));
+        assert!(!review_checkout(&root, &tmp.join("outside")));
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn a_review_agent_keeps_its_isolation_and_its_checkout() {
+        let root = REVIEWS.get_or_init(|| {
+            std::env::temp_dir().join(format!("squadron-reviews-{}", std::process::id()))
+        });
+        let tmp =
+            std::env::temp_dir().join(format!("squadron-review-agent-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        let project = tmp.join("project");
+        let review = root.join("project-7");
+        let other = tmp.join("other");
+        std::fs::create_dir_all(&project).unwrap();
+        std::fs::create_dir_all(root).unwrap();
+        git(&project, &["init", "-q"]);
+        git(&project, &["commit", "-q", "--allow-empty", "-m", "init"]);
+        git(
+            &project,
+            &[
+                "worktree",
+                "add",
+                "-q",
+                "--detach",
+                review.to_str().unwrap(),
+            ],
+        );
+        git(
+            &project,
+            &["worktree", "add", "-q", "--detach", other.to_str().unwrap()],
+        );
+
+        let agents = Agents::default();
+        agents
+            .register("r1", project.clone(), options(), None, false, true)
+            .unwrap();
+        assert!(agents.set_dir("r1", None).is_ok());
+        assert!(
+            agents
+                .set_dir("r1", Some(review.clone()))
+                .unwrap()
+                .is_some()
+        );
+        assert!(agents.set_dir("r1", Some(other.clone())).is_err());
+        assert!(agents.set_dir("r1", Some(project.clone())).is_err());
+        assert!(agents.set_dir("r1", None).is_err());
+        agents
+            .register("r1", project.clone(), options(), None, false, false)
+            .unwrap();
+        assert!(agents.isolated("r1"));
+        {
+            let list = agents.list.lock().unwrap();
+            assert_eq!(list["r1"].dir.as_deref(), Some(review.as_path()));
+            assert!(list["r1"].isolated_in(&project));
+            assert!(list["r1"].isolated_in(&other));
+        }
+
+        agents
+            .register("w1", project.clone(), options(), None, false, false)
+            .unwrap();
+        assert!(agents.set_dir("w1", Some(other.clone())).unwrap().is_some());
+        assert!(
+            agents
+                .set_dir("w1", Some(review.clone()))
+                .unwrap()
+                .is_some()
+        );
+        assert!(agents.set_dir("w1", None).is_ok());
+        {
+            let list = agents.list.lock().unwrap();
+            assert!(!list["w1"].isolated_in(&project));
+            assert!(!list["w1"].isolated_in(&other));
+            assert!(list["w1"].isolated_in(&review));
+        }
+
+        assert!(reviews_branch(&review));
+        assert!(!reviews_branch(&other));
+        let detached = crate::projects::branch(&review).unwrap();
+        assert!(detached.len() == 7 && detached.chars().all(|c| c.is_ascii_hexdigit()));
+        assert!(was_review(&review));
+        assert!(was_review(&root.join("project-8")));
+        assert!(!was_review(&other));
+        assert!(!was_review(&root.join("project-7/sub/../../../x")));
+        let _ = std::fs::remove_dir_all(&tmp);
+        let _ = std::fs::remove_dir_all(root);
     }
 }
