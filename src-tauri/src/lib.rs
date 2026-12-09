@@ -1924,10 +1924,10 @@ fn runs_when_opened(path: &Path) -> bool {
 
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
-fn create_agent(
+async fn create_agent(
     app: AppHandle,
-    agents: State<Agents>,
-    settings: State<Settings>,
+    agents: State<'_, Agents>,
+    settings: State<'_, Settings>,
     id: String,
     project: PathBuf,
     options: claude::Options,
@@ -1952,8 +1952,8 @@ fn create_agent(
 
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
-fn restore_agent(
-    agents: State<Agents>,
+async fn restore_agent(
+    agents: State<'_, Agents>,
     id: String,
     project: PathBuf,
     options: claude::Options,
@@ -1961,13 +1961,22 @@ fn restore_agent(
     fork: bool,
     at: Option<String>,
     dir: Option<PathBuf>,
-) -> Result<(), String> {
+) -> Result<Option<PathBuf>, String> {
     agents.register(&id, project, options, session_id, fork)?;
-    agents.set_dir(&id, dir.filter(|d| d.join(".git").exists()))?;
-    match at {
-        Some(at) => agents.fork_at(&id, &at),
-        None => Ok(()),
+    let kept = match dir {
+        Some(d) if d.join(".git").exists() => match agents.set_dir(&id, Some(d.clone())) {
+            Ok(real) => real.and(Some(d)),
+            Err(_) => agents.set_dir(&id, None)?,
+        },
+        missing => {
+            agents.set_dir(&id, None)?;
+            missing
+        }
+    };
+    if let Some(at) = at {
+        agents.fork_at(&id, &at)?;
     }
+    Ok(kept)
 }
 
 #[tauri::command]
@@ -1986,8 +1995,17 @@ fn set_agent_tools(agents: State<Agents>, id: String, tools: Vec<String>) -> Res
 }
 
 #[tauri::command]
-fn set_workdir(agents: State<Agents>, id: String, dir: Option<PathBuf>) -> Result<(), String> {
+async fn set_workdir(
+    agents: State<'_, Agents>,
+    id: String,
+    dir: Option<PathBuf>,
+) -> Result<Option<PathBuf>, String> {
     agents.set_dir(&id, dir)
+}
+
+#[tauri::command]
+async fn project_worktree(project: PathBuf, dir: PathBuf) -> Result<Option<PathBuf>, String> {
+    git::worktree_of(&project, &dir)
 }
 
 #[tauri::command]
@@ -3433,6 +3451,7 @@ pub fn run() {
             link_preview,
             git_branch,
             set_workdir,
+            project_worktree,
             agent_ids,
             load_agent,
             list_projects,

@@ -216,6 +216,12 @@ type Json = Record<string, any>
 
 export const workdir = (agent: Agent) => agent.worktree?.path ?? agent.project
 
+export function movedWorktree(agent: Agent, from: string | undefined) {
+  if (!agent.allowEdits || !from || !agent.worktree || agent.worktree.path === from) return
+  agent.allowEdits = false
+  agent.entries.push({ kind: 'decision', at: Date.now(), tone: 'bad', title: t('agent.editsAskAgain'), detail: agent.worktree.path })
+}
+
 export const created = (agent: Agent) => (agent.stored ? agent.stored.created : agent.entries.find((e) => 'at' in e)?.at) ?? 0
 
 export const blank = (agent: Agent) => !agent.entries.length && !agent.stored?.count

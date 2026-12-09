@@ -14,6 +14,8 @@ export default {
   alwaysEdit: '{agent} modifiera les fichiers de son dossier sans demander, sauf .git, .claude et .mcp.json, jusqu’à ce que vous le retiriez dans ses options ou que Squadron redémarre. Les commandes Bash demanderont toujours l’autorisation.',
   editsAllowed: 'Modifie les fichiers de son dossier sans demander',
   askEditsAgain: 'Redemander',
+  worktreeRefused: '{path} n’est ni le projet {project} ni l’un de ses worktrees git (git worktree list). Créez le worktree depuis le projet avec git worktree add, puis rappelez set_worktree.',
+  editsAskAgain: 'Les modifications redemandent l’autorisation dans cet autre worktree',
   alwaysBash: 'Autorise {rule} dans {project}, pour tous ses agents.',
   alwaysBashOthers: {
     one: 'Autorise {rule} dans {project}, pour tous ses agents, y compris l’autre sous-agent en cours. Il pourrait demander la même chose.',

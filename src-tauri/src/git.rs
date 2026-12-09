@@ -1,5 +1,5 @@
 use serde::Serialize;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
@@ -609,6 +609,49 @@ pub fn drop_merged_worktree(dir: &Path, branch: &str, head: &str) -> Result<(), 
     Ok(())
 }
 
+pub fn worktree_of(project: &Path, dir: &Path) -> Result<Option<PathBuf>, String> {
+    let refused = || {
+        format!(
+            "{} is neither the project nor one of its git worktrees.",
+            dir.display()
+        )
+    };
+    if !dir.is_absolute() {
+        return Err(refused());
+    }
+    let real = dir.canonicalize().map_err(|_| refused())?;
+    let home = project.canonicalize().map_err(|e| e.to_string())?;
+    if real == home {
+        return Ok(None);
+    }
+    if !real.join(".git").exists() {
+        return Err(format!("{} is not a git checkout.", dir.display()));
+    }
+    let listed = |at: &Path| -> Vec<PathBuf> {
+        run(git(at).args(["worktree", "list", "--porcelain"]))
+            .unwrap_or_default()
+            .lines()
+            .filter_map(|l| l.strip_prefix("worktree "))
+            .filter_map(|p| Path::new(p).canonicalize().ok())
+            .collect()
+    };
+    let inside = if run(git(&home).args(["rev-parse", "--git-dir"])).is_ok() {
+        listed(&home).contains(&real)
+    } else {
+        let own = listed(&real);
+        own.contains(&real) && own.first().is_some_and(|main| main.starts_with(&home))
+    };
+    if !inside {
+        return Err(refused());
+    }
+    // canonicalize adds \\?\ on Windows, which the paths Claude Code reports never have.
+    let shown = real
+        .to_string_lossy()
+        .trim_start_matches(r"\\?\")
+        .to_string();
+    Ok(Some(PathBuf::from(shown)))
+}
+
 pub fn restore_review_checkout(project: &Path, into: &Path, head: &str) -> Result<(), String> {
     if into.join(".git").exists() {
         return Ok(());
@@ -888,6 +931,77 @@ mod tests {
         assert_eq!(paths(&tree), ["a.txt", "b.txt"]);
         assert!(paths(&main).is_empty());
         assert_eq!(crate::projects::branch(&tree).as_deref(), Some("ia/T70"));
+    }
+
+    #[test]
+    fn accepts_only_the_project_and_its_own_worktrees() {
+        let root = std::env::temp_dir().join(format!("squadron-own-wt-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let sh = |dir: &Path, args: &[&str]| run(git(dir).args(args)).unwrap();
+        let repo = |dir: &Path| {
+            fs::create_dir_all(dir.join("sub")).unwrap();
+            sh(dir, &["init", "-q"]);
+            fs::write(dir.join("sub/a.txt"), "a").unwrap();
+            sh(dir, &["add", "-A"]);
+            sh(
+                dir,
+                &[
+                    "-c",
+                    "user.name=t",
+                    "-c",
+                    "user.email=t@t",
+                    "-c",
+                    "commit.gpgsign=false",
+                    "commit",
+                    "-qnm",
+                    "init",
+                ],
+            );
+        };
+        let main = root.join("main");
+        let tree = root.join("elsewhere/tree");
+        let foreign = root.join("foreign");
+        let multi = root.join("multi");
+        let nested = multi.join("a");
+        let nested_tree = root.join("nested-tree");
+        repo(&main);
+        repo(&foreign);
+        repo(&nested);
+        fs::create_dir_all(root.join("elsewhere")).unwrap();
+        sh(&main, &["worktree", "add", "-q", tree.to_str().unwrap()]);
+        sh(
+            &nested,
+            &["worktree", "add", "-q", nested_tree.to_str().unwrap()],
+        );
+        std::os::unix::fs::symlink(&tree, root.join("link")).unwrap();
+        let real = tree.canonicalize().unwrap();
+
+        assert_eq!(worktree_of(&main, &tree), Ok(Some(real.clone())));
+        assert_eq!(
+            worktree_of(&main, &root.join("link")),
+            Ok(Some(real.clone()))
+        );
+        assert_eq!(
+            worktree_of(&main, &main.join("../elsewhere/tree/")),
+            Ok(Some(real.clone()))
+        );
+        assert_eq!(worktree_of(&main.join("sub"), &tree), Ok(Some(real)));
+        assert_eq!(worktree_of(&main, &main), Ok(None));
+        assert_eq!(worktree_of(&main, &main.join("sub/..")), Ok(None));
+        assert!(worktree_of(&main, &foreign).is_err());
+        assert!(worktree_of(&main, &main.join("sub")).is_err());
+        assert!(worktree_of(&main, Path::new("elsewhere/tree")).is_err());
+        assert!(worktree_of(&main, &root.join("missing")).is_err());
+        assert_eq!(worktree_of(&main.join("sub"), &main.join("sub/")), Ok(None));
+        assert_eq!(
+            worktree_of(&main.join("sub"), &main.join("sub/../sub")),
+            Ok(None)
+        );
+        assert_eq!(worktree_of(&multi, &multi), Ok(None));
+        assert!(worktree_of(&multi, &nested_tree).is_ok_and(|d| d.is_some()));
+        assert!(worktree_of(&multi, &foreign).is_err());
+        assert!(worktree_of(&main, &nested_tree).is_err());
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
