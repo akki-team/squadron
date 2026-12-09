@@ -1,7 +1,7 @@
 <script lang="ts">
   import Icon from './Icon.svelte'
   import PersonaChip from './PersonaChip.svelte'
-  import { starts } from './asking.svelte'
+  import { SETTLE_MS, starts } from './asking.svelte'
   import { effortLabel, modelLabel } from './format'
   import { t } from './i18n/index.svelte'
 
@@ -17,12 +17,20 @@
   const modeHint = $derived(current && t(MODES[current.mode][1]))
   const risky = $derived(current?.mode === 'acceptEdits' || current?.mode === 'auto')
   let dialog = $state<HTMLDialogElement>()
+  let refuse = $state<HTMLButtonElement>()
+  let ready = false
 
   $effect(() => {
-    if (current && dialog && !dialog.open) dialog.showModal()
+    if (!current || !dialog) return
+    if (!dialog.open) dialog.showModal()
+    refuse?.focus()
+    ready = false
+    const timer = setTimeout(() => (ready = true), SETTLE_MS)
+    return () => clearTimeout(timer)
   })
 
   function answer(yes: boolean) {
+    if (yes && !ready) return
     const done = starts.shift()
     if (!starts.length) dialog?.close()
     done?.answer(yes)
@@ -66,9 +74,8 @@
       </div>
       <div class="foot">
         <span class="keys">{t('shell.pilotStartKeys')}</span>
-        <button type="button" class="btn btn-secondary" onclick={() => answer(false)}>{t('shell.pilotStartRefuse')}</button>
-        <!-- svelte-ignore a11y_autofocus -->
-        <button type="submit" class="btn btn-primary" autofocus>{t('shell.pilotStartOk')}</button>
+        <button bind:this={refuse} type="button" class="btn btn-secondary" onclick={() => answer(false)}>{t('shell.pilotStartRefuse')}</button>
+        <button type="submit" class="btn btn-primary">{t('shell.pilotStartOk')}</button>
       </div>
     </form>
   </dialog>
