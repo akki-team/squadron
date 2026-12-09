@@ -105,6 +105,25 @@ pub struct Group {
     pub name: String,
     #[serde(default)]
     pub parent: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub color: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub icon: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub image: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub tab: bool,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub label: String,
+}
+
+#[derive(Default, Deserialize)]
+pub struct Look {
+    pub color: Option<String>,
+    pub icon: Option<String>,
+    pub image: Option<String>,
+    pub tab: Option<bool>,
+    pub label: Option<String>,
 }
 
 pub fn load_groups(file: &Path) -> Vec<Group> {
@@ -167,6 +186,7 @@ pub fn add_group(
         id,
         name: name.into(),
         parent,
+        ..Group::default()
     });
     Ok(())
 }
@@ -195,6 +215,35 @@ pub fn edit_group(
     }
     if let Some(parent) = parent {
         group.parent = parent;
+    }
+    Ok(())
+}
+
+pub fn restyle_group(groups: &mut [Group], id: &str, look: Look) -> Result<(), String> {
+    let group = groups
+        .iter_mut()
+        .find(|g| g.id == id)
+        .ok_or("Unknown group.")?;
+    if let Some(label) = look.label {
+        if !["", "top", "low"].contains(&label.as_str()) {
+            return Err("Unknown label.".into());
+        }
+        group.label = label;
+    }
+    if let Some(image) = look.image {
+        if !image.is_empty() && !image.starts_with("data:image/") {
+            return Err("The image must be a data URL.".into());
+        }
+        group.image = image;
+    }
+    if let Some(color) = look.color {
+        group.color = color;
+    }
+    if let Some(icon) = look.icon {
+        group.icon = icon;
+    }
+    if let Some(tab) = look.tab {
+        group.tab = tab;
     }
     Ok(())
 }
@@ -617,7 +666,40 @@ mod tests {
             id: id.into(),
             name: id.into(),
             parent: parent.into(),
+            ..Group::default()
         }
+    }
+
+    #[test]
+    fn restyles_a_group_and_keeps_old_files_readable() {
+        let mut groups: Vec<Group> =
+            serde_json::from_str(r#"[{"id":"a","name":"A","parent":""}]"#).unwrap();
+        assert!(!groups[0].tab && groups[0].color.is_empty());
+        let look = Look {
+            color: Some("#4ADE80".into()),
+            icon: Some("cart".into()),
+            tab: Some(true),
+            label: Some("top".into()),
+            ..Look::default()
+        };
+        restyle_group(&mut groups, "a", look).unwrap();
+        assert_eq!(groups[0].color, "#4ADE80");
+        assert!(groups[0].tab);
+        let bad = Look {
+            label: Some("middle".into()),
+            ..Look::default()
+        };
+        assert!(restyle_group(&mut groups, "a", bad).is_err());
+        let remote = Look {
+            image: Some("https://x/y.png".into()),
+            ..Look::default()
+        };
+        assert!(restyle_group(&mut groups, "a", remote).is_err());
+        assert!(
+            !serde_json::to_string(&group("b", ""))
+                .unwrap()
+                .contains("color")
+        );
     }
 
     #[test]

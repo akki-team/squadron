@@ -30,7 +30,9 @@ export type Project = {
   branch: string | null
 }
 
-export type Group = { id: string; name: string; parent: string }
+export type Group = { id: string; name: string; parent: string; color?: string; icon?: string; image?: string; tab?: boolean; label?: '' | 'top' | 'low' }
+
+export type Look = Partial<Pick<Group, 'color' | 'icon' | 'image' | 'tab' | 'label'>>
 
 type Tree = { groups: Group[]; projects: Project[] }
 
@@ -80,6 +82,10 @@ export async function addGroup(name: string, parent = '') {
 
 export async function editGroup(id: string, changes: { name?: string; parent?: string }) {
   setTree(await invoke<Tree>('edit_group', { id, name: changes.name ?? null, parent: changes.parent ?? null }))
+}
+
+export async function restyleGroup(id: string, look: Look) {
+  setTree(await invoke<Tree>('restyle_group', { id, look }))
 }
 
 export async function orderGroups(ids: string[]) {

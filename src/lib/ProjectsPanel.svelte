@@ -4,7 +4,10 @@
   import { failed, ofProject, waiting } from './agents.svelte'
   import { contained, groupOf, parentOf, rollup, rows, tabClosed, within, type Row, type Stat } from './groups'
   import { foldGroup, layout, MIN_PROJECTS, resizeProjects } from './layout.svelte'
-  import { addGroup, editGroup, editProject, moveProjects, orderGroups, orderProjects, projects, removeGroup, type Project } from './projects.svelte'
+  import { addGroup, editGroup, editProject, moveProjects, orderGroups, orderProjects, projects, removeGroup, restyleGroup, type Project } from './projects.svelte'
+  import { flaggedAbove } from './grouptabs'
+  import GroupLook from './GroupLook.svelte'
+  import GroupTile from './GroupTile.svelte'
   import { hint, holds, settings } from './settings.svelte'
   import StatusIcon from './StatusIcon.svelte'
   import { tucked } from './stream'
@@ -21,6 +24,7 @@
   let draft = $state('')
   let error = $state('')
   let menu = $state<{ x: number; y: number; row: Row | null } | null>(null)
+  let styling = $state<{ id: string; x: number; y: number } | null>(null)
   let drag = $state<{ x: number; y: number; ids: string[]; group: boolean; label: string; color: string } | null>(null)
   let over = $state<string | null>(null)
   let slot = $state<{ path: string; after: boolean } | null>(null)
@@ -175,7 +179,7 @@
   function context(event: MouseEvent, row: Row | null) {
     event.preventDefault()
     event.stopPropagation()
-    menu = { x: Math.min(event.clientX, window.innerWidth - 240), y: Math.min(event.clientY, window.innerHeight - 320), row }
+    menu = { x: Math.min(event.clientX, window.innerWidth - 280), y: Math.min(event.clientY, window.innerHeight - 320), row }
   }
 
   const siblings = (parent: string) => projects.groups.filter((g) => parentOf(projects.groups, g) === parent)
@@ -343,6 +347,7 @@
   function outside(event: PointerEvent) {
     const target = event.target as HTMLElement
     if (menu && !target.closest('.menu')) menu = null
+    if (styling && !target.closest('.look')) styling = null
     if (!panel.contains(target) && !target.closest('[data-projects-toggle], .menu')) ui.projects = false
   }
 </script>
@@ -376,6 +381,11 @@
   />
 {/snippet}
 
+{#snippet logo(id: string, size: number)}
+  {@const group = projects.groups.find((g) => g.id === id)}
+  {#if group && (group.image || group.icon || group.color)}<GroupTile {group} {size} />{/if}
+{/snippet}
+
 {#snippet line(row: Row, depth: number)}
   {#if row.kind === 'group'}
     {#if editing === row.id}
@@ -399,6 +409,7 @@
           oncontextmenu={(e) => context(e, row)}
         >
           {@render chevron(!row.folded)}
+          {@render logo(row.id, 16)}
           <span class="nm">{row.name}</span>
           <span class="n">{count(row.id)}</span>
           {@render tail(row.folded || searching ? sum : { working: sum.working, waiting: 0, failed: 0 })}
@@ -494,6 +505,7 @@
                 oncontextmenu={(e) => context(e, head)}
               >
                 {@render chevron(!head.folded)}
+                {@render logo(head.id, 18)}
                 <span class="nm">{head.name}</span>
                 <span class="n">{count(head.id)}</span>
                 {@render tail(inside(head.id))}
@@ -549,10 +561,12 @@
   </div>
 {/if}
 
+{#if styling}<GroupLook {...styling} />{/if}
+
 {#if menu}
   {@const row = menu?.row ?? null}
   {@const paths = targets(row)}
-  <div class="menu" role="menu" style:left="{menu.x}px" style:top="{menu.y}px">
+  <div class="menu" class:wide={row?.kind === 'group'} role="menu" style:left="{menu.x}px" style:top="{menu.y}px">
     {#if row?.kind === 'project'}
       <button role="menuitem" onclick={() => pin(paths)}>
         <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 6 4 4H6l4-4zM12 14v6" /></svg>
@@ -587,9 +601,21 @@
         <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" /></svg>
         {t('shell.groupRename')}
       </button>
-      <span class="rule" aria-hidden="true"></span>
       {@const group = projects.groups.find((g) => g.id === row.id)}
       {@const kin = group ? siblings(parentOf(projects.groups, group)) : []}
+      {@const above = flaggedAbove(projects.groups, row.id)}
+      <button role="menuitem" onclick={() => ((styling = { id: row.id, x: Math.max(8, Math.min(panel.getBoundingClientRect().right + 8, window.innerWidth - 384)), y: Math.max(8, Math.min(menu!.y, window.innerHeight - 440)) }), (menu = null))}>
+        <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0 0 18c1.1 0 1.6-.9 1.2-1.9-.5-1.1.2-2.1 1.4-2.1H17a4 4 0 0 0 4-4c0-5.5-4-10-9-10z" /><circle cx="7.5" cy="11.5" r="1" /><circle cx="10.5" cy="7.5" r="1" /><circle cx="15.5" cy="8.5" r="1" /></svg>
+        {t('shell.groupLook')}
+      </button>
+      <label class="toggle" class:off={!!above} title={above ? t('shell.groupInTabBarWithHint', { name: above.name }) : undefined}>
+        <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M3 11h18M8 7V4h8v3" /></svg>
+        <span class="lbl"
+          >{t('shell.groupInTabBar')}<small>{above ? t('shell.groupInTabBarWith', { name: above.name }) : group?.tab ? t('shell.groupInTabBarOn') : t('shell.groupInTabBarOff')}</small></span
+        >
+        <input class="switch" type="checkbox" role="switch" checked={!!above || !!group?.tab} disabled={!!above} onchange={(e) => act(() => restyleGroup(row.id, { tab: e.currentTarget.checked }))} />
+      </label>
+      <span class="rule" aria-hidden="true"></span>
       <button role="menuitem" disabled={!group || kin[0] === group} onclick={() => step(row.id, -1)}>
         <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" /></svg>
         {t('shell.groupMoveUp')}
@@ -1218,5 +1244,89 @@
     height: 1px;
     margin: 4px -6px;
     background: var(--border-strong);
+  }
+
+  .menu.wide {
+    width: 272px;
+  }
+
+  .toggle {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 10px;
+    border-radius: 4px;
+    color: var(--text-2);
+    cursor: pointer;
+  }
+
+  .toggle:hover {
+    background: var(--menu-hover);
+    color: var(--text-strong);
+  }
+
+  .toggle.off {
+    cursor: default;
+    opacity: 0.6;
+  }
+
+  .toggle.off:hover {
+    background: none;
+  }
+
+  .lbl {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .lbl small {
+    font-size: 11.5px;
+    color: var(--text-dim);
+  }
+
+  .switch {
+    appearance: none;
+    flex: none;
+    position: relative;
+    width: 32px;
+    height: 18px;
+    margin: 0;
+    border-radius: 999px;
+    background: var(--surface-5);
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+
+  .switch::before {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--text-dim);
+    transition: transform 0.15s;
+  }
+
+  .switch:checked {
+    background: var(--accent);
+  }
+
+  .switch:checked::before {
+    transform: translateX(14px);
+    background: var(--ink);
+  }
+
+  .switch:disabled {
+    cursor: default;
+  }
+
+  .switch:focus-visible {
+    outline: 2px solid var(--accent-soft);
+    outline-offset: 2px;
   }
 </style>

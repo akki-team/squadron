@@ -155,6 +155,15 @@ fn edit_group(
 }
 
 #[tauri::command]
+fn restyle_group(
+    projects: State<Projects>,
+    id: String,
+    look: projects::Look,
+) -> Result<Tree, String> {
+    projects.arrange(|groups, _| projects::restyle_group(groups, &id, look))
+}
+
+#[tauri::command]
 fn remove_group(projects: State<Projects>, id: String) -> Result<Tree, String> {
     projects.arrange(|groups, list| projects::dissolve(groups, list, &id))
 }
@@ -3458,6 +3467,7 @@ pub fn run() {
             list_groups,
             add_group,
             edit_group,
+            restyle_group,
             remove_group,
             move_projects,
             inspect_folder,
