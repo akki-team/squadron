@@ -41,6 +41,7 @@ import {
   flaggedWorktree,
   GOAL_RELAUNCHES,
   holding,
+  movedWorktree,
   created,
   newAgent,
   notice,
@@ -215,10 +216,12 @@ listen<{ id: string; line: string }>('agent-line', ({ payload }) => {
   if (next?.path !== previous?.path) {
     if (!next) invoke('set_workdir', { id: agent.id, dir: null }).catch(() => {})
     else
-      invoke<string | null>('git_branch', { path: next.path })
-        .then((branch) => {
-          if (!next.branch) next.branch = branch ?? ''
-          return invoke('set_workdir', { id: agent.id, dir: next.path })
+      invoke<string | null>('set_workdir', { id: agent.id, dir: next.path })
+        .then(async (dir) => {
+          if (agent.worktree !== next) return
+          if (!dir) return void (agent.worktree = null)
+          if (!next.branch) next.branch = (await invoke<string | null>('git_branch', { path: next.path }).catch(() => null)) ?? ''
+          movedWorktree(agent, previous?.path)
         })
         .catch(() => {
           if (agent.worktree !== next) return
@@ -495,7 +498,7 @@ async function adopt({ link, ...data }: Agent & { link?: Chip }) {
   agents.list.push(agent)
   const moved = find(agent.id)!
   if (moved.artifacts?.length) migrate(moved).then(() => persist(moved))
-  await invoke('restore_agent', {
+  await invoke<string | null>('restore_agent', {
     id: agent.id,
     project: agent.project,
     options: agent.options,
@@ -503,7 +506,14 @@ async function adopt({ link, ...data }: Agent & { link?: Chip }) {
     fork: !!agent.forkOf,
     at: agent.forkOf ? agent.forkAt : null,
     dir: agent.worktree?.path ?? null,
-  }).catch((e) => fail(find(agent.id)!, String(e)))
+  })
+    .then((kept) => {
+      if (moved.worktree && !kept) {
+        moved.worktree = null
+        persist(moved)
+      }
+    })
+    .catch((e) => fail(find(agent.id)!, String(e)))
   if (agent.onDemand?.length) await invoke('set_agent_servers', { id: agent.id, names: agent.onDemand }).catch(() => {})
   if (agent.enabledTools?.length) await invoke('set_agent_tools', { id: agent.id, tools: agent.enabledTools }).catch(() => {})
   if (wanted) ensureLoaded(moved).finally(() => remote(agent.id, true))
@@ -1174,7 +1184,7 @@ export async function fork(id: string, upTo?: number) {
   try {
     if (resumes) await invoke('fork_agent', { id: agent.id, from: id, project: agent.project, options: agent.options, at: point.at })
     else await invoke('restore_agent', { id: agent.id, project: agent.project, options: agent.options, sessionId: null, fork: false, at: null, dir: null })
-    if (agent.worktree) await invoke('set_workdir', { id: agent.id, dir: agent.worktree.path })
+    if (agent.worktree && !(await invoke<string | null>('set_workdir', { id: agent.id, dir: agent.worktree.path }).catch(() => null))) agent.worktree = null
     if (agent.onDemand?.length) await invoke('set_agent_servers', { id: agent.id, names: agent.onDemand })
     if (agent.enabledTools?.length) await invoke('set_agent_tools', { id: agent.id, tools: agent.enabledTools })
   } catch (e) {

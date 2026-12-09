@@ -15,7 +15,7 @@ import { defaultsFor, editProject, inspect, projects, set, setCards, type Projec
 import { saveSettings, settings } from './settings.svelte'
 import { SLOTS, type Slot } from './slots'
 import { inRound, judge, lookUpAll, lookUpLists, openPull, pullOf, REVIEW_PROMPT, reviewPrompt, reviews, threadRoots, type Pull, type Remark } from './pulls.svelte'
-import { workdir, type Agent, type Options } from './stream'
+import { movedWorktree, workdir, type Agent, type Options } from './stream'
 import { english, t } from './i18n/index.svelte'
 import { PANEL_MAX_HTML, panelHeight } from './infopanel'
 import { ARTIFACT_MAX, ARTIFACT_KINDS, DOC_LINK, freeId, SLIDES, type ArtifactInfo } from './artifacts'
@@ -132,7 +132,12 @@ const tools: Record<string, (caller: Agent, args: Record<string, any>) => unknow
     }
     const name = String(args.name ?? '').trim() || card?.title || ''
     const goal = String(args.done_when ?? '').trim() || card?.goal || ''
-    const dir = String(args.worktree ?? '').trim().replace(/\/+$/, '')
+    const asked = String(args.worktree ?? '').trim()
+    const dir = asked
+      ? await invoke<string | null>('project_worktree', { project: project.path, dir: asked }).catch(() => {
+          throw new Error(english('agent.worktreeRefused', { path: asked, project: project.path }))
+        })
+      : null
     const home = projects.list.find((p) => p.path === caller.project)!
     if (
       !(await askStart({
@@ -151,9 +156,6 @@ const tools: Record<string, (caller: Agent, args: Record<string, any>) => unknow
       }))
     )
       throw new Error('The user refused to start this agent.')
-    if (dir) await invoke('git_branch', { path: dir }).catch(() => {
-      throw new Error(`${dir} is not a git checkout.`)
-    })
     const id = await create(project.path, name, options, text, { from: { by: caller.name, id: caller.id }, goal, dir: dir || undefined })
     if (card) await setCards(project.path, project.cards.map((c) => (c.id === card.id ? { ...c, agent: id, column: 'progress' } : c)))
     const until = goal ? ` It works until this goal is met: ${goal}${options.mode === 'plan' ? ' (once the user approves its plan)' : ''}.` : ''
@@ -211,18 +213,19 @@ const tools: Record<string, (caller: Agent, args: Record<string, any>) => unknow
     if (!target) throw new Error(`No agent with id ${args.agent}. Call overview to list them.`)
     projectFor(caller, target.project)
     const who = target === caller ? 'you work' : `${target.name} works`
-    const path = String(args.path ?? '').trim().replace(/\/+$/, '')
-    if (!path || path === target.project) {
+    const path = String(args.path ?? '').trim()
+    const dir = await invoke<string | null>('set_workdir', { id: target.id, dir: path || null }).catch(() => {
+      throw new Error(english('agent.worktreeRefused', { path, project: target.project }))
+    })
+    if (!dir) {
       target.worktree = null
-      await invoke('set_workdir', { id: target.id, dir: null })
       persist(target)
       return `Squadron shows that ${who} in the main checkout again.`
     }
-    const branch = await invoke<string | null>('git_branch', { path }).catch(() => {
-      throw new Error(`${path} is not a git checkout.`)
-    })
-    target.worktree = { path, branch: branch ?? '' }
-    await invoke('set_workdir', { id: target.id, dir: path })
+    const branch = await invoke<string | null>('git_branch', { path: dir }).catch(() => null)
+    const from = target.worktree?.path
+    target.worktree = { path: dir, branch: branch ?? '' }
+    movedWorktree(target, from)
     persist(target)
     return `Squadron now shows that ${who} in the worktree ${path}${branch ? ` on ${branch}` : ''}, and starts ${target === caller ? 'you' : 'it'} there next time.`
   },

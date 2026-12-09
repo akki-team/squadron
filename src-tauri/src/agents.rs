@@ -152,15 +152,22 @@ impl Agents {
         Ok(())
     }
 
-    pub fn set_dir(&self, id: &str, dir: Option<PathBuf>) -> Result<(), String> {
-        if let Some(dir) = &dir
-            && (!dir.is_absolute() || !dir.join(".git").exists())
-        {
-            return Err(format!("{} is not a git checkout.", dir.display()));
-        }
+    pub fn set_dir(&self, id: &str, dir: Option<PathBuf>) -> Result<Option<PathBuf>, String> {
+        let project = self
+            .list
+            .lock()
+            .unwrap()
+            .get(id)
+            .ok_or("Unknown agent.")?
+            .project
+            .clone();
+        let real = match &dir {
+            Some(d) => crate::git::worktree_of(&project, d)?,
+            None => None,
+        };
         let mut list = self.list.lock().unwrap();
-        list.get_mut(id).ok_or("Unknown agent.")?.dir = dir;
-        Ok(())
+        list.get_mut(id).ok_or("Unknown agent.")?.dir = real.as_ref().and(dir);
+        Ok(real)
     }
 
     pub fn rehome(&self, from: &Path, to: &Path) {
@@ -811,7 +818,8 @@ mod tests {
                 .set_dir("a1", Some(PathBuf::from("relative/wt")))
                 .is_err()
         );
-        assert!(agents.set_dir("a1", Some(PathBuf::from("/tmp"))).is_err());
+        assert_eq!(agents.set_dir("a1", Some(PathBuf::from("/tmp/"))), Ok(None));
+        assert!(agents.set_dir("a1", Some(PathBuf::from("/"))).is_err());
         assert!(agents.set_dir("a1", None).is_ok());
         assert!(agents.new_worktree("a1", "--tmux").is_err());
         assert!(agents.new_worktree("a1", "a b").is_err());
