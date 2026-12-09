@@ -20,5 +20,6 @@ import dictation from './dictation'
 import notify from './notify'
 import tour from './tour'
 import loading from './loading'
+import trouble from './trouble'
 
-export default { common, format, settings, board, browser, review, runs, agent, conversation, persona, shell, spotlight, claudeKeys, extensions, plugins, usage, mcp, notify, tour, dictation, loading } satisfies Catalog
+export default { common, format, settings, board, browser, review, runs, agent, conversation, persona, shell, spotlight, claudeKeys, extensions, plugins, usage, mcp, notify, tour, dictation, loading, trouble } satisfies Catalog

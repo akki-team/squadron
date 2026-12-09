@@ -26,8 +26,9 @@ export type SettingsTab =
   | `ext:${string}`
   | 'about'
   | 'quickstart'
+  | 'troubleshooting'
 
-const TABS = ['projects', 'agents', 'claude', 'dictation', 'plugins', 'mcp', 'hosting', 'preferences', 'theme', 'notifications', 'shortcuts', 'layout', 'discover', 'about', 'quickstart']
+const TABS = ['projects', 'agents', 'claude', 'dictation', 'plugins', 'mcp', 'hosting', 'preferences', 'theme', 'notifications', 'shortcuts', 'layout', 'discover', 'about', 'quickstart', 'troubleshooting']
 
 export const rememberSettingsTab = (tab: SettingsTab) => TABS.includes(tab) && localStorage.setItem('squadron.settings-tab', tab)
 
