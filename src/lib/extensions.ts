@@ -1,6 +1,7 @@
 import { CORAL } from './themes'
 import type { Key, Locale, Params } from './i18n/index.svelte'
 import { ACTIONS, native, type Action } from './shortcuts'
+import { INVISIBLE } from './invisible'
 import type { Slot } from './slots'
 
 export type Text = { en: string } & Partial<Record<Locale, string>>
@@ -131,8 +132,6 @@ const COLOR = /^(#[0-9a-f]{3,8}|(rgb|rgba|hsl|hsla)\([\d.,%\s/]+\))$/i
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 const isText = (v: unknown): v is Text => isObject(v) && typeof v.en === 'string' && !!v.en.trim() && Object.values(v).every((s) => typeof s === 'string')
-
-const INVISIBLE = /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\u{e0000}-\u{e007f}]/u
 
 const isName = (v: unknown): v is Text => isText(v) && Object.values(v).every((s) => !INVISIBLE.test(s))
 

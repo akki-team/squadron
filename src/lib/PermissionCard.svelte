@@ -4,11 +4,14 @@
   import { allow, deny, toolLabel } from './agents.svelte'
   import { EDITS, type Proposal } from './diff'
   import DiffView from './DiffView.svelte'
+  import { hiddenCount } from './invisible'
+  import Marked from './Marked.svelte'
+  import ReadState from './ReadState.svelte'
   import { t } from './i18n/index.svelte'
   import Trans from './Trans.svelte'
   import { projects } from './projects.svelte'
   import { ruleFor, ruleLabel } from './rules'
-  import { argument, relative, subagentOf, type Agent, type Ask, type Subagent } from './stream'
+  import { relative, subagentOf, type Agent, type Ask, type Subagent } from './stream'
 
   let {
     agent,
@@ -19,14 +22,18 @@
   }: { agent: Agent; ask: Ask; onlog?: (sub: Subagent) => void; onpreview?: (proposal: Proposal) => void; nested?: boolean } = $props()
 
   const edit = $derived(EDITS.includes(ask.tool_name))
+  const bash = $derived(ask.tool_name === 'Bash')
+  const command = $derived(String(ask.input.command ?? ''))
+  const lines = $derived(command.split('\n'))
+  let box = $state<HTMLElement>()
+  let overflow = $state(false)
   const sub = $derived(subagentOf(agent, ask.tool_use_id))
   const others = $derived(agent.subagents.filter((s) => s.status === 'running' && s !== sub).length)
   const mcp = $derived(ask.tool_name.startsWith('mcp__'))
   const project = $derived(projects.list.find((p) => p.path === agent.project))
   const title = $derived(
-    ask.tool_name === 'Bash' ? t('agent.runCommand') : edit ? t('agent.editFile') : t('agent.useTool'),
+    bash ? t('agent.runCommand') : edit ? t('agent.editFile') : t('agent.useTool'),
   )
-  const detail = $derived(argument(agent, { name: ask.tool_name, input: ask.input }))
   const params = $derived(
     Object.entries(ask.input)
       .filter(([, v]) => v !== undefined && v !== null && v !== '')
@@ -35,7 +42,7 @@
   const always = $derived.by(() => {
     if (edit) return t('agent.alwaysEdit', { agent: agent.name })
     const rule = ruleFor(ask.tool_name, ask.input)
-    if (ask.tool_name === 'Bash') return { code: ruleLabel(rule) }
+    if (bash) return { code: ruleLabel(rule), exact: ruleLabel(rule) === command.trim() }
     if (rule.startsWith('WebFetch(domain:'))
       return t('agent.alwaysFetch', { project: project?.name ?? '', domain: rule.slice(16, -1) })
     return t('agent.alwaysTool', { project: project?.name ?? '', tool: toolLabel(ask.tool_name) })
@@ -80,7 +87,7 @@
 <section class="card" class:nested aria-label={t('agent.permissionRequest')}>
   <div class="head">
     <span class="icon" aria-hidden="true">
-      {#if ask.tool_name === 'Bash'}
+      {#if bash}
         <svg width="16" height="16" viewBox="0 0 24 24"><path d="M4 17l6-6-6-6M12 19h8" /></svg>
       {:else if edit}
         <svg width="16" height="16" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>
@@ -95,7 +102,7 @@
           {t('agent.requestedBy', { num: String(sub.num), name: sub.name })}{#if onlog}{' · '}<button class="log" onclick={() => onlog(sub)}>{t('agent.openItsLog')}</button>{/if}
         </span>
       {/if}
-      <span class="mono">{edit ? `${ask.tool_name} · ${relative(agent, ask.input.file_path)}` : ask.tool_name === 'Bash' ? `Bash · ${detail}` : toolLabel(ask.tool_name)}</span>
+      <span class="mono">{edit ? `${ask.tool_name} · ${relative(agent, ask.input.file_path)}` : bash ? `Bash · ${t('agent.lineCount', { count: lines.length })}` : toolLabel(ask.tool_name)}</span>
     </span>
     {#if edit && patch}
       <span class="mono"><span class="add">+{changes.add}</span> <span class="del">−{changes.del}</span></span>
@@ -104,19 +111,30 @@
     {/if}
   </div>
 
-  {#if ask.tool_name === 'Bash' && ask.input.description}
-    <p class="hint">{ask.input.description}</p>
+  {#if bash && ask.input.description}
+    <p class="hint">{t('shell.agentSays')} <em><Marked text={String(ask.input.description)} /></em></p>
+  {/if}
+
+  {#if bash}
+    <div class="command">
+      <small>{t('agent.exactCommand')}</small>
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <div class="lines" bind:this={box} tabindex={overflow ? 0 : undefined} role="region" aria-label={t('agent.exactCommand')}>
+        {#each lines as line, i (i)}<span class="ln">{i + 1}</span><span class="tx"><Marked text={line} /></span>{/each}
+      </div>
+    </div>
+    <ReadState {box} lines={lines.length} hidden={hiddenCount(command)} waiting bind:overflow />
   {/if}
 
   {#if edit}
     {#if patch}
       <div class="diff"><DiffView hunks={patch.hunks} limit={400} /></div>
     {/if}
-  {:else if ask.tool_name !== 'Bash'}
+  {:else if !bash}
     <dl>
       {#each params as [key, value] (key)}
         <dt>{key}</dt>
-        <dd class:mono={value.length < 120}>{value}</dd>
+        <dd class:mono={value.length < 120}><Marked text={value} /></dd>
       {/each}
     </dl>
   {/if}
@@ -137,8 +155,11 @@
   <div class="note">
     <strong>{t('common.always')}</strong>
     <span
-      >{#if typeof always === 'string'}{always}{:else}<Trans k={others ? 'agent.alwaysBashOthers' : 'agent.alwaysBash'} count={others} project={project?.name ?? ''}
-          >{#snippet rule()}<code>{always.code}</code>{/snippet}</Trans
+      >{#if typeof always === 'string'}{always}{:else if always.exact}{t(others ? 'agent.alwaysBashExactOthers' : 'agent.alwaysBashExact', { count: others, project: project?.name ?? '' })}{:else}<Trans
+          k={others ? 'agent.alwaysBashOthers' : 'agent.alwaysBash'}
+          count={others}
+          project={project?.name ?? ''}
+          >{#snippet rule()}<code><Marked text={always.code} /></code>{/snippet}</Trans
         >{/if}</span
     >
   </div>
@@ -253,6 +274,53 @@
     margin: -4px 0 0 40px;
     font-size: 12.5px;
     color: var(--wait-muted);
+  }
+
+  .hint em {
+    font-style: normal;
+    color: var(--wait-text-2);
+  }
+
+  .command {
+    padding: 10px 14px;
+    border-radius: 4px;
+    background: var(--bg-app);
+    box-shadow: inset 0 0 0 1px #4a2e29;
+  }
+
+  .command small {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+
+  .lines {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 12px;
+    max-height: min(220px, 35vh);
+    overflow: auto;
+    font: 12.5px/1.6 var(--mono);
+  }
+
+  .lines:focus-visible {
+    outline: 2px solid var(--accent-soft);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+
+  .ln {
+    text-align: right;
+    color: #918579;
+    user-select: none;
+  }
+
+  .tx {
+    min-width: 0;
+    color: var(--text-strong);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
 
   .diff {
