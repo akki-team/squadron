@@ -18,3 +18,24 @@ export function inView(node: HTMLElement, at: { x: number; y: number }) {
   place(at)
   return { update: place }
 }
+
+let opened = 0
+
+export function rightClicks(event: PointerEvent) {
+  if (event.button !== 2 || event.pointerType === 'touch') return
+  const target = event.target as Element
+  const native = () => clearTimeout(wait)
+  const wait = setTimeout(() => {
+    removeEventListener('contextmenu', native, true)
+    opened = performance.now()
+    const { clientX, clientY, screenX, screenY, ctrlKey, shiftKey, altKey, metaKey } = event
+    target.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, composed: true, view: window, button: 2, buttons: 2, clientX, clientY, screenX, screenY, ctrlKey, shiftKey, altKey, metaKey }))
+  })
+  addEventListener('contextmenu', native, { capture: true, once: true })
+}
+
+export function lateMenus(event: MouseEvent) {
+  if (!event.isTrusted || performance.now() - opened > 1000) return
+  event.preventDefault()
+  event.stopImmediatePropagation()
+}
