@@ -182,6 +182,12 @@
     menu = { x: Math.min(event.clientX, window.innerWidth - 280), y: Math.min(event.clientY, window.innerHeight - 320), row }
   }
 
+  function more(event: MouseEvent, row: Row) {
+    if (menu?.row?.kind === 'group' && row.kind === 'group' && menu.row.id === row.id) return void (menu = null)
+    const box = (event.currentTarget as HTMLElement).getBoundingClientRect()
+    menu = { x: Math.max(8, box.right - 272), y: Math.min(box.bottom + 4, window.innerHeight - 320), row }
+  }
+
   const siblings = (parent: string) => projects.groups.filter((g) => parentOf(projects.groups, g) === parent)
 
   function shifted(id: string, ref: string, after: boolean) {
@@ -346,7 +352,7 @@
 
   function outside(event: PointerEvent) {
     const target = event.target as HTMLElement
-    if (menu && !target.closest('.menu')) menu = null
+    if (menu && !target.closest('.menu, .more')) menu = null
     if (styling && !target.closest('.look')) styling = null
     if (!panel.contains(target) && !target.closest('[data-projects-toggle], .menu')) ui.projects = false
   }
@@ -414,8 +420,8 @@
           <span class="n">{count(row.id)}</span>
           {@render tail(row.folded || searching ? sum : { working: sum.working, waiting: 0, failed: 0 })}
         </button>
-        <button class="plus" aria-label={t('shell.groupNewIn')} title={t('shell.groupNewIn')} onclick={() => create(row.id)}>
-          <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+        <button class="more" aria-haspopup="menu" aria-expanded={menu?.row?.kind === 'group' && menu.row.id === row.id} aria-label={t('shell.actionsOf', { name: row.name })} title={t('shell.actionsOf', { name: row.name })} onclick={(e) => more(e, row)}>
+          <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></svg>
         </button>
       </div>
     {/if}
@@ -510,8 +516,8 @@
                 <span class="n">{count(head.id)}</span>
                 {@render tail(inside(head.id))}
               </button>
-              <button class="plus" aria-label={t('shell.groupNewIn')} title={t('shell.groupNewIn')} onclick={() => create(head.id)}>
-                <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+              <button class="more" aria-haspopup="menu" aria-expanded={menu?.row?.kind === 'group' && menu.row.id === head.id} aria-label={t('shell.actionsOf', { name: head.name })} title={t('shell.actionsOf', { name: head.name })} onclick={(e) => more(e, head)}>
+                <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></svg>
               </button>
             </div>
           {/if}
@@ -594,7 +600,7 @@
       {/if}
     {:else if row}
       <button role="menuitem" onclick={() => create(row.id)}>
-        <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
+        <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
         {t('shell.groupNewIn')}
       </button>
       <button role="menuitem" onclick={() => rename(row.id, row.name)}>
@@ -834,15 +840,14 @@
     white-space: nowrap;
   }
 
-  .plus {
+  .more {
     flex: none;
     width: 24px;
     height: 24px;
     display: grid;
     place-items: center;
     border-radius: 4px;
-    color: var(--text-dim);
-    opacity: 0;
+    color: var(--text-faint);
   }
 
   .row.g:not(.editing) {
@@ -859,15 +864,13 @@
     background: var(--surface-2);
   }
 
-  .bh:hover .plus,
-  .bh.open .plus,
-  .row.g:hover .plus,
-  .row.g.open .plus,
-  .plus:focus-visible {
-    opacity: 1;
+  .bh:hover .more,
+  .row.g:hover .more {
+    color: var(--text-dim);
   }
 
-  .plus:hover {
+  .more:hover,
+  .more[aria-expanded='true'] {
     background: var(--surface-4);
     color: var(--text-strong);
   }
