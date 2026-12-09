@@ -1,0 +1,60 @@
+<script lang="ts">
+  import type { Snippet } from 'svelte'
+  import { GROUP_ICONS, initials } from './grouptabs'
+  import type { Group } from './projects.svelte'
+
+  let { group, size = 20, children }: { group: Group; size?: number; children?: Snippet } = $props()
+</script>
+
+<span class="tile" class:plain={!group.color} class:pic={!!group.image} style:--g={group.color || null} style:--size="{size}px" aria-hidden="true">
+  {#if group.image}
+    <img src={group.image} alt="" />
+  {:else if group.icon && GROUP_ICONS[group.icon]}
+    <svg width={Math.round(size * 0.6)} height={Math.round(size * 0.6)} viewBox="0 0 24 24">{@html GROUP_ICONS[group.icon]}</svg>
+  {:else}
+    {initials(group.name)}
+  {/if}
+  {@render children?.()}
+</span>
+
+<style>
+  .tile {
+    position: relative;
+    flex: none;
+    width: var(--size);
+    height: var(--size);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--g) 24%, transparent);
+    color: color-mix(in srgb, var(--g) 75%, var(--text-strong));
+    font: 700 calc(var(--size) * 0.46) var(--mono);
+    letter-spacing: -0.02em;
+  }
+
+  .tile.plain {
+    background: var(--surface-3);
+    color: var(--text-2);
+  }
+
+  .tile.pic.plain {
+    background: transparent;
+  }
+
+  img {
+    width: 100%;
+    height: 100%;
+    padding: 2px;
+    border-radius: inherit;
+    object-fit: contain;
+  }
+
+  svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+</style>
