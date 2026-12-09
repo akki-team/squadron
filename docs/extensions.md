@@ -401,6 +401,7 @@ Pour qu'une extension parle à un service dont l'adresse dépend de l'utilisateu
   - `squadron.on(fonction)` : reçoit ce que le WASM envoie par `host::panel_post("<id>", "<json>")`.
   - Un message envoyé avant le chargement de la page se perd : la page envoie d'abord (`ready`), le WASM répond.
   - `squadron.options(fonction)` : reçoit les valeurs des options de l'extension au chargement puis à chaque changement ; `squadron.setOption(id, valeur)` en change une.
+  - `squadron.language(fonction)` : reçoit la langue de l'interface de Squadron, `en` ou `fr`, au chargement puis à chaque changement ; `squadron.lang` la donne, `null` avant le premier message. Depuis Squadron 0.86 : avant, la fonction n'est jamais appelée et la page garde `navigator.languages`.
   - Un clic sur un lien `https://` (`<a href="https://…">`, avec ou sans `target`) l'ouvre dans le navigateur du système, depuis Squadron 0.73. Les autres liens ne font rien.
 - **Thème** : Squadron pousse dans la page les variables `--bg-main`, `--surface-1` à `--surface-3`, `--border`, `--border-focus`, `--text`, `--text-strong`, `--text-muted`, `--text-dim`, `--ink`, `--accent`, `--accent-link`, `--ok-text`, `--err-text`, `--sans` et `--mono`, au chargement et à chaque changement de thème. C'est la liste garantie par l'API. `/_squadron/kit.css`, facultative, s'en sert pour le fond, le texte, les boutons (`button`, `button.primary`) et les champs.
 - **Limite** : modifier la page ne recharge pas le panneau. Il faut le fermer et le rouvrir.
@@ -711,6 +712,12 @@ An extension that calls it needs Squadron 0.77 and declares `"squadron": ">=0.77
 An extension that calls it needs Squadron 0.80 and declares `"squadron": ">=0.80.0"`; an older Squadron does not load it.
 
 - **`host::platform() -> string`**: `<os>-<arch>` of the machine Squadron runs on, from Rust's `std::env::consts` (`linux`, `macos`, `windows`; `x86_64` read `x64`, `aarch64` read `arm64`): `linux-x64`, `macos-arm64`, `windows-x64`… An extension that bundles a native program per system lists each one in `permissions.exec` (`./bin/engine-linux-x64`, `./bin/engine-windows-x64.exe`…) and runs the one of `platform()`. No permission to declare.
+
+### Interface language (API 1.31)
+
+An extension that calls it needs Squadron 0.86 and declares `"squadron": ">=0.86.0"`; an older Squadron does not load it.
+
+- **`host::lang() -> string`**: the language of Squadron's interface, `en` or `fr`, the one its pages get from `squadron.language`: the user's choice in Settings › Preferences, or the system's when they left it to the system. It changes as soon as the user changes it, so read it at each use rather than once on `started`. No permission to declare.
 
 ### Header pages and project folders (API 1.29)
 

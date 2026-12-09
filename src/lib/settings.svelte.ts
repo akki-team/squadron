@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 import { emitTo } from '@tauri-apps/api/event'
-import { setLanguage, type Language } from './i18n/index.svelte'
+import { locale, setLanguage, type Language } from './i18n/index.svelte'
 import { label, pressed, binding, combo, held, type Action } from './shortcuts'
 import type { DictationConfig } from './dictation'
 import type { Follow } from './plugins'
@@ -172,15 +172,20 @@ export const is = (event: KeyboardEvent, action: Action) => combo(event) === bin
 
 export const holds = (event: MouseEvent, action: Action) => held(event, binding(settings.keys, action))
 
+function speak() {
+  setLanguage(settings.language)
+  invoke('set_locale', { locale: locale() }).catch(() => {})
+}
+
 export async function loadSettings() {
   Object.assign(settings, await invoke<Config>('get_settings'))
-  setLanguage(settings.language)
+  speak()
 }
 
 export async function saveSettings(config: Config) {
   await invoke('set_settings', { config })
   Object.assign(settings, config)
-  setLanguage(settings.language)
+  speak()
   emitTo('board', 'settings-changed').catch(() => {})
 }
 

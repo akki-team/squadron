@@ -75,6 +75,7 @@ type Keep =
 #[derive(Clone)]
 pub struct Hooks {
     pub claude: Arc<dyn Fn() -> String + Send + Sync>,
+    pub lang: Arc<dyn Fn() -> String + Send + Sync>,
     pub accounts: AccountsOf,
     pub options: OptionsOf,
     pub kinds: KindsOf,
@@ -85,6 +86,7 @@ impl Default for Hooks {
     fn default() -> Self {
         Self {
             claude: Arc::new(|| "claude".into()),
+            lang: Arc::new(|| "en".into()),
             accounts: Arc::new(|_| Vec::new()),
             options: Arc::new(|_| json!({})),
             kinds: Arc::new(|_| Vec::new()),
@@ -1161,6 +1163,10 @@ impl squadron::api::host::Host for Host {
 
     fn platform(&mut self) -> String {
         platform(std::env::consts::OS, std::env::consts::ARCH)
+    }
+
+    fn lang(&mut self) -> String {
+        (self.hooks.lang)()
     }
 
     fn options(&mut self) -> String {

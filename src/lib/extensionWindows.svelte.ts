@@ -10,7 +10,7 @@ import { locale } from './i18n/index.svelte'
 
 export type Gesture = { focused: boolean; hovered: boolean; visible: boolean }
 
-export type WindowState = { title: string; owner: string; page: string; extension: string; panel: string; theme: Record<string, string>; options: unknown; item: string | null; here: boolean }
+export type WindowState = { title: string; owner: string; page: string; extension: string; panel: string; theme: Record<string, string>; lang: string; options: unknown; item: string | null; here: boolean }
 
 type FromWindow = { label: string; kind: 'ready' | 'message' | 'option' | 'open' | 'state' | 'closed' | 'dock' | 'here'; gesture?: Gesture; message?: unknown; id?: string; value?: unknown; url?: unknown }
 
@@ -43,6 +43,7 @@ function stateOf(panel: Panel): WindowState {
     extension: panel.extension,
     panel: panel.id,
     theme: Object.fromEntries(PAGE_THEME.map((name) => [name, style.getPropertyValue(`--${name}`).trim()])),
+    lang: locale(),
     options: $state.snapshot(extensions.options[panel.extension] ?? {}),
   }
 }

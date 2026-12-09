@@ -28,7 +28,7 @@
   function feed() {
     if (!shown) return
     for (const [name, value] of Object.entries(shown.theme)) document.documentElement.style.setProperty(`--${name}`, value)
-    post({ squadron: 'theme', vars: shown.theme })
+    post({ squadron: 'theme', vars: shown.theme, lang: shown.lang })
     post({ squadron: 'options', values: shown.options })
   }
 
