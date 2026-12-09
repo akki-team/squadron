@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SETTLE_MS } from './asking.svelte'
   import { asked, reply } from './askpass.svelte'
   import { find } from './agents.svelte'
   import { t } from './i18n/index.svelte'
@@ -7,13 +8,21 @@
   const current = $derived(asked.list[0])
   const agent = $derived(current && find(current.agent))
   let dialog = $state<HTMLDialogElement>()
+  let refuse = $state<HTMLButtonElement>()
+  let ready = false
 
   $effect(() => {
-    if (current && dialog && !dialog.open) dialog.showModal()
     if (!current && dialog?.open) dialog.close()
+    if (!current || !dialog) return
+    if (!dialog.open) dialog.showModal()
+    refuse?.focus()
+    ready = false
+    const timer = setTimeout(() => (ready = true), SETTLE_MS)
+    return () => clearTimeout(timer)
   })
 
   function answer(yes: boolean) {
+    if (yes && !ready) return
     if (current) reply(current, yes)
   }
 </script>
@@ -35,9 +44,8 @@
       {/if}
       <p class="prompt">{current.prompt.trim()}</p>
       <div class="foot">
-        <button type="button" class="btn btn-secondary" onclick={() => answer(false)}>{t('shell.no')}</button>
-        <!-- svelte-ignore a11y_autofocus -->
-        <button type="submit" class="btn btn-primary" autofocus>{t('shell.yes')}</button>
+        <button bind:this={refuse} type="button" class="btn btn-secondary" onclick={() => answer(false)}>{t('shell.no')}</button>
+        <button type="submit" class="btn btn-primary">{t('shell.yes')}</button>
       </div>
     </form>
   </dialog>
