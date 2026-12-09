@@ -1,5 +1,6 @@
 <script lang="ts">
   import { frames } from './frames'
+  import { locale } from './i18n/index.svelte'
   import { PAGE_THEME, type Overlay } from './extensions'
   import { currentTheme, extensions } from './extensions.svelte'
   import { on } from 'svelte/events'
@@ -16,7 +17,7 @@
 
   function theme() {
     const style = getComputedStyle(document.documentElement)
-    frame?.contentWindow?.postMessage({ squadron: 'theme', vars: Object.fromEntries(PAGE_THEME.map((name) => [name, style.getPropertyValue(`--${name}`).trim()])) }, '*')
+    frame?.contentWindow?.postMessage({ squadron: 'theme', vars: Object.fromEntries(PAGE_THEME.map((name) => [name, style.getPropertyValue(`--${name}`).trim()])), lang: locale() }, '*')
   }
 
   const options = () => frame?.contentWindow?.postMessage({ squadron: 'options', values: $state.snapshot(extensions.options[overlay.extension] ?? {}) }, '*')

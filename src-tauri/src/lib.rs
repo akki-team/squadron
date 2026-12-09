@@ -724,6 +724,13 @@ impl Settings {
     }
 }
 
+struct Locale(Mutex<String>);
+
+#[tauri::command]
+fn set_locale(state: State<Locale>, locale: String) {
+    *state.0.lock().unwrap() = locale;
+}
+
 #[tauri::command]
 fn get_settings(settings: State<Settings>) -> Config {
     settings.config.lock().unwrap().clone()
@@ -3424,6 +3431,7 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_notification::init())
         .manage(Agents::default())
+        .manage(Locale(Mutex::new("en".into())))
         .manage(Terminals::default())
         .manage(sudo::Sudo::default())
         .manage(system::Cpu::default())
@@ -3573,6 +3581,7 @@ pub fn run() {
             subagent_log,
             get_settings,
             set_settings,
+            set_locale,
             set_claude_path,
             claude_version,
             min_claude_version,
@@ -3779,13 +3788,14 @@ pub fn run() {
             app.manage(extensions::Extensions { dir: extensions_dir, file: config.join("extensions.json") });
             let handle = app.handle().clone();
             let (claude, accounts, options) = (app.handle().clone(), app.handle().clone(), app.handle().clone());
-            let (kinds, keep) = (app.handle().clone(), app.handle().clone());
+            let (kinds, keep, lang) = (app.handle().clone(), app.handle().clone(), app.handle().clone());
             app.manage(
                 wasm::Runtime::new(config.join("extensions-state"), move |message| {
                     let _ = handle.emit_to("main", "extensions-host", message);
                 })?
                 .with_hooks(wasm::Hooks {
                     claude: std::sync::Arc::new(move || claude.state::<Settings>().claude()),
+                    lang: std::sync::Arc::new(move || lang.state::<Locale>().0.lock().unwrap().clone()),
                     accounts: std::sync::Arc::new(move |id| accounts.state::<extensions::Extensions>().accounts(id)),
                     options: std::sync::Arc::new(move |id| Value::Object(options.state::<extensions::Extensions>().options(id))),
                     kinds: std::sync::Arc::new(move |id| kinds.state::<extensions::Extensions>().account_kinds(id)),

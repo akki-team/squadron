@@ -1,7 +1,9 @@
 ;(() => {
   const listeners = []
   const watchers = []
+  const speakers = []
   let values = null
+  let lang = null
   const post = (data) => parent.postMessage(data, '*')
   window.squadron = {
     send: (message) => post({ squadron: 'extension', message }),
@@ -11,11 +13,24 @@
       if (values) watcher(values)
     },
     setOption: (id, value) => post({ squadron: 'option', id, value }),
+    get lang() {
+      return lang
+    },
+    language: (speaker) => {
+      speakers.push(speaker)
+      if (lang) speaker(lang)
+    },
   }
   addEventListener('message', (e) => {
     if (e.source !== parent) return
     const data = e.data ?? {}
-    if (data.squadron === 'theme') for (const [name, value] of Object.entries(data.vars)) document.documentElement.style.setProperty(`--${name}`, value)
+    if (data.squadron === 'theme') {
+      for (const [name, value] of Object.entries(data.vars)) document.documentElement.style.setProperty(`--${name}`, value)
+      if (data.lang && data.lang !== lang) {
+        lang = data.lang
+        for (const speaker of speakers) speaker(lang)
+      }
+    }
     if (data.squadron === 'extension') for (const listener of listeners) listener(data.message)
     if (data.squadron === 'options') {
       values = data.values
