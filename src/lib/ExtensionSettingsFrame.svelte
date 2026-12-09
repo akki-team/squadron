@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { frames } from './frames'
   import { PAGE_THEME } from './extensions'
   import { currentTheme, extensions, onPanelPost, openLink, SETTINGS_PAGE, setOption, settingsMessage } from './extensions.svelte'
 
@@ -8,7 +9,7 @@
   let loaded = $state(false)
   let height = $state(120)
 
-  const base = navigator.userAgent.includes('Windows') ? 'http://extension.localhost' : 'extension://localhost'
+  const base = frames.extensions
 
   function theme() {
     const style = getComputedStyle(document.documentElement)

@@ -592,33 +592,41 @@ impl Extensions {
     }
 
     pub fn serve(&self, path: &str) -> http::Response<Vec<u8>> {
-        let (status, kind, body) = match path {
-            "/_squadron/kit.js" => (200, "text/javascript; charset=utf-8", KIT_JS.into()),
-            "/_squadron/kit.css" => (200, "text/css; charset=utf-8", KIT_CSS.into()),
-            _ => match self
-                .page(path)
-                .and_then(|f| Some((std::fs::read(&f).ok()?, f)))
-            {
-                None => (404, "text/plain", b"Not found".to_vec()),
-                Some((bytes, file)) => {
-                    let kind = crate::artifacts::mime(&file);
-                    let body = if kind.starts_with("text/html") {
-                        inject(&String::from_utf8_lossy(&bytes)).into()
-                    } else {
-                        bytes
-                    };
-                    (200, kind, body)
-                }
-            },
-        };
-        http::Response::builder()
-            .status(status)
-            .header("Content-Type", kind)
-            .header("Cache-Control", "no-store")
-            .header("Content-Security-Policy", PANEL_CSP)
-            .body(body)
-            .unwrap()
+        match self
+            .page(path)
+            .and_then(|f| Some((std::fs::read(&f).ok()?, f)))
+        {
+            None => respond(404, "text/plain", b"Not found".to_vec()),
+            Some((bytes, file)) => {
+                let kind = crate::artifacts::mime(&file);
+                let body = if kind.starts_with("text/html") {
+                    inject(&String::from_utf8_lossy(&bytes)).into()
+                } else {
+                    bytes
+                };
+                respond(200, kind, body)
+            }
+        }
     }
+}
+
+pub fn kit(path: &str) -> Option<http::Response<Vec<u8>>> {
+    let (kind, body) = match path {
+        "/_squadron/kit.js" => ("text/javascript; charset=utf-8", KIT_JS),
+        "/_squadron/kit.css" => ("text/css; charset=utf-8", KIT_CSS),
+        _ => return None,
+    };
+    Some(respond(200, kind, body.into()))
+}
+
+fn respond(status: u16, kind: &str, body: Vec<u8>) -> http::Response<Vec<u8>> {
+    http::Response::builder()
+        .status(status)
+        .header("Content-Type", kind)
+        .header("Cache-Control", "no-store")
+        .header("Access-Control-Allow-Origin", "*")
+        .body(body)
+        .unwrap()
 }
 
 pub const OFFICIAL: &str = "akki-team/squadron-extensions";
@@ -1188,7 +1196,6 @@ impl Extensions {
 
 const KIT_JS: &str = include_str!("../../extensions/kit/kit.js");
 const KIT_CSS: &str = include_str!("../../extensions/kit/kit.css");
-const PANEL_CSP: &str = "default-src 'self' extension: http://extension.localhost data: blob: 'unsafe-inline'; connect-src 'none'; form-action 'none'";
 
 fn inject(html: &str) -> String {
     let tag = r#"<script src="/_squadron/kit.js"></script>"#;
@@ -2101,18 +2108,17 @@ mod tests {
             r#"<!doctype html><html><head><script src="/_squadron/kit.js"></script><title>"#
         ));
         assert!(
-            m.serve("/good/panel/index.html").headers()["Content-Security-Policy"]
-                .to_str()
-                .unwrap()
-                .contains("connect-src 'none'")
+            String::from_utf8_lossy(kit("/_squadron/kit.js").unwrap().body())
+                .contains("window.squadron")
         );
-        assert!(body("/_squadron/kit.js").1.contains("window.squadron"));
+        assert!(kit("/_squadron/../kit.js").is_none());
         for refused in [
             "/good/../secret.txt",
             "/good/%2e%2e/secret.txt",
             "/good//etc/passwd",
             "/other/panel/index.html",
             "/good/panel",
+            "/_squadron/kit.js",
         ] {
             assert_eq!(body(refused).0, 404, "{refused}");
         }

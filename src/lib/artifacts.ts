@@ -1,3 +1,4 @@
+import { frames } from './frames'
 import { calls, type Agent } from './stream'
 
 export type ArtifactKind = 'html' | 'markdown' | 'svg'
@@ -39,8 +40,7 @@ export function insideArtifacts(root: string, agent: string, path: unknown) {
 export function artifactUrl(agent: string, artifact: ArtifactInfo) {
   const custom = (globalThis as { __artifactUrl?: (agent: string, artifact: ArtifactInfo) => string }).__artifactUrl
   if (custom) return custom(agent, artifact)
-  const base = navigator.userAgent.includes('Windows') ? 'http://artifact.localhost' : 'artifact://localhost'
-  return `${base}/${agent}/${encodeURIComponent(artifact.id)}/${artifact.entry}?v=${artifact.modified}`
+  return `${frames.artifacts}/${agent}/${encodeURIComponent(artifact.id)}/${artifact.entry}?v=${artifact.modified}`
 }
 
 export function docsOf(agent: Agent, linked: string[] = []): Doc[] {

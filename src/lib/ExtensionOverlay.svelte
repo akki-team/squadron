@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { frames } from './frames'
   import { PAGE_THEME, type Overlay } from './extensions'
   import { currentTheme, extensions } from './extensions.svelte'
   import { on } from 'svelte/events'
@@ -11,7 +12,7 @@
   let frame = $state<HTMLIFrameElement>()
   let loaded = $state(false)
 
-  const base = navigator.userAgent.includes('Windows') ? 'http://extension.localhost' : 'extension://localhost'
+  const base = frames.extensions
 
   function theme() {
     const style = getComputedStyle(document.documentElement)

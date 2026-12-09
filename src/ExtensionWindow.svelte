@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { frames } from './lib/frames'
   import { emitTo } from '@tauri-apps/api/event'
   import { getCurrentWindow } from '@tauri-apps/api/window'
   import { onMount } from 'svelte'
@@ -11,7 +12,7 @@
   const me = getCurrentWindow()
   const query = new URLSearchParams(location.search)
   const [extension, id] = [query.get('extension') ?? '', query.get('panel') ?? '']
-  const base = navigator.userAgent.includes('Windows') ? 'http://extension.localhost' : 'extension://localhost'
+  const base = frames.extensions
 
   let shown = $state.raw<WindowState | null>(null)
   let frame = $state<HTMLIFrameElement>()

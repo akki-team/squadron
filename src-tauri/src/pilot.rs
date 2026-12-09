@@ -740,6 +740,7 @@ mod tests {
             crate::extension_tools::Tools::new(|_| {}),
             crate::browser_mcp::Tools::new(crate::browser::Browser::detached()),
             axum::Router::new(),
+            axum::Router::new(),
         )
         .await
         .unwrap();

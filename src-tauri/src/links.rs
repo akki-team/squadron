@@ -77,9 +77,10 @@ mod tests {
         let page = |url: &str| from_squadron(&Url::parse(url).unwrap());
         assert!(page("tauri://localhost/"));
         assert!(page("http://tauri.localhost/index.html"));
-        assert!(!page("artifact://localhost/a1/page/index.html"));
-        assert!(!page("http://artifact.localhost/a1/page/index.html"));
-        assert!(!page("extension://localhost/x/panel.html"));
+        assert!(!page(
+            "http://127.0.0.1:41234/0123456789abcdef0123456789abcdef/a1/page/index.html"
+        ));
+        assert!(!page("http://127.0.0.1:41234/_squadron/kit.js"));
         assert!(!page("https://example.com/"));
         assert!(!page("tauri://evil.example/"));
         assert!(!page("about:blank"));

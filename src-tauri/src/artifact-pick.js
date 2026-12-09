@@ -71,7 +71,7 @@
     if (e.source !== parent || e.data?.squadron !== 'pick') return
     const { id, x, y, w, h } = e.data
     const picked = w < 6 && h < 6 ? point(x + w / 2, y + h / 2) : area({ x, y, w, h })
-    parent.postMessage({ squadron: 'picked', id, picked, page: decodeURIComponent(location.pathname.split('/').slice(3).join('/')) }, '*')
+    parent.postMessage({ squadron: 'picked', id, picked, page: decodeURIComponent(location.pathname.split('/').slice(4).join('/')) }, '*')
   })
 
   addEventListener('click', (e) => {
