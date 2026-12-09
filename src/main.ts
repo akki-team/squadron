@@ -2,7 +2,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import { mount } from 'svelte'
 import './app.css'
 import { locale } from './lib/i18n/index.svelte'
-import { links } from './lib/clicks'
+import { lateMenus, links, rightClicks } from './lib/clicks'
 import { followZoom } from './lib/zoom.svelte'
 import { loadFrames } from './lib/frames'
 
@@ -16,6 +16,9 @@ document.addEventListener('animationstart', (event) => {
 if (import.meta.env.DEV && !('__TAURI_INTERNALS__' in window)) await import('./dev/mock')
 addEventListener('click', links)
 addEventListener('auxclick', links)
+// WebKitGTK on Wayland sends the right button press but never contextmenu
+addEventListener('pointerdown', rightClicks, true)
+addEventListener('contextmenu', lateMenus, true)
 if ('__TAURI_INTERNALS__' in window) {
   followZoom()
   const { invoke } = await import('@tauri-apps/api/core')
