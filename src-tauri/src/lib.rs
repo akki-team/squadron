@@ -1601,7 +1601,7 @@ fn reviews_dir(app: &AppHandle) -> Result<PathBuf, String> {
 
 #[tauri::command]
 async fn drop_review_checkout(app: AppHandle, dir: PathBuf) -> Result<bool, String> {
-    if dir.parent() != Some(reviews_dir(&app)?.as_path()) {
+    if !agents::review_checkout(&reviews_dir(&app)?, &dir) {
         return Ok(false);
     }
     tauri::async_runtime::spawn_blocking(move || git::drop_review_checkout(&dir))
@@ -1623,9 +1623,14 @@ async fn prune_review_checkouts(app: AppHandle, keep: Vec<PathBuf>) -> Result<us
         let Ok(list) = std::fs::read_dir(&root) else {
             return 0;
         };
+        let real: Vec<PathBuf> = keep.iter().filter_map(|k| k.canonicalize().ok()).collect();
         list.flatten()
             .map(|e| e.path())
-            .filter(|p| !keep.contains(p) && git::drop_review_checkout(p).unwrap_or(false))
+            .filter(|p| {
+                !keep.contains(p)
+                    && !p.canonicalize().is_ok_and(|r| real.contains(&r))
+                    && git::drop_review_checkout(p).unwrap_or(false)
+            })
             .count()
     })
     .await
@@ -1639,7 +1644,9 @@ async fn restore_review_checkout(
     dir: PathBuf,
     head: String,
 ) -> Result<(), String> {
-    if dir.parent() != Some(reviews_dir(&app)?.as_path()) {
+    let root = reviews_dir(&app)?;
+    std::fs::create_dir_all(&root).map_err(|e| e.to_string())?;
+    if !agents::review_checkout(&root, &dir) {
         return Err("Not a review checkout.".into());
     }
     tauri::async_runtime::spawn_blocking(move || {
@@ -1952,19 +1959,26 @@ async fn create_agent(
     worktree: Option<String>,
     dir: Option<PathBuf>,
     files: Option<Vec<PathBuf>>,
-) -> Result<(), String> {
-    agents.register(&id, project, options, None, false)?;
+) -> Result<bool, String> {
+    let isolated = dir.as_deref().is_some_and(agents::reviews_branch);
+    agents.register(&id, project, options, None, false, isolated)?;
     agents.set_dir(&id, dir)?;
     if let Some(name) = worktree {
         agents.new_worktree(&id, &name)?;
     }
     let files = files.unwrap_or_default();
     if text.trim().is_empty() && files.is_empty() {
-        return Ok(());
+        return Ok(isolated);
     }
     let content = attach::content(&text, &files)?;
     agents.send(&app, &settings.claude(), &id, content)?;
-    Ok(())
+    Ok(isolated)
+}
+
+#[derive(serde::Serialize)]
+struct Restored {
+    dir: Option<PathBuf>,
+    isolated: bool,
 }
 
 #[tauri::command]
@@ -1978,8 +1992,10 @@ async fn restore_agent(
     fork: bool,
     at: Option<String>,
     dir: Option<PathBuf>,
-) -> Result<Option<PathBuf>, String> {
-    agents.register(&id, project, options, session_id, fork)?;
+    isolated: Option<bool>,
+) -> Result<Restored, String> {
+    let isolated = isolated.unwrap_or_else(|| dir.as_deref().is_some_and(agents::was_review));
+    agents.register(&id, project, options, session_id, fork, isolated)?;
     let kept = match dir {
         Some(d) if d.join(".git").exists() => match agents.set_dir(&id, Some(d.clone())) {
             Ok(real) => real.and(Some(d)),
@@ -1993,7 +2009,10 @@ async fn restore_agent(
     if let Some(at) = at {
         agents.fork_at(&id, &at)?;
     }
-    Ok(kept)
+    Ok(Restored {
+        dir: kept,
+        isolated,
+    })
 }
 
 #[tauri::command]
@@ -2037,7 +2056,8 @@ fn fork_agent(
     let session = agents
         .session_id(&from)
         .ok_or("This agent has no session to fork yet.")?;
-    agents.register(&id, project, options, Some(session), true)?;
+    let isolated = agents.isolated(&from);
+    agents.register(&id, project, options, Some(session), true, isolated)?;
     match at {
         Some(at) => agents.fork_at(&id, &at),
         None => Ok(()),
