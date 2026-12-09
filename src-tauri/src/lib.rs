@@ -1623,9 +1623,14 @@ async fn prune_review_checkouts(app: AppHandle, keep: Vec<PathBuf>) -> Result<us
         let Ok(list) = std::fs::read_dir(&root) else {
             return 0;
         };
+        let real: Vec<PathBuf> = keep.iter().filter_map(|k| k.canonicalize().ok()).collect();
         list.flatten()
             .map(|e| e.path())
-            .filter(|p| !keep.contains(p) && git::drop_review_checkout(p).unwrap_or(false))
+            .filter(|p| {
+                !keep.contains(p)
+                    && !p.canonicalize().is_ok_and(|r| real.contains(&r))
+                    && git::drop_review_checkout(p).unwrap_or(false)
+            })
             .count()
     })
     .await
