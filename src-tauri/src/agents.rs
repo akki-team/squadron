@@ -1000,6 +1000,10 @@ mod tests {
             assert!(list["w1"].isolated_in(&review));
         }
 
+        assert!(reviews_branch(&review));
+        assert!(!reviews_branch(&other));
+        let detached = crate::projects::branch(&review).unwrap();
+        assert!(detached.len() == 7 && detached.chars().all(|c| c.is_ascii_hexdigit()));
         assert!(was_review(&review));
         assert!(was_review(&root.join("project-8")));
         assert!(!was_review(&other));
