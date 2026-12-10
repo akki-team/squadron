@@ -584,6 +584,12 @@ pub fn review_checkout(
     Ok(())
 }
 
+pub fn tracked(dir: &Path, files: &[&str]) -> Option<bool> {
+    run(git(dir).arg("ls-files").arg("--").args(files))
+        .ok()
+        .map(|out| !out.trim().is_empty())
+}
+
 pub fn drop_review_checkout(dir: &Path) -> Result<bool, String> {
     if !dir.join(".git").is_file()
         || !run(git(dir).args(["status", "--porcelain"]))?
