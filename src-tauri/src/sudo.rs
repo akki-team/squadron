@@ -8,6 +8,63 @@ use tauri::{AppHandle, Emitter, State};
 
 pub const WRONG: &str = "Wrong password.";
 
+const SYSTEM: [&str; 8] = [
+    "/run/wrappers/bin",
+    "/run/current-system/sw/bin",
+    "/usr/local/sbin",
+    "/usr/local/bin",
+    "/usr/sbin",
+    "/usr/bin",
+    "/sbin",
+    "/bin",
+];
+
+#[cfg(unix)]
+fn owned_by(path: &Path, owner: u32) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let safe = |p: &Path| {
+        std::fs::metadata(p).is_ok_and(|m| {
+            m.uid() == owner && (m.mode() & 0o022 == 0 || m.is_dir() && m.mode() & 0o1000 != 0)
+        })
+    };
+    std::fs::canonicalize(path).is_ok_and(|real| path.ancestors().chain(real.ancestors()).all(safe))
+}
+
+#[cfg(not(unix))]
+fn owned_by(_: &Path, _: u32) -> bool {
+    false
+}
+
+fn find(name: &str, dirs: &[&str], owner: u32) -> Result<PathBuf, String> {
+    let found: Vec<PathBuf> = dirs
+        .iter()
+        .map(|d| Path::new(d).join(name))
+        .filter(|p| p.exists())
+        .collect();
+    match found.iter().find(|p| owned_by(p, owner)) {
+        Some(p) => Ok(p.clone()),
+        None => Err(match found.first() {
+            Some(p) => format!(
+                "{} is not owned by root, or other users can change it: Squadron does not run it.",
+                p.display()
+            ),
+            None => format!("{name} is not installed on this computer."),
+        }),
+    }
+}
+
+pub fn system_program(name: &str) -> Result<PathBuf, String> {
+    find(name, &SYSTEM, 0)
+}
+
+pub fn system_path() -> String {
+    SYSTEM
+        .into_iter()
+        .filter(|d| owned_by(Path::new(d), 0))
+        .collect::<Vec<_>>()
+        .join(":")
+}
+
 #[derive(Default)]
 pub struct Sudo {
     next: AtomicU32,
@@ -32,8 +89,9 @@ fn spawn(
         Some(_) => cmd.args(["-k", "-S", "-p", mark]),
         None => cmd.args(["-k", "-n"]),
     };
-    cmd.args(["--", "sh", "-c", line])
+    cmd.args(["--", "/bin/sh", "-c", line])
         .current_dir(dir)
+        .env("PATH", system_path())
         .env_remove("LD_LIBRARY_PATH")
         .stdin(if password.is_some() {
             Stdio::piped()
@@ -146,18 +204,19 @@ pub fn run(
     Ok((pid, handle))
 }
 
-pub fn program() -> PathBuf {
-    PathBuf::from("sudo")
+pub fn program() -> Result<PathBuf, String> {
+    system_program("sudo")
 }
 
 pub fn needs_password(program: &Path) -> Result<bool, String> {
     let status = Command::new(program)
         .args(["-k", "-n", "true"])
+        .env("PATH", system_path())
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status()
-        .map_err(|_| "sudo is not installed on this computer.".to_string())?;
+        .map_err(|e| e.to_string())?;
     Ok(!status.success())
 }
 
@@ -178,7 +237,7 @@ pub async fn sudo_needs_password() -> Result<serde_json::Value, String> {
     if cfg!(windows) {
         return Err("sudo is not available on Windows.".into());
     }
-    let needed = tauri::async_runtime::spawn_blocking(|| needs_password(&program()))
+    let needed = tauri::async_runtime::spawn_blocking(|| needs_password(&program()?))
         .await
         .map_err(|e| e.to_string())??;
     let user = std::env::var("USER")
@@ -195,8 +254,10 @@ pub async fn sudo_run(
     command: String,
     password: Option<String>,
 ) -> Result<u32, String> {
+    let program = program()?;
     if let Some(secret) = password.clone() {
-        let fine = tauri::async_runtime::spawn_blocking(move || check(&program(), &secret))
+        let sudo = program.clone();
+        let fine = tauri::async_runtime::spawn_blocking(move || check(&sudo, &secret))
             .await
             .map_err(|e| e.to_string())??;
         if !fine {
@@ -205,7 +266,7 @@ pub async fn sudo_run(
     }
     let id = sudo.next.fetch_add(1, Ordering::Relaxed) + 1;
     let out = app.clone();
-    let (pid, handle) = run(&program(), &dir, &command, password, move |data| {
+    let (pid, handle) = run(&program, &dir, &command, password, move |data| {
         let _ = out.emit("sudo-out", serde_json::json!({ "id": id, "data": data }));
     })
     .map_err(|e| e.to_string())?;
@@ -305,6 +366,31 @@ fi"#;
             (outcome, text.as_str()),
             (Outcome::Exited(Some(0)), "done\n")
         );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn runs_only_programs_and_folders_that_root_owns() {
+        let dir = std::env::temp_dir().join(format!("squadron-find-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let fake = fake(&dir, false);
+        let name = fake.file_name().unwrap().to_str().unwrap();
+        let mine = dir.to_str().unwrap();
+        let nobody = unsafe { libc::geteuid() } + 1;
+        let refused = find(name, &[mine], nobody).unwrap_err();
+        assert!(refused.contains("is not owned by root"), "{refused}");
+        assert_eq!(
+            find("env", &[mine, "/usr/bin"], 0),
+            Ok(PathBuf::from("/usr/bin/env"))
+        );
+        assert_eq!(
+            find("squadron-none", &["/usr/bin"], 0),
+            Err("squadron-none is not installed on this computer.".into())
+        );
+        assert!(!owned_by(&dir, nobody));
+        let path = system_path();
+        assert!(path.split(':').any(|d| d == "/usr/bin"), "{path}");
+        assert!(!path.contains(mine), "{path}");
         let _ = std::fs::remove_dir_all(dir);
     }
 }

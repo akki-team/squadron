@@ -343,7 +343,7 @@ struct AskValues {
 #[derive(Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct RunSudo {
-    /// The command to run as root, without sudo in front, such as `apt-get install -y libssl-dev`. Squadron runs it with sh -c in your working folder. It must not wait for input: pass -y or the like.
+    /// The command to run as root, without sudo in front, such as `apt-get install -y libssl-dev`. Squadron runs it with sh -c in your working folder, with the system PATH only (/usr/bin, /bin…): give the full path of a program installed elsewhere, such as under ~/.nvm or /opt/homebrew. It must not wait for input: pass -y or the like.
     command: String,
     /// One short line telling the user why the command must run as root.
     reason: String,
@@ -677,7 +677,7 @@ impl Pilot {
         self.forward(&parts, "run_sudo", json!(args)).await
     }
 
-    /// Loads an SSH key into the SSH agent when ssh or git asks for its passphrase. The user types the passphrase in Squadron, which unlocks the key itself: the passphrase never reaches you. The key then stays loaded until the user logs out: run your command again.
+    /// Loads an SSH key into the SSH agent when ssh or git asks for its passphrase. The user types the passphrase in Squadron, which unlocks the key itself: the passphrase never reaches you. The key then stays loaded until Squadron quits or the user logs out: run your command again.
     #[tool]
     async fn add_ssh_key(
         &self,

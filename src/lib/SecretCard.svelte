@@ -1,7 +1,7 @@
 <script lang="ts">
   import { invoke } from '@tauri-apps/api/core'
   import { settleSecret, SUDO } from './agents.svelte'
-  import { t } from './i18n/index.svelte'
+  import { errorText, t } from './i18n/index.svelte'
   import { home } from './projects.svelte'
   import type { Agent, Ask } from './stream'
 
@@ -14,19 +14,29 @@
   let busy = $state(false)
   let needed = $state(true)
   let user = $state('')
+  let peer = $state<{ socket: string; state: string } | null>(null)
+  let trusted = $state(false)
+  const unverified = $derived(peer?.state === 'unverified')
 
   $effect(() => {
     if (!sudo) return
     invoke<{ needed: boolean; user: string }>('sudo_needs_password')
       .then((r) => ((needed = r.needed), (user = r.user)))
-      .catch((e) => (error = String(e)))
+      .catch((e) => (error = errorText(e)))
+  })
+
+  $effect(() => {
+    if (sudo) return
+    invoke<{ socket: string; state: string }>('ssh_agent_state')
+      .then((r) => (peer = r))
+      .catch((e) => (error = errorText(e)))
   })
 
   function explain(e: unknown) {
     const text = String(e)
     if (text === 'Wrong password.') return t('shell.wrongPassword')
     if (text === 'Wrong passphrase.') return t('shell.wrongPassphrase')
-    return text
+    return errorText(e)
   }
 
   async function go() {
@@ -38,7 +48,7 @@
         const id = await invoke<number>('sudo_run', { dir: ask.input.dir, command: ask.input.command, password: needed ? secret : null })
         settleSecret(agent, ask, id)
       } else {
-        await invoke('ssh_add_key', { path: ask.input.path, passphrase: secret })
+        await invoke('ssh_add_key', { path: ask.input.path, passphrase: secret, trust: trusted })
         settleSecret(agent, ask, true)
       }
     } catch (e) {
@@ -72,6 +82,23 @@
     </div>
   {/if}
 
+  {#if unverified && peer}
+    <div class="agent">
+      <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 16H3z" /><path d="M12 10v4M12 16.5v.01" /></svg>
+      <div>
+        {t('shell.agentUnverified')}
+        <code>{home(peer.socket)}</code>
+        <small>{trusted ? t('shell.agentTrusted') : t('shell.agentTrustHint')}</small>
+      </div>
+    </div>
+  {/if}
+
+  {#if unverified && !trusted}
+    <div class="actions">
+      <button type="button" class="btn run" onclick={() => (trusted = true)}>{t('shell.trustAgent')}</button>
+      <button type="button" class="btn refuse" onclick={() => settleSecret(agent, ask, '')}>{t('agent.deny')}</button>
+    </div>
+  {:else}
   <form class="secret" onsubmit={(e) => (e.preventDefault(), go())}>
     {#if needed}
       <label for="secret-{ask.id}">
@@ -96,6 +123,7 @@
       </span>
     {/if}
   </form>
+  {/if}
 </section>
 
 <style>
@@ -190,6 +218,40 @@
   .command b {
     font-weight: 500;
     color: var(--accent-soft);
+  }
+
+  .agent {
+    display: flex;
+    gap: 10px;
+    padding: 10px 14px;
+    border-radius: 4px;
+    background: var(--bg-app);
+    box-shadow: inset 0 0 0 1px #4a2e29;
+  }
+
+  .agent svg {
+    flex: none;
+    margin-top: 2px;
+    color: var(--accent-soft);
+  }
+
+  .agent div {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 12.5px;
+    color: var(--wait-text-2);
+  }
+
+  .agent code {
+    font: 12.5px var(--mono);
+    color: var(--text-strong);
+    overflow-wrap: anywhere;
+  }
+
+  .agent small {
+    font-size: 12px;
+    color: var(--wait-muted);
   }
 
   .secret {
