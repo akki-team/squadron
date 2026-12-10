@@ -1,7 +1,10 @@
 <script lang="ts">
   import Icon from './Icon.svelte'
+  import { hiddenCount } from './invisible'
+  import Marked from './Marked.svelte'
+  import ReadState from './ReadState.svelte'
   import PersonaChip from './PersonaChip.svelte'
-  import { starts } from './asking.svelte'
+  import { SETTLE_MS, starts } from './asking.svelte'
   import { effortLabel, modelLabel } from './format'
   import { t } from './i18n/index.svelte'
 
@@ -17,12 +20,22 @@
   const modeHint = $derived(current && t(MODES[current.mode][1]))
   const risky = $derived(current?.mode === 'acceptEdits' || current?.mode === 'auto')
   let dialog = $state<HTMLDialogElement>()
+  let refuse = $state<HTMLButtonElement>()
+  let box = $state<HTMLElement>()
+  let overflow = $state(false)
+  let ready = false
 
   $effect(() => {
-    if (current && dialog && !dialog.open) dialog.showModal()
+    if (!current || !dialog) return
+    if (!dialog.open) dialog.showModal()
+    refuse?.focus()
+    ready = false
+    const timer = setTimeout(() => (ready = true), SETTLE_MS)
+    return () => clearTimeout(timer)
   })
 
   function answer(yes: boolean) {
+    if (yes && !ready) return
     const done = starts.shift()
     if (!starts.length) dialog?.close()
     done?.answer(yes)
@@ -59,16 +72,17 @@
       {/if}
       <div class="sec">
         <span class="cap">{t('shell.pilotStartMessage')}</span>
-        <div class="prompt">{current.prompt}</div>
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+        <div class="prompt" bind:this={box} tabindex={overflow ? 0 : undefined} role="region" aria-label={t('shell.pilotStartMessage')}><Marked text={current.prompt} /></div>
+        {#key current}<ReadState {box} lines={current.prompt.split('\n').length} hidden={hiddenCount(current.prompt)} bind:overflow />{/key}
         {#if current.goal}
           <div class="goal"><Icon name="check" size={13} /><span>{t('shell.pilotStartGoal', { goal: current.goal })}</span></div>
         {/if}
       </div>
       <div class="foot">
         <span class="keys">{t('shell.pilotStartKeys')}</span>
-        <button type="button" class="btn btn-secondary" onclick={() => answer(false)}>{t('shell.pilotStartRefuse')}</button>
-        <!-- svelte-ignore a11y_autofocus -->
-        <button type="submit" class="btn btn-primary" autofocus>{t('shell.pilotStartOk')}</button>
+        <button bind:this={refuse} type="button" class="btn btn-secondary" onclick={() => answer(false)}>{t('shell.pilotStartRefuse')}</button>
+        <button type="submit" class="btn btn-primary">{t('shell.pilotStartOk')}</button>
       </div>
     </form>
   </dialog>
@@ -276,6 +290,11 @@
     color: var(--text-2);
     white-space: pre-line;
     overflow-wrap: anywhere;
+  }
+
+  .prompt:focus-visible {
+    outline: 2px solid var(--accent-soft);
+    outline-offset: 2px;
   }
 
   .goal {

@@ -364,11 +364,30 @@ export const asks = (entry: CatalogEntry) => [
   ...(entry.permissions?.usage ?? []).map((a) => commandLine(USAGE + a)),
 ]
 
+export function newAccess(e: Extension, entry: CatalogEntry) {
+  const granted = e.commands.map(commandLine)
+  return asks(entry).filter((line) => !granted.includes(line))
+}
+
+export async function autoUpdate() {
+  for (const c of updatesOf(extensions.list, catalog.entries ?? [], extensions.origins, extensions.hashes)) {
+    const e = extensions.list.find((x) => x.id === c.id && !x.linked)
+    if (!e || !settings.extensions_auto_update.includes(c.id) || newAccess(e, c).length) continue
+    try {
+      await install(c)
+      await notify('updates', t('extensions.autoUpdatedTitle'), t('extensions.autoUpdatedBody', { name: text(c.name, locale()), version: c.version }), { settings: 'discover' })
+    } catch (err) {
+      console.warn(err)
+    }
+  }
+}
+
 const TOLD = 'squadron.extension-updates'
 
 export async function checkUpdates() {
   if (getCurrentWindow().label !== 'main') return
   await loadCatalog()
+  await autoUpdate()
   const told: string[] = JSON.parse(localStorage.getItem(TOLD) ?? '[]')
   const keyOf = (c: CatalogEntry) => (extensions.list.some((e) => e.id === c.id && !e.linked && e.manifest?.version === c.version) ? `${c.id}@${c.version}#${c.sha256}` : `${c.id}@${c.version}`)
   const fresh = updatesOf(extensions.list, catalog.entries ?? [], extensions.origins, extensions.hashes).filter((c) => !told.includes(keyOf(c)))

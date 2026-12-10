@@ -14,11 +14,11 @@
   import { errorText, locale, t } from './i18n/index.svelte'
   import type { Account, AccountField, Extension, ExtensionOption, OptionValue, Text } from './extensions'
   import { fieldGroups, newer } from './extensions'
-  import { accountForms, answerAccountForm, approve, checkAccount, checkAccounts, checks, checksAccounts, commandLine, extensions, install, keepCheck, placesOf, removeAccount, saveAccount, setOption, setShownIn, shownIn, testAccount, uninstall, type AccountCheck } from './extensions.svelte'
+  import { accountForms, answerAccountForm, approve, autoUpdate, checkAccount, checkAccounts, checks, checksAccounts, commandLine, extensions, install, keepCheck, placesOf, removeAccount, saveAccount, setOption, setShownIn, shownIn, testAccount, uninstall, type AccountCheck } from './extensions.svelte'
   import { ago } from './format'
   import { attempt, changelogOf, fromOf, named, nameOf, originOf, pendingOf, problemOf, updateOf, work } from './extension-pages.svelte'
   import { home } from './projects.svelte'
-  import { saveSettings, settings } from './settings.svelte'
+  import { patchSettings, saveSettings, settings } from './settings.svelte'
   import { banners, setBannersOn } from './banners.svelte'
 
   let { target }: { target: string } = $props()
@@ -31,10 +31,11 @@
   const options = $derived(contributes?.settings?.options ?? [])
   const page = $derived(contributes?.settings?.page)
   const values = $derived(extensions.options[id] ?? {})
+  const auto = $derived(!!e && !!originOf(e))
   const bannerRow = $derived(banners.callers.includes(id) || settings.banners_off.includes(id))
   const places = $derived(placesOf(id))
   const desktopOff = $derived(settings.notify_when === 'never' || settings.notify_off.includes('extensions'))
-  const empty = $derived(!contributes?.secrets?.length && !contributes?.accounts && cleanup === undefined && !options.length && !page && !bannerRow && !places.length)
+  const empty = $derived(!contributes?.secrets?.length && !contributes?.accounts && cleanup === undefined && !auto && !options.length && !page && !bannerRow && !places.length)
 
   const releases = $derived(e ? changelogOf(e) : [])
   let unfolded = $state<Record<string, boolean>>({})
@@ -100,6 +101,11 @@
   ])
 
   const enable = (on: boolean) => attempt(() => invoke('extensions_enable', { id, on }))
+
+  function setAuto(on: boolean) {
+    const rest = settings.extensions_auto_update.filter((x) => x !== id)
+    patchSettings({ extensions_auto_update: on ? [...rest, id] : rest }).then(() => on && attempt(autoUpdate, id))
+  }
 
   async function keep(name: string, value: string | null) {
     if (!(await attempt(() => invoke('extensions_secret_set', { id, name, value })))) return
@@ -370,9 +376,15 @@
       <p class="hint">{t('extensions.accountsHint')}</p>
     {/if}
 
-    {#if options.length || cleanup !== undefined}
+    {#if options.length || cleanup !== undefined || auto}
       <h3>{t('extensions.options')}</h3>
       <div class="options">
+        {#if auto}
+          <label class="option">
+            <span class="label"><strong>{t('extensions.autoUpdate')}</strong><small>{t('extensions.autoUpdateHint')}</small></span>
+            <input class="switch" type="checkbox" role="switch" checked={settings.extensions_auto_update.includes(id)} onchange={(event) => setAuto(event.currentTarget.checked)} />
+          </label>
+        {/if}
         {#each options as o (o.id)}
           {@const value = values[o.id]}
           <label class="option">

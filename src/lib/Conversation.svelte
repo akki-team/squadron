@@ -1,10 +1,11 @@
 <script lang="ts">
+  import Marked from './Marked.svelte'
   import { inView } from './clicks'
   import { copyImage, copyText } from './clipboard'
   import { ticketBlocks } from './ticketBlocks'
   import TicketChip from './TicketChip.svelte'
   import { SvelteSet } from 'svelte/reactivity'
-  import { clock, forkPoint, readNow, SSH_KEY, SUDO, VALUES } from './agents.svelte'
+  import { clock, forkPoint, readNow, SSH_KEY, SUDO, TRUST, VALUES } from './agents.svelte'
   import { namesOf } from './catalogs.svelte'
   import Attachment from './Attachment.svelte'
   import FileCard from './FileCard.svelte'
@@ -30,6 +31,7 @@ import { fences } from './codepaste'
   import QuestionCard from './QuestionCard.svelte'
   import ValuesCard from './ValuesCard.svelte'
   import SecretCard from './SecretCard.svelte'
+  import TrustCard from './TrustCard.svelte'
   import { calls, doing, INTERNAL, pageNotes, subagentOf, type Advice, type Agent, type Ask, type Block, type Subagent, type ToolCall, workdir } from './stream'
   import { settings } from './settings.svelte'
   import SubagentsCard from './SubagentsCard.svelte'
@@ -515,7 +517,7 @@ import { fences } from './codepaste'
         {#if entry.tone === 'ok'}<path d="M4 12l5 5L20 6" />{:else}<path d="M6 6l12 12M18 6L6 18" />{/if}
       </svg>
       <strong>{entry.title}</strong>
-      <span class="detail">{entry.detail}</span>
+      <span class="detail"><Marked text={entry.detail} /></span>
       {#if entry.questions?.length}
         <button class="review" aria-expanded={!folded.has(i)} onclick={() => (folded.has(i) ? folded.delete(i) : folded.add(i))}>
           {!folded.has(i) ? t('conversation.hide') : t('conversation.reviewQuestions', { count: entry.questions.length })}
@@ -539,7 +541,7 @@ import { fences } from './codepaste'
         {/each}
       </ol>
     {/if}
-    {#if entry.note}<span class="note">{entry.note}</span>{/if}
+    {#if entry.note}<span class="note"><Marked text={entry.note} /></span>{/if}
   {/if}
 {/each}
 
@@ -552,6 +554,8 @@ import { fences } from './codepaste'
     <ValuesCard {agent} {ask} />
   {:else if ask.tool_name === SUDO || ask.tool_name === SSH_KEY}
     <SecretCard {agent} {ask} />
+  {:else if ask.tool_name === TRUST}
+    <TrustCard {agent} {ask} />
   {:else}
     <PermissionCard {agent} {ask} onlog={onsubagent} {onpreview} />
   {/if}

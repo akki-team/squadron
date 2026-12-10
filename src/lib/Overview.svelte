@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Marked from './Marked.svelte'
   import { agents, calling, clock, ofProject, selected, show, waitingAgents, waitingDetail } from './agents.svelte'
   import { ago, effortLabel, modelLabel } from './format'
   import { ui } from './actions.svelte'
@@ -156,7 +157,7 @@
                 <span class="opts">{modelLabel(agent.options.model)} · {effortLabel(agent.options.effort)}</span>
                 <PullTag {agent} />
               </td>
-              <td class="last">{last(agent)}</td>
+              <td class="last"><Marked text={last(agent) ?? ''} /></td>
               <td>
                 {#if agent.tasks.length}
                   <span class="progress">

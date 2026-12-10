@@ -1,5 +1,6 @@
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { isDemo } from './demoId'
+import { plain } from './invisible'
 import { isPermissionGranted, onAction, requestPermission, sendNotification } from '@tauri-apps/plugin-notification'
 import { untrack } from 'svelte'
 import { ui, type SettingsTab } from './actions.svelte'
@@ -119,7 +120,7 @@ function kindOf(tool: string): NotifyEvent {
 
 function tell(agent: Agent, event: NotifyEvent, detail: string) {
   const title = t(`notify.${event}` as Key, { agent: agent.name })
-  const body = [projectOf(agent), detail].filter(Boolean).join(' · ')
+  const body = plain([projectOf(agent), detail].filter(Boolean).join(' · '))
   notify(event, title, body, { agent: agent.id }, agent)
 }
 

@@ -3,6 +3,8 @@
   import { toolLabel } from './agents.svelte'
   import { t, type Key } from './i18n/index.svelte'
   import { argument, type Agent, type ToolCall } from './stream'
+  import { plain } from './invisible'
+  import Marked from './Marked.svelte'
 
   let { agent, call, ondiff }: { agent: Agent; call: ToolCall; ondiff: (call: ToolCall) => void } = $props()
 
@@ -27,7 +29,7 @@
 {#if edit}
   <button class="row action" data-call={call.id} title={t('conversation.openInDiff')} onclick={() => ondiff(call)} disabled={!call.result}>
     <span class="name">{toolLabel(call.name)}</span>
-    <span class="arg" title={arg}>{arg}</span>
+    <span class="arg" title={plain(arg)}><Marked text={arg} /></span>
     {#if call.result}
       <span class="mono"><span class="add">+{changes.add}</span>{#if changes.del}&nbsp;<span class="del">−{changes.del}</span>{/if}</span>
       <span class="go">{t('conversation.diffLink')}</span>
@@ -40,18 +42,18 @@
         <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" /></svg>
       {/if}
       <span class="name">{toolLabel(call.name)}</span>
-      <span class="arg" title={arg}>{arg}</span>
+      <span class="arg" title={plain(arg)}><Marked text={arg} /></span>
       {#if background}<span class="code background">{t('conversation.background')}</span>{/if}
       {#if code}<span class="code" class:ok={code === 'conversation.exitOk'}>{t(code)}</span>{/if}
       {#if output}<span class="go">{t('conversation.output')}</span>{/if}
     </summary>
-    {#if call.name === 'Bash'}<pre class="command">{arg}</pre>{/if}
+    {#if call.name === 'Bash'}<pre class="command"><Marked text={arg} /></pre>{/if}
     {#if output}<pre>{output}</pre>{/if}
   </details>
 {:else}
   <div class="row" data-call={call.id}>
     <span class="name">{toolLabel(call.name)}</span>
-    <span class="arg" title={arg}>{arg}</span>
+    <span class="arg" title={plain(arg)}><Marked text={arg} /></span>
     {#if !call.result}<span class="go">…</span>{/if}
   </div>
 {/if}
