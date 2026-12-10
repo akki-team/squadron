@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chains, chats, match, projectsFor, projectsNamed, pullActs, pullsIn, pullsNamed, seek, VERBS, verbsFor, verbsOf, waits, words, type Listed, type World } from './spotlight'
+import { chains, chats, match, projectsFor, projectsNamed, pullActs, pullsIn, pullsNamed, seek, VERBS, verbsFor, verbsOf, waits, words, wordStart, type Listed, type World } from './spotlight'
 import type { Pull } from './pulls.svelte'
 import type { Project } from './projects.svelte'
 import type { Agent } from './stream'
@@ -170,5 +170,14 @@ describe('seek', () => {
     expect(seek('cal', true).test('google-calendar')).toBe(true)
     expect('vocal, Calendar'.search(seek('cal', true))).toBe(7)
     expect('a (b'.split(seek('(b', true))).toEqual(['a ', '(b', ''])
+  })
+})
+
+describe('wordStart', () => {
+  it('finds the query only at the start of a word', () => {
+    expect(wordStart('vocal, calendar', 'cal')).toBe(7)
+    expect(wordStart('local', 'cal')).toBe(-1)
+    expect(wordStart('cal', 'cal')).toBe(0)
+    expect(wordStart('écalé google-calendar', 'cal')).toBe(13)
   })
 })
