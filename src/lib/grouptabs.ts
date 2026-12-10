@@ -96,13 +96,14 @@ export function dominant(data: Uint8ClampedArray) {
   return '#' + best.slice(0, 3).map((v) => Math.round(v / best[3]).toString(16).padStart(2, '0')).join('').toUpperCase()
 }
 
-export function readImage(file: File): Promise<{ image: string; color: string }> {
+export function readImage(file: File | string): Promise<{ image: string; color: string }> {
   return new Promise((done, fail) => {
-    const url = URL.createObjectURL(file)
+    const url = typeof file === 'string' ? file : URL.createObjectURL(file)
+    const free = () => typeof file !== 'string' && URL.revokeObjectURL(url)
     const img = new Image()
-    img.onerror = () => (URL.revokeObjectURL(url), fail(new Error('unreadable image')))
+    img.onerror = () => (free(), fail(new Error('unreadable image')))
     img.onload = () => {
-      URL.revokeObjectURL(url)
+      free()
       const size = 64
       const canvas = document.createElement('canvas')
       canvas.width = canvas.height = size

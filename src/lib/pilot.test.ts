@@ -11,6 +11,7 @@ const invoke = vi.fn(async (command: string, args?: Record<string, unknown>): Pr
     return dir || null
   }
   if (command === 'git_branch') return 'feature'
+  if (command === 'attachment_preview') return 'data:image/png;base64,AAA'
   return null
 })
 const agent = (id: string, more: Partial<Agent> = {}) => ({ id, name: id, project: '/p', worktree: null, allowEdits: false, entries: [], ...more }) as unknown as Agent
@@ -21,7 +22,20 @@ vi.mock('@tauri-apps/api/core', () => ({ invoke }))
 vi.mock('@tauri-apps/api/path', () => ({ homeDir: async () => '/home', join: async (...parts: string[]) => parts.join('/') }))
 vi.mock('@tauri-apps/api/event', () => ({ listen: async (name: string, handler: never) => ((handlers[name] = handler), () => {}), emit: async () => {} }))
 vi.mock('./agents.svelte', () => ({ find: (id: string) => list.find((a) => a.id === id), persist: vi.fn() }))
-vi.mock('./projects.svelte', () => ({ projects: { list: [{ name: 'p', path: '/p', cards: [] }] } }))
+const editProject = vi.fn(async () => {})
+const restyleGroup = vi.fn(async () => {})
+vi.mock('./projects.svelte', () => ({
+  projects: {
+    list: [{ name: 'p', path: '/p', cards: [], group: 'g1' }],
+    groups: [
+      { id: 'g1', name: 'Akki', parent: '' },
+      { id: 'g2', name: 'Other', parent: '' },
+    ],
+  },
+  editProject,
+  restyleGroup,
+}))
+vi.mock('./grouptabs', async (actual) => ({ ...(await actual<object>()), readImage: async () => ({ image: 'data:image/png;base64,SMALL', color: '#E08A5B' }) }))
 vi.mock('./settings.svelte', () => ({ settings: {} }))
 vi.mock('./asking.svelte', () => ({}))
 vi.mock('./catalogs.svelte', () => ({}))
@@ -36,11 +50,13 @@ vi.mock('./extensionFeed.svelte', () => ({}))
 
 await import('./pilot.svelte')
 
-async function setWorktree(caller: Agent, args: Record<string, unknown>) {
+async function call(caller: Agent, tool: string, args: Record<string, unknown>) {
   invoke.mockClear()
-  await handlers['pilot-request']({ payload: { id: '1', agent: caller.id, tool: 'set_worktree', args } })
+  await handlers['pilot-request']({ payload: { id: '1', agent: caller.id, tool, args } })
   return String(invoke.mock.calls.find(([command]) => command === 'pilot_reply')?.[1]?.result)
 }
+
+const setWorktree = (caller: Agent, args: Record<string, unknown>) => call(caller, 'set_worktree', args)
 
 describe('set_worktree', () => {
   let me: Agent
@@ -94,5 +110,43 @@ describe('set_worktree', () => {
     await setWorktree(me, { agent: 'a2', path: '/other/repo' })
     expect(invoke).toHaveBeenCalledWith('set_workdir', { id: 'a2', dir: '/other/repo' })
     expect(other.worktree).toBeNull()
+  })
+})
+
+describe('set_look', () => {
+  const me = agent('a1')
+  beforeEach(() => {
+    list.splice(0, list.length, me)
+    editProject.mockClear()
+    restyleGroup.mockClear()
+  })
+
+  it('gives a project an icon, dropping its image', async () => {
+    expect(await call(me, 'set_look', { project: 'p', icon: 'rocket' })).toBe('p now has the rocket icon.')
+    expect(editProject).toHaveBeenCalledWith('/p', { icon: 'rocket', image: '' })
+  })
+
+  it('reads an image file, shrinks it and takes its color unless one is given', async () => {
+    await call(me, 'set_look', { project: 'p', image: '~/logo.png' })
+    expect(invoke).toHaveBeenCalledWith('attachment_preview', { path: '/home/logo.png' })
+    expect(editProject).toHaveBeenCalledWith('/p', { icon: '', image: 'data:image/png;base64,SMALL', color: '#E08A5B' })
+    await call(me, 'set_look', { project: 'p', image: '/logo.png', color: '#a78bfa' })
+    expect(editProject).toHaveBeenLastCalledWith('/p', { color: '#A78BFA', icon: '', image: 'data:image/png;base64,SMALL' })
+  })
+
+  it('restyles a group of its own project by name, and refuses another one', async () => {
+    expect(await call(me, 'set_look', { group: 'akki', icon: '' })).toBe('The group Akki now has no logo.')
+    expect(restyleGroup).toHaveBeenCalledWith('g1', { icon: '', image: '' })
+    expect(await call(me, 'set_look', { group: 'Other', color: '#60A5FA' })).toMatch(/^Error: You can only restyle the groups your project/)
+    expect(restyleGroup).toHaveBeenCalledTimes(1)
+  })
+
+  it('refuses unknown icons, bad colors and ambiguous targets', async () => {
+    expect(await call(me, 'set_look', { project: 'p', icon: 'dragon' })).toMatch(/^Error: Unknown icon “dragon”/)
+    expect(await call(me, 'set_look', { project: 'p', color: 'red' })).toMatch(/^Error: color must be/)
+    expect(await call(me, 'set_look', { project: 'p', color: '' })).toMatch(/^Error: A project always has a color/)
+    expect(await call(me, 'set_look', { project: 'p', group: 'Akki', icon: 'star' })).toMatch(/^Error: Give either project or group/)
+    expect(await call(me, 'set_look', { project: 'p', icon: 'star', image: '/a.png' })).toMatch(/^Error: Give either icon or image/)
+    expect(editProject).not.toHaveBeenCalled()
   })
 })

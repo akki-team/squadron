@@ -56,6 +56,8 @@ export function demoProject(name: string): Project {
     rules: [],
     cards: [],
     color: '#E0B65B',
+    icon: '',
+    image: '',
     pinned: false,
     tab_closed_at: 0,
     group: '',

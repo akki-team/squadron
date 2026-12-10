@@ -348,6 +348,8 @@ export default {
   moveDown: 'Move {name} down',
   nameOf: 'Name of {name}',
   colorOf: 'Color of {name}',
+  projectIconHint: 'Replaces the project’s colored square in the tabs and lists.',
+  projectSquare: 'Colored square',
   folderMissing: 'Folder not found',
   changeFolder: 'Change the folder…',
   hostingIntro: "Squadron finds the pull request of each agent's branch, shows its state and lets you review it in the Pull requests panel.",

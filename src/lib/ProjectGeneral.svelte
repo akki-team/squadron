@@ -1,10 +1,25 @@
 <script lang="ts">
   import { open } from '@tauri-apps/plugin-dialog'
   import ColorPick from './ColorPick.svelte'
+  import { GROUP_ICONS, readImage } from './grouptabs'
   import { t } from './i18n/index.svelte'
   import { editProject, home, move, type Project } from './projects.svelte'
 
   let { project, act }: { project: Project; act: (work: () => Promise<unknown>) => Promise<void> } = $props()
+
+  const look = (icon: string, image = '') => act(() => editProject(project.path, { icon, image }))
+
+  function upload(event: Event & { currentTarget: HTMLInputElement }) {
+    const file = event.currentTarget.files?.[0]
+    event.currentTarget.value = ''
+    if (file)
+      act(async () => {
+        const { image } = await readImage(file).catch(() => {
+          throw new Error(t('shell.groupImageError'))
+        })
+        await editProject(project.path, { icon: '', image })
+      })
+  }
 
   async function relocate() {
     const chosen = await open({ directory: true, defaultPath: project.path })
@@ -22,6 +37,29 @@
     <div class="option">
       <span class="label"><strong>{t('settings.color')}</strong></span>
       <ColorPick value={project.color} label={t('settings.colorOf', { name: project.name })} onpick={(color) => act(() => editProject(project.path, { color }))} />
+    </div>
+    <div class="option column">
+      <span class="label">
+        <strong>{t('shell.groupIcon')}</strong>
+        <small>{t('settings.projectIconHint')}</small>
+      </span>
+      <div class="icons" role="group" aria-label={t('shell.groupIcon')}>
+        <button class="ic" aria-pressed={!project.icon && !project.image} title={t('settings.projectSquare')} aria-label={t('settings.projectSquare')} onclick={() => look('')}>
+          <span class="square" style:background={project.color}></span>
+        </button>
+        {#each Object.entries(GROUP_ICONS) as [name, paths] (name)}
+          <button class="ic" aria-pressed={!project.image && project.icon === name} aria-label={name} onclick={() => look(name)}>
+            <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">{@html paths}</svg>
+          </button>
+        {/each}
+        {#if project.image}
+          <button class="ic" aria-pressed="true" title={t('shell.groupYourImage')}><img src={project.image} alt={t('shell.groupYourImage')} /></button>
+        {/if}
+        <label class="ic upload" title={t('shell.groupUpload')}>
+          <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14" /></svg>
+          <input type="file" accept="image/*" aria-label={t('shell.groupUpload')} onchange={upload} />
+        </label>
+      </div>
     </div>
     <label class="option">
       <span class="label">
@@ -43,5 +81,67 @@
 <style>
   .path {
     font-family: var(--mono);
+  }
+
+  svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .icons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .ic {
+    position: relative;
+    width: 32px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    background: var(--surface-2);
+    color: var(--text-2);
+    cursor: pointer;
+  }
+
+  .ic:hover {
+    background: var(--surface-4);
+    color: var(--text-strong);
+  }
+
+  .ic[aria-pressed='true'] {
+    background: var(--surface-5);
+    box-shadow: inset 0 0 0 1.5px var(--text-3);
+    color: var(--text-strong);
+  }
+
+  .ic img {
+    width: 22px;
+    height: 22px;
+    object-fit: contain;
+  }
+
+  .square {
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+  }
+
+  .upload {
+    box-shadow: inset 0 0 0 1px var(--border-strong);
+    background: transparent;
+  }
+
+  .upload input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
   }
 </style>

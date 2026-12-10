@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ProjectMark from './ProjectMark.svelte'
   import { tick, untrack, type Snippet } from 'svelte'
   import { invoke } from '@tauri-apps/api/core'
   import { ask } from './asking.svelte'
@@ -240,7 +241,7 @@
           <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6" /></svg>
         </button>
       {/if}
-      <h1>{t('review.pullRequests')} · <span class="square" aria-hidden="true" style:background={project.color}></span>{project.name}</h1>
+      <h1>{t('review.pullRequests')} · <ProjectMark {project} size={22}><span class="square" aria-hidden="true" style:background={project.color}></span></ProjectMark>{project.name}</h1>
     </div>
     <div class="controls">
       <button class="refresh" disabled={refreshing} onclick={refresh}>
