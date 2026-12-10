@@ -243,3 +243,10 @@ export function reachedBy(query: string, texts: string[]) {
 }
 
 export const seek = (q: string, inWords = false) => new RegExp(`${inWords ? '(?<![\\p{L}\\p{N}])' : ''}(${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'iu')
+
+const inWord = /[\p{L}\p{N}]/u
+
+export function wordStart(hay: string, q: string) {
+  for (let at = hay.indexOf(q); at >= 0; at = hay.indexOf(q, at + 1)) if (!at || !inWord.test(hay[at - 1])) return at
+  return -1
+}
