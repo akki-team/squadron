@@ -2,7 +2,7 @@
   import { onMount } from 'svelte'
   import { fly } from 'svelte/transition'
   import { invoke } from '@tauri-apps/api/core'
-  import { boot, done } from './boot.svelte'
+  import { boot } from './boot.svelte'
   import { t, type Key } from './i18n/index.svelte'
   import AkkiLogo from './AkkiLogo.svelte'
   import SquadronLogo from './SquadronLogo.svelte'
@@ -72,7 +72,7 @@
   })
 
   $effect(() => {
-    if (phase === 'gone') done()
+    if (phase === 'gone') invoke('close_splash')
   })
 
   function skip(event: Event) {

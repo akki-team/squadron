@@ -14,6 +14,7 @@ export default defineConfig({
       { extends: true, resolve: { conditions: ['browser'] }, test: { name: 'dom', include: ['src/**/*.svelte.test.ts'], environment: 'happy-dom' } },
     ],
   },
+  build: { rolldownOptions: { input: { main: 'index.html', splash: 'splash.html' } } },
   cacheDir: process.env.SQUADRON_VITE_CACHE ?? 'node_modules/.vite',
   server: {
     port: 5173,
