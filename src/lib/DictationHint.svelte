@@ -16,7 +16,10 @@
 {#snippet esc()}<kbd>{t('agent.keyEsc')}</kbd>{/snippet}
 
 <div class="hint" role="status">
-  {#if dictation.phase === 'rec'}
+  {#if dictation.phase === 'rec' && !dictation.heard}
+    <span class="left">{t('dictation.opening')}</span>
+    <span><Trans k="dictation.escCancels" {esc} /></span>
+  {:else if dictation.phase === 'rec'}
     <span class="left">
       <span class="dot"></span>
       <span class="time">{Math.floor(secs / 60)}:{String(secs % 60).padStart(2, '0')}</span>

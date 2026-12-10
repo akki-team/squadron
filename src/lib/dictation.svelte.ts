@@ -15,6 +15,7 @@ export const wordsFor = (project: string) => [...settings.dictation.words, ...(s
 export const dictation = $state({
   phase: 'idle' as Phase,
   levels: [] as number[],
+  heard: false,
   since: 0,
   now: 0,
   download: null as null | { done: number; total: number },
@@ -30,6 +31,11 @@ let sink: Sink | null = null
 
 listen<number>('dictation-level', ({ payload }) => {
   if (dictation.phase !== 'rec') return
+  if (!dictation.heard) {
+    if (payload <= 0) return
+    dictation.heard = true
+    dictation.since = dictation.now = Date.now()
+  }
   dictation.levels = [...dictation.levels, payload].slice(-LEVELS)
 })
 
@@ -59,6 +65,7 @@ export function start(to?: Sink) {
   starting = invoke('dictation_start')
     .then(() => {
       dictation.phase = 'rec'
+      dictation.heard = false
       dictation.since = dictation.now = Date.now()
       dictation.levels = []
       clearInterval(ticking)

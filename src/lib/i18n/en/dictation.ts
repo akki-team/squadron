@@ -6,6 +6,7 @@ export default {
   server: 'OpenAI-compatible server',
   settings: 'Dictation settings…',
   listening: 'Listening',
+  opening: 'Opening the microphone…',
   hold: 'Hold {keys} to dictate',
   release: 'Release {keys} or click the mic to insert · {esc} cancels',
   transcribing: 'Transcribing…',
