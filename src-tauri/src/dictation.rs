@@ -430,6 +430,7 @@ pub async fn dictation_stop(
         .ok_or("Not recording")?;
     let live = state.live.lock().unwrap().take();
     let (samples, heard) = tauri::async_runtime::spawn_blocking(move || {
+        std::thread::sleep(Duration::from_millis(400));
         live.iter()
             .for_each(|l| l.stop.store(true, Ordering::Relaxed));
         let samples = capture.finish();

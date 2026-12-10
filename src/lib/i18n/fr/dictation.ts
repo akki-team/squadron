@@ -8,6 +8,7 @@ export default {
   server: 'Serveur compatible OpenAI',
   settings: 'Réglages de la dictée…',
   listening: 'À l’écoute',
+  opening: 'Ouverture du micro…',
   hold: 'Maintenez {keys} pour dicter',
   release: 'Relâchez {keys} ou cliquez sur le micro pour insérer · {esc} annule',
   transcribing: 'Transcription…',
