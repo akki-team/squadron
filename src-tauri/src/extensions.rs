@@ -855,20 +855,22 @@ async fn from_registry(
             fresh.push(entry);
         }
     }
-    let older = |a: &serde_json::Value, b: &serde_json::Value| {
-        a["id"] == b["id"] && semver_newer(b["version"].as_str(), a["version"].as_str())
+    serde_json::json!({ "api": 1, "extensions": merged(old, fresh) })
+}
+
+fn merged(old: Vec<serde_json::Value>, fresh: Vec<serde_json::Value>) -> Vec<serde_json::Value> {
+    let ahead = |f: &serde_json::Value| {
+        old.iter().all(|e| {
+            e["id"] != f["id"] || semver_newer(f["version"].as_str(), e["version"].as_str())
+        })
     };
-    let kept: Vec<_> = fresh
-        .iter()
-        .filter(|f| !old.iter().any(|e| older(f, e)))
-        .cloned()
-        .collect();
+    let kept: Vec<_> = fresh.into_iter().filter(ahead).collect();
     let mut extensions: Vec<_> = old
         .into_iter()
         .filter(|e| !kept.iter().any(|f| f["id"] == e["id"]))
         .collect();
     extensions.extend(kept);
-    serde_json::json!({ "api": 1, "extensions": extensions })
+    extensions
 }
 
 pub async fn fetch_index(source: &str) -> Result<serde_json::Value, String> {
@@ -1947,6 +1949,25 @@ mod tests {
             gh("me/ext").unwrap().release(),
             "https://github.com/me/ext/releases/latest/download/catalog.json"
         );
+    }
+
+    #[test]
+    fn a_release_replaces_the_indexed_entry_only_when_its_version_is_newer() {
+        let entry = |id: &str, version: &str, sha: &str| serde_json::json!({"id": id, "version": version, "sha256": sha});
+        let old = vec![
+            entry("a", "1.0.0", "index-a"),
+            entry("b", "1.0.0", "index-b"),
+        ];
+        let fresh = vec![
+            entry("a", "1.0.0", "repo-a"),
+            entry("b", "1.1.0", "repo-b"),
+            entry("c", "0.1.0", "repo-c"),
+        ];
+        let shas: Vec<_> = merged(old, fresh)
+            .iter()
+            .map(|e| e["sha256"].as_str().unwrap().to_string())
+            .collect();
+        assert_eq!(shas, ["index-a", "repo-b", "repo-c"]);
     }
 
     #[test]
