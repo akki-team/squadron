@@ -779,15 +779,6 @@ mockIPC(
       }
       case 'load_entries':
         return JSON.stringify(JSON.parse(localStorage.getItem(`agent:${a.id}`) ?? '{}').entries ?? [])
-      case 'agent_texts':
-        return Object.fromEntries(
-          (args as { ids: string[] }).ids.map((id) => [
-            id,
-            (JSON.parse(localStorage.getItem(`agent:${id}`) ?? '{}').entries ?? [])
-              .map((e: any) => (e.kind === 'user' ? e.text : e.kind === 'agent' ? e.blocks.map((b: any) => (b.type === 'text' ? b.text : '')).join('\n') : ''))
-              .join('\n'),
-          ]),
-        )
       case 'delete_agent_file':
         localStorage.removeItem(`agent:${a.id}`)
         return
@@ -795,19 +786,18 @@ mockIPC(
         localStorage.setItem(`archived:${a.id}`, localStorage.getItem(`agent:${a.id}`) ?? '{}')
         localStorage.removeItem(`agent:${a.id}`)
         return
-      case 'archived_texts':
-        return Object.keys(localStorage)
-          .filter((k) => k.startsWith('archived:'))
-          .map((k) => JSON.parse(localStorage.getItem(k) ?? '{}'))
-          .map((agent) => ({
-            id: agent.id,
-            name: agent.name,
-            project: agent.project,
-            since: agent.since,
-            text: (agent.entries ?? [])
-              .map((e: any) => (e.kind === 'user' ? e.text : e.kind === 'agent' ? e.blocks.map((b: any) => (b.type === 'text' ? b.text : '')).join('\n') : ''))
-              .join('\n'),
-          }))
+      case 'search_agents': {
+        const { query, projects: named, ids } = args as { query: string; projects: string[]; ids: string[] }
+        const said = (agent: any) =>
+          (agent.entries ?? []).map((e: any) => (e.kind === 'user' ? e.text : e.kind === 'agent' ? e.blocks.map((b: any) => (b.type === 'text' ? b.text : '')).join('\n') : '')).join('\n')
+        const read = (key: string, archived: boolean) => ({ agent: JSON.parse(localStorage.getItem(key) ?? '{}'), archived })
+        return [...ids.map((id) => read(`agent:${id}`, false)), ...Object.keys(localStorage).filter((k) => k.startsWith('archived:')).map((k) => read(k, true))].flatMap(({ agent, archived }) => {
+          const text = said(agent)
+          const at = text.toLowerCase().indexOf(query)
+          const isNamed = String(agent.name ?? '').toLowerCase().includes(query) || named.includes(agent.project)
+          return isNamed || at >= 0 ? [{ id: agent.id, name: agent.name, project: agent.project, since: agent.since, archived, named: isNamed, excerpt: at >= 0 ? text.slice(Math.max(0, at - 50), at + query.length + 90) : '' }] : []
+        })
+      }
       case 'list_archived':
         return Object.keys(localStorage)
           .filter((k) => k.startsWith('archived:'))

@@ -2209,17 +2209,17 @@ async fn squadron_changelog(version: String, locale: String) -> Result<String, S
 struct AgentFiles(PathBuf);
 
 #[derive(Default)]
-struct FoundCache(Mutex<HashMap<PathBuf, (std::time::SystemTime, stored::Found)>>);
+struct FoundCache(Mutex<HashMap<PathBuf, (std::time::SystemTime, std::sync::Arc<stored::Found>)>>);
 
 impl FoundCache {
-    fn get(&self, path: &Path) -> Option<stored::Found> {
+    fn get(&self, path: &Path) -> Option<std::sync::Arc<stored::Found>> {
         let modified = std::fs::metadata(path).and_then(|m| m.modified()).ok()?;
         if let Some((at, found)) = self.0.lock().unwrap().get(path)
             && *at == modified
         {
             return Some(found.clone());
         }
-        let found = stored::found(&std::fs::read_to_string(path).ok()?)?;
+        let found = std::sync::Arc::new(stored::found(&std::fs::read_to_string(path).ok()?)?);
         self.0
             .lock()
             .unwrap()
@@ -2810,26 +2810,23 @@ async fn load_entries(
 }
 
 #[tauri::command]
-async fn agent_texts(
+async fn search_agents(
     files: State<'_, AgentFiles>,
     cache: State<'_, FoundCache>,
+    query: String,
+    projects: Vec<String>,
     ids: Vec<String>,
-) -> Result<HashMap<String, String>, String> {
-    let paths: Vec<PathBuf> = ids.iter().filter_map(|id| files.path(id).ok()).collect();
-    Ok(spread(&paths, |p| cache.get(p))
-        .into_iter()
-        .map(|found| (found.id, found.text))
-        .collect())
-}
-
-#[tauri::command]
-async fn archived_texts(
-    files: State<'_, AgentFiles>,
-    cache: State<'_, FoundCache>,
-) -> Result<Vec<stored::Found>, String> {
-    Ok(spread(&json_files(&files.0.join("archived")), |p| {
-        cache.get(p)
-    }))
+) -> Result<Vec<stored::Hit>, String> {
+    let q = stored::fold(query.trim());
+    if q.is_empty() {
+        return Ok(Vec::new());
+    }
+    let live: Vec<PathBuf> = ids.iter().filter_map(|id| files.path(id).ok()).collect();
+    let mut hits = spread(&live, |p| cache.get(p)?.hit(&q, &projects, false));
+    hits.extend(spread(&json_files(&files.0.join("archived")), |p| {
+        cache.get(p)?.hit(&q, &projects, true)
+    }));
+    Ok(hits)
 }
 
 #[tauri::command]
@@ -3704,8 +3701,7 @@ pub fn run() {
             delete_agent_file,
             load_agents,
             load_entries,
-            agent_texts,
-            archived_texts,
+            search_agents,
             get_layout,
             set_layout,
             extensions_list,

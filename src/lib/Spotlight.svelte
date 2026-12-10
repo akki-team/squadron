@@ -43,9 +43,8 @@
 
   let { onclose }: { onclose: () => void } = $props()
 
-  type Found = { id: string; name: string; project: string; since: number; text: string }
-  type Entry = { agent: Pick<Agent, 'id' | 'name' | 'project' | 'since'>; archived: boolean; text: string; hay: string }
-  type Hit = Entry & { excerpt: string }
+  type Found = { id: string; name: string; project: string; since: number; archived: boolean; named: boolean; excerpt: string }
+  type Hit = { agent: Pick<Agent, 'id' | 'name' | 'project' | 'since'>; archived: boolean; named: boolean; excerpt: string }
   type Line =
     | { kind: 'row'; row: Row }
     | { kind: 'project'; project: Project }
@@ -62,15 +61,15 @@
       .map((e) => (e.kind === 'user' ? e.text : e.kind === 'agent' ? e.blocks.map((b) => (b.type === 'text' ? b.text : '')).join('\n') : ''))
       .join('\n')
 
-  const entry = (agent: Entry['agent'], isArchived: boolean, text: string): Entry => ({ agent, archived: isArchived, text, hay: text.toLowerCase() })
-
-  let pool = $state.raw<Entry[]>(agents.list.map((a) => entry(a, false, onDisk.has(a.id) ? '' : textOf(a))))
-  invoke<Found[]>('archived_texts').then((list) => (pool = [...pool, ...list.map(({ text, ...agent }) => entry(agent, true, text))]))
-  const shelved = agents.list.filter((a) => onDisk.has(a.id)).map((a) => a.id)
-  if (shelved.length)
-    invoke<Record<string, string>>('agent_texts', { ids: shelved }).then((texts) => {
-      pool = pool.map((e) => (!e.archived && e.agent.id in texts ? entry(e.agent, false, texts[e.agent.id]) : e))
+  const loaded = agents.list
+    .filter((a) => !onDisk.has(a.id))
+    .map((agent) => {
+      const text = textOf(agent)
+      return { agent, text, hay: text.toLowerCase() }
     })
+  const shelved = agents.list.filter((a) => onDisk.has(a.id)).map((a) => a.id)
+  let stored = $state.raw<Hit[]>([])
+  let asked = 0
 
   let query = $state('')
   let active = $state(0)
@@ -102,16 +101,30 @@
   const term = $derived(rows.length && rest ? rest : query.trim())
   const within = $derived(focus?.kind === 'project' ? focus.project.path : undefined)
 
+  $effect(() => {
+    const q = term.toLowerCase()
+    const ask = ++asked
+    if (!q || (focus && !within)) {
+      stored = []
+      return
+    }
+    const named = projects.list.filter((p) => p.name.toLowerCase().includes(q)).map((p) => p.path)
+    invoke<Found[]>('search_agents', { query: q, projects: named, ids: shelved }).then((list) => {
+      if (ask === asked) stored = list.map(({ archived, named, excerpt, ...agent }) => ({ agent, archived, named, excerpt }))
+    })
+  })
+
   const matched = $derived.by(() => {
     if (focus && !within) return []
     const q = term.toLowerCase()
-    const mine = within ? pool.filter((e) => e.agent.project === within) : pool
-    if (!q) return mine.filter((e) => !e.archived).sort((a, b) => b.agent.since - a.agent.since).slice(0, 12).map((e) => ({ ...e, excerpt: '' }))
-    const out: (Hit & { named: boolean })[] = []
-    for (const e of mine) {
-      const named = `${e.agent.name} ${projectOf(e.agent.project)?.name ?? ''}`.toLowerCase().includes(q)
-      const at = q.length > 1 ? wordStart(e.hay, q) : -1
-      if (named || at >= 0) out.push({ ...e, named, excerpt: at >= 0 ? snippet(e.text, at, q.length) : '' })
+    const mine = (agent: Hit['agent']) => !within || agent.project === within
+    if (!q) return agents.list.filter(mine).sort((a, b) => b.since - a.since).slice(0, 12).map((agent): Hit => ({ agent, archived: false, named: false, excerpt: '' }))
+    const out: Hit[] = stored.filter((hit) => mine(hit.agent))
+    for (const { agent, text, hay } of loaded) {
+      if (!mine(agent)) continue
+      const named = `${agent.name} ${projectOf(agent.project)?.name ?? ''}`.toLowerCase().includes(q)
+      const at = q.length > 1 ? wordStart(hay, q) : -1
+      if (named || at >= 0) out.push({ agent, archived: false, named, excerpt: at >= 0 ? snippet(text, at, q.length) : '' })
     }
     return out.sort((a, b) => Number(b.named) - Number(a.named) || Number(a.archived) - Number(b.archived) || b.agent.since - a.agent.since)
   })
