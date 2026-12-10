@@ -191,13 +191,24 @@
     stopDictation(promptFor(hints, words.map((w) => w.text)), words, (text) => composer.dictate(text))
   }
 
+  let down = false
+
   function dictationKeys(e: KeyboardEvent) {
-    if (e.type === 'keyup') return held && finishDictation()
-    if (combo(e) === binding(settings.keys, 'dictate')) {
+    const shortcut = binding(settings.keys, 'dictate')
+    const own = combo(e).split('+').pop() === shortcut.split('+').pop()
+    if (e.type === 'keyup') {
+      if (own) down = false
+      return held && finishDictation()
+    }
+    if (own && down) {
+      e.preventDefault()
+      e.stopPropagation()
+    } else if (combo(e) === shortcut) {
       if (document.querySelector('dialog[open]')) return
       e.preventDefault()
       e.stopPropagation()
-      if (e.repeat || held) return
+      if (e.repeat) return
+      down = true
       held = dictation.phase !== 'rec'
       dictate()
     } else if (e.key === 'Escape' && (fixing || cancelDictation())) {
@@ -901,6 +912,7 @@
 <svelte:window
   onkeydowncapture={dictationKeys}
   onkeyupcapture={dictationKeys}
+  onblur={() => (down = false)}
   onclick={(e) => {
     const target = e.target as HTMLElement
     if (!target.closest('[data-agent-menu]')) menuOpen = false
