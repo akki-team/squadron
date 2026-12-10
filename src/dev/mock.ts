@@ -54,6 +54,7 @@ const folder = (name: string, path: string, rules: string[] = [], cards: unknown
   rules,
   cards,
   color,
+  trusted: !path.includes('nova'),
   exists: !path.includes('absent'),
   git: !path.includes('nova'),
   branch: path.includes('nova') ? null : 'feat/T15-segmentation',
@@ -875,7 +876,7 @@ mockIPC(
       case 'restore_agent':
         projectOf.set(a.id, a.project)
         emit('agent-line', { id: a.id, line: JSON.stringify(catalog) })
-        return a.dir ?? null
+        return cmd === 'restore_agent' ? { dir: a.dir ?? null, isolated: !!a.isolated } : null
       case 'artifacts_dir':
         return '/home/demo/.local/share/squadron/artifacts'
       case 'list_artifacts':

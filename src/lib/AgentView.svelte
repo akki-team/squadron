@@ -2,7 +2,7 @@
   import { copyText } from './clipboard'
   import { invoke } from '@tauri-apps/api/core'
   import { tick, untrack, type Snippet } from 'svelte'
-  import { archive, askEdits, clock, drafts, fork, interrupt, undo, undoable, keepDraft, markUnread, mcpAct, mcpStatus, note, reload, remote, rename, reply, send, servers, setOptions, shownQuietly, onScreen, persist, useServer, VALUES, type Server } from './agents.svelte'
+  import { archive, askEdits, clock, drafts, fork, interrupt, undo, undoable, keepDraft, markUnread, mcpAct, mcpStatus, note, reload, remote, rename, reply, send, servers, setOptions, shownQuietly, onScreen, persist, useServer, TRUST, VALUES, type Server } from './agents.svelte'
   import { loadServers, mcp, type Listed } from './ondemand.svelte'
   import { claudeConfig, labelOf as settingLabel, loadSettings, loadValues, TERMINAL } from './claudeConfig.svelte'
   import Conversation from './Conversation.svelte'
@@ -543,7 +543,7 @@
         ? t('agent.planChange')
         : pending === VALUES
           ? t('agent.valuesSkip', { agent: agent.name })
-          : pending
+          : pending && pending !== TRUST
           ? t('agent.denyWith', { agent: agent.name })
           : agent.status === 'working' && !agent.held
             ? t('agent.addInstruction')
@@ -1488,7 +1488,7 @@
               {/if}
             </div>
             <button class="btn btn-primary send" disabled={!text.trim() && !comments.length && !attachments.length && !tickets.length}>
-              {pending === 'AskUserQuestion' ? t('agent.answer') : pending === 'ExitPlanMode' ? t('agent.sendFeedback') : pending && pending !== VALUES ? t('agent.deny') : t('common.send')}
+              {pending === 'AskUserQuestion' ? t('agent.answer') : pending === 'ExitPlanMode' ? t('agent.sendFeedback') : pending && pending !== VALUES && pending !== TRUST ? t('agent.deny') : t('common.send')}
             </button>
           </div>
           {#if bang}

@@ -408,7 +408,7 @@ export default {
   pilotStartTo: 'to',
   pilotStartMessage: 'First message',
   pilotStartGoal: 'Done when: {goal}',
-  pilotStartKeys: 'Esc refuses · ↵ starts',
+  pilotStartKeys: 'Esc refuses',
   pilotStartOk: 'Start it',
   pilotStartRefuse: 'Refuse',
   markRead: 'Mark as read',

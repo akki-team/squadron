@@ -25,6 +25,7 @@ export type Project = {
   review_prompt: string
   auto_review: boolean
   defaults: Defaults
+  trusted: boolean
   exists: boolean
   git: boolean
   branch: string | null

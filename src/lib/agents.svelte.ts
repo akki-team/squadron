@@ -11,7 +11,7 @@ import { insideArtifacts } from './artifacts'
 import type { Chip } from './newAgentDraft'
 import { migrate, shelf } from './artifacts.svelte'
 import { releaseAgent } from './cleanup.svelte'
-import { addRule, defaultsFor, projects, remove as drop, setCards, type Project } from './projects.svelte'
+import { addRule, defaultsFor, home, projects, remove as drop, set, setCards, type Project } from './projects.svelte'
 import { ask } from './asking.svelte'
 import { editable, matches, ruleFor, ruleLabel } from './rules'
 import { settings } from './settings.svelte'
@@ -214,7 +214,12 @@ listen<{ id: string; line: string }>('agent-line', ({ payload }) => {
   if (was !== 'done' && agent.status === 'done' && !onScreen(agent)) markUnread(agent.id, true)
   const next = agent.worktree
   if (next?.path !== previous?.path) {
-    if (!next) invoke('set_workdir', { id: agent.id, dir: null }).catch(() => {})
+    if (!next)
+      invoke('set_workdir', { id: agent.id, dir: null }).catch(() => {
+        if (agent.worktree) return
+        agent.worktree = previous
+        persist(agent)
+      })
     else
       invoke<string | null>('set_workdir', { id: agent.id, dir: next.path })
         .then(async (dir) => {
@@ -498,7 +503,7 @@ async function adopt({ link, ...data }: Agent & { link?: Chip }) {
   agents.list.push(agent)
   const moved = find(agent.id)!
   if (moved.artifacts?.length) migrate(moved).then(() => persist(moved))
-  await invoke<string | null>('restore_agent', {
+  await invoke<{ dir: string | null; isolated: boolean }>('restore_agent', {
     id: agent.id,
     project: agent.project,
     options: agent.options,
@@ -506,10 +511,12 @@ async function adopt({ link, ...data }: Agent & { link?: Chip }) {
     fork: !!agent.forkOf,
     at: agent.forkOf ? agent.forkAt : null,
     dir: agent.worktree?.path ?? null,
+    isolated: agent.isolated ?? null,
   })
-    .then((kept) => {
-      if (moved.worktree && !kept) {
-        moved.worktree = null
+    .then(({ dir, isolated }) => {
+      if ((moved.worktree && !dir) || (isolated && !moved.isolated)) {
+        if (!dir) moved.worktree = null
+        if (isolated) moved.isolated = true
         persist(moved)
       }
     })
@@ -677,6 +684,29 @@ export function giveValues(agent: Agent, ask: Ask, values: Record<string, string
   filling.delete(ask.id)
 }
 
+export const TRUST = 'squadron:trust'
+
+listen<{ agent: string; check: Record<string, any> }>('trust-ask', ({ payload }) => {
+  const agent = find(payload.agent)
+  if (!agent || agent.asks.some((a) => a.tool_name === TRUST)) return
+  agent.asks.push({ id: crypto.randomUUID(), agent: agent.id, tool_name: TRUST, input: payload.check, tool_use_id: null })
+  waitFor(agent)
+})
+
+listen<{ agent: string; error: string | null }>('trust-settled', ({ payload }) => {
+  const agent = find(payload.agent)
+  if (!agent) return
+  agent.asks = agent.asks.filter((a) => a.tool_name !== TRUST)
+  if (payload.error) fail(agent, payload.error)
+  else waitFor(agent)
+})
+
+export async function answerTrust(agent: Agent, trusted: boolean) {
+  set(await invoke<Project[]>('answer_trust', { id: agent.id, trusted }))
+  agent.entries.push({ kind: 'decision', at: Date.now(), tone: trusted ? 'ok' : 'bad', title: t(trusted ? 'trust.decidedTrust' : 'trust.decidedRestricted'), detail: home(agent.worktree?.path || agent.project) })
+  persist(agent)
+}
+
 export const SUDO = 'squadron:run_sudo'
 export const SSH_KEY = 'squadron:add_ssh_key'
 
@@ -708,6 +738,7 @@ export function settleSecret(agent: Agent, ask: Ask, outcome: number | true | st
 }
 
 export function waitingFor(ask: Ask, say = t) {
+  if (ask.tool_name === TRUST) return say('trust.waiting')
   if (ask.tool_name === VALUES) return say('shell.waitingValues')
   if (ask.tool_name === SUDO) return say('shell.waitingSudo')
   if (ask.tool_name === SSH_KEY) return say('shell.waitingPassphrase')
@@ -721,6 +752,7 @@ export function waitingDetail(agent: Agent) {
   if (!ask) return ''
   if (ask.tool_name === 'AskUserQuestion') return String(ask.input.questions?.[0]?.question ?? '')
   if (ask.tool_name === VALUES || ask.tool_name === SSH_KEY) return String(ask.input.path)
+  if (ask.tool_name === TRUST) return home(String(ask.input.dir))
   if (ask.tool_name === SUDO) return `sudo ${ask.input.command}`
   if (ask.tool_name === 'ExitPlanMode')
     return (String(ask.input.plan ?? '').split('\n').find((l) => l.trim()) ?? '').replace(/^#+\s*/, '')
@@ -840,7 +872,7 @@ export async function arm(agent: Agent) {
 
 export function reply(agent: Agent, text: string) {
   const ask = agent.asks[0]
-  if (!ask) return false
+  if (!ask || ask.tool_name === TRUST) return false
   if (ask.tool_name === 'AskUserQuestion') {
     const answers: Record<string, string> = {}
     for (const q of ask.input.questions ?? []) answers[q.question] = text
@@ -884,7 +916,10 @@ export async function create(project: string, name: string, options: Options, te
   }
   persist(agent)
   try {
-    await invoke('create_agent', { id: agent.id, project, options: $state.snapshot(agent.options), text, worktree: worktree || null, dir: dir ?? null, files })
+    if (await invoke<boolean>('create_agent', { id: agent.id, project, options: $state.snapshot(agent.options), text, worktree: worktree || null, dir: dir ?? null, files })) {
+      agent.isolated = true
+      persist(agent)
+    }
     if (dir) branchOf(agent)
     if (options.mode !== 'plan') await arm(agent)
     if (settings.remote_new_agents) await invoke('remote_control', { id: agent.id, enabled: true }).catch(() => {})
@@ -1174,6 +1209,7 @@ export async function fork(id: string, upTo?: number) {
   copy.forkOf = resumes ? source.name : null
   copy.forkAt = point.at ?? null
   copy.worktree = resumes ? snapshot.worktree : null
+  if (resumes && source.isolated) copy.isolated = true
   copy.status = 'done'
   copy.action = t('shell.forkedFrom', { name: source.name })
   const message = upTo === undefined ? undefined : snapshot.entries[upTo]

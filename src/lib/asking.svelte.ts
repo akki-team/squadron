@@ -1,3 +1,5 @@
+export const SETTLE_MS = 500
+
 type Kind = 'info' | 'warning' | 'error'
 
 type Check = { label: string; hint?: string; checked?: boolean; onchange: (checked: boolean) => void }

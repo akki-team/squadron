@@ -36,6 +36,7 @@ pub mod sudo;
 pub mod system;
 pub mod terminal;
 mod troubleshoot;
+pub mod trust;
 pub mod usage;
 pub mod wasm;
 
@@ -273,6 +274,81 @@ fn add_rule(projects: State<Projects>, path: PathBuf, rule: String) -> Result<Ve
 }
 
 #[tauri::command]
+fn project_trust(
+    projects: State<Projects>,
+    path: PathBuf,
+    dir: Option<PathBuf>,
+) -> Result<trust::Check, String> {
+    let list = projects.list.lock().unwrap();
+    let project = list
+        .iter()
+        .find(|p| p.path == path)
+        .ok_or("Unknown project.")?;
+    let dir = dir.filter(|d| d.starts_with(&path)).unwrap_or(path);
+    Ok(trust::check(project.trust.as_ref(), &dir))
+}
+
+#[tauri::command]
+fn set_trust(
+    app: AppHandle,
+    projects: State<Projects>,
+    agents: State<Agents>,
+    settings: State<Settings>,
+    path: PathBuf,
+    trusted: bool,
+) -> Result<Vec<Folder>, String> {
+    let folders = projects.update(|list| {
+        let project = list
+            .iter_mut()
+            .find(|p| p.path == path)
+            .ok_or("Unknown project.")?;
+        project.trust = Some(if trusted {
+            trust::accept(project.trust.as_ref(), &path)
+        } else {
+            trust::Trust {
+                trusted: false,
+                seen: project.trust.take().map(|t| t.seen).unwrap_or_default(),
+            }
+        });
+        Ok(())
+    })?;
+    agents.release(&app, &settings.claude(), &path);
+    Ok(folders)
+}
+
+#[tauri::command]
+fn answer_trust(
+    app: AppHandle,
+    projects: State<Projects>,
+    agents: State<Agents>,
+    settings: State<Settings>,
+    id: String,
+    trusted: bool,
+) -> Result<Vec<Folder>, String> {
+    let (project, dir) = agents.place(&id).ok_or("Unknown agent.")?;
+    let mut once = false;
+    let folders = projects.update(|list| {
+        let entry = list
+            .iter_mut()
+            .find(|p| projects::same_folder(&p.path, &project))
+            .ok_or("Unknown project.")?;
+        if trusted {
+            entry.trust = Some(trust::accept(entry.trust.as_ref(), &dir));
+        } else if entry.trust.as_ref().is_some_and(|t| t.trusted) {
+            once = true;
+        } else {
+            entry.trust = Some(trust::Trust::default());
+        }
+        Ok(())
+    })?;
+    if once {
+        agents.restrict_once(&id);
+    }
+    agents.release(&app, &settings.claude(), &project);
+    Ok(folders)
+}
+
+#[tauri::command]
 fn remove_rule(
     projects: State<Projects>,
     path: PathBuf,
@@ -474,6 +550,7 @@ struct Config {
     notify_when: String,
     notify_off: Vec<String>,
     banners_off: Vec<String>,
+    extensions_auto_update: Vec<String>,
     extension_places_off: std::collections::BTreeMap<String, Vec<String>>,
     notify_sound: Vec<String>,
     notify_turn_secs: u32,
@@ -548,6 +625,7 @@ impl Default for Config {
             notify_when: "background".into(),
             notify_off: Vec::new(),
             banners_off: Vec::new(),
+            extensions_auto_update: Vec::new(),
             extension_places_off: Default::default(),
             notify_sound: ["question", "permission", "plan", "password"]
                 .map(String::from)
@@ -1601,7 +1679,7 @@ fn reviews_dir(app: &AppHandle) -> Result<PathBuf, String> {
 
 #[tauri::command]
 async fn drop_review_checkout(app: AppHandle, dir: PathBuf) -> Result<bool, String> {
-    if dir.parent() != Some(reviews_dir(&app)?.as_path()) {
+    if !agents::review_checkout(&reviews_dir(&app)?, &dir) {
         return Ok(false);
     }
     tauri::async_runtime::spawn_blocking(move || git::drop_review_checkout(&dir))
@@ -1623,9 +1701,14 @@ async fn prune_review_checkouts(app: AppHandle, keep: Vec<PathBuf>) -> Result<us
         let Ok(list) = std::fs::read_dir(&root) else {
             return 0;
         };
+        let real: Vec<PathBuf> = keep.iter().filter_map(|k| k.canonicalize().ok()).collect();
         list.flatten()
             .map(|e| e.path())
-            .filter(|p| !keep.contains(p) && git::drop_review_checkout(p).unwrap_or(false))
+            .filter(|p| {
+                !keep.contains(p)
+                    && !p.canonicalize().is_ok_and(|r| real.contains(&r))
+                    && git::drop_review_checkout(p).unwrap_or(false)
+            })
             .count()
     })
     .await
@@ -1639,7 +1722,9 @@ async fn restore_review_checkout(
     dir: PathBuf,
     head: String,
 ) -> Result<(), String> {
-    if dir.parent() != Some(reviews_dir(&app)?.as_path()) {
+    let root = reviews_dir(&app)?;
+    std::fs::create_dir_all(&root).map_err(|e| e.to_string())?;
+    if !agents::review_checkout(&root, &dir) {
         return Err("Not a review checkout.".into());
     }
     tauri::async_runtime::spawn_blocking(move || {
@@ -1952,19 +2037,26 @@ async fn create_agent(
     worktree: Option<String>,
     dir: Option<PathBuf>,
     files: Option<Vec<PathBuf>>,
-) -> Result<(), String> {
-    agents.register(&id, project, options, None, false)?;
+) -> Result<bool, String> {
+    let isolated = dir.as_deref().is_some_and(agents::reviews_branch);
+    agents.register(&id, project, options, None, false, isolated)?;
     agents.set_dir(&id, dir)?;
     if let Some(name) = worktree {
         agents.new_worktree(&id, &name)?;
     }
     let files = files.unwrap_or_default();
     if text.trim().is_empty() && files.is_empty() {
-        return Ok(());
+        return Ok(isolated);
     }
     let content = attach::content(&text, &files)?;
     agents.send(&app, &settings.claude(), &id, content)?;
-    Ok(())
+    Ok(isolated)
+}
+
+#[derive(serde::Serialize)]
+struct Restored {
+    dir: Option<PathBuf>,
+    isolated: bool,
 }
 
 #[tauri::command]
@@ -1978,8 +2070,10 @@ async fn restore_agent(
     fork: bool,
     at: Option<String>,
     dir: Option<PathBuf>,
-) -> Result<Option<PathBuf>, String> {
-    agents.register(&id, project, options, session_id, fork)?;
+    isolated: Option<bool>,
+) -> Result<Restored, String> {
+    let isolated = isolated.unwrap_or_else(|| dir.as_deref().is_some_and(agents::was_review));
+    agents.register(&id, project, options, session_id, fork, isolated)?;
     let kept = match dir {
         Some(d) if d.join(".git").exists() => match agents.set_dir(&id, Some(d.clone())) {
             Ok(real) => real.and(Some(d)),
@@ -1993,7 +2087,10 @@ async fn restore_agent(
     if let Some(at) = at {
         agents.fork_at(&id, &at)?;
     }
-    Ok(kept)
+    Ok(Restored {
+        dir: kept,
+        isolated,
+    })
 }
 
 #[tauri::command]
@@ -2037,7 +2134,8 @@ fn fork_agent(
     let session = agents
         .session_id(&from)
         .ok_or("This agent has no session to fork yet.")?;
-    agents.register(&id, project, options, Some(session), true)?;
+    let isolated = agents.isolated(&from);
+    agents.register(&id, project, options, Some(session), true, isolated)?;
     match at {
         Some(at) => agents.fork_at(&id, &at),
         None => Ok(()),
@@ -3505,6 +3603,9 @@ pub fn run() {
             set_agent_tools,
             archived_entries,
             add_rule,
+            project_trust,
+            set_trust,
+            answer_trust,
             answer_permission,
             pilot_reply,
             set_agent_options,

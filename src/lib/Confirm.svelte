@@ -1,16 +1,25 @@
 <script lang="ts">
   import HostLogo from './HostLogo.svelte'
   import { t } from './i18n/index.svelte'
-  import { questions } from './asking.svelte'
+  import { SETTLE_MS, questions } from './asking.svelte'
 
   const current = $derived(questions[0])
   let dialog = $state<HTMLDialogElement>()
+  let refuse = $state<HTMLButtonElement>()
+  let ok = $state<HTMLButtonElement>()
+  let ready = false
 
   $effect(() => {
-    if (current && dialog && !dialog.open) dialog.showModal()
+    if (!current || !dialog) return
+    if (!dialog.open) dialog.showModal()
+    ;(refuse ?? ok)?.focus()
+    ready = false
+    const timer = setTimeout(() => (ready = true), SETTLE_MS)
+    return () => clearTimeout(timer)
   })
 
   function answer(yes: boolean) {
+    if (yes && !ready) return
     const done = questions.shift()
     if (!questions.length) dialog?.close()
     done?.answer(yes)
@@ -51,10 +60,9 @@
     {/if}
     <div class="actions">
       {#if current.choice}
-        <button class="btn btn-secondary" onclick={() => answer(false)}>{current.cancelLabel ?? t('common.cancel')}</button>
+        <button bind:this={refuse} class="btn btn-secondary" onclick={() => answer(false)}>{current.cancelLabel ?? t('common.cancel')}</button>
       {/if}
-      <!-- svelte-ignore a11y_autofocus -->
-      <button class="btn" class:btn-primary={!current.danger} class:danger={current.danger} autofocus onclick={() => answer(true)}>
+      <button bind:this={ok} class="btn" class:btn-primary={!current.danger} class:danger={current.danger} onclick={() => answer(true)}>
         {current.okLabel ?? t('common.ok')}
       </button>
     </div>

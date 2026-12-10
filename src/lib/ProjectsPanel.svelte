@@ -12,6 +12,7 @@
   import StatusIcon from './StatusIcon.svelte'
   import { tucked } from './stream'
   import { errorText, t } from './i18n/index.svelte'
+  import Icon from './Icon.svelte'
 
   type GroupRow = Extract<Row, { kind: 'group' }>
 
@@ -450,6 +451,7 @@
       {#if row.project.pinned}
         <svg class="pinned" width="11" height="11" viewBox="0 0 24 24" role="img" aria-label={t('shell.pinned')}><path d="M9 4h6l-1 6 4 4H6l4-4zM12 14v6" /></svg>
       {/if}
+      {#if !row.project.trusted}<span class="restricted" role="img" aria-label={t('trust.restrictedTip')} title={t('trust.restrictedTip')}><Icon name="restricted" size={12} /></span>{/if}
       {@render tail(stat(row.project.path))}
     </button>
   {/if}
@@ -660,6 +662,12 @@
 {/if}
 
 <style>
+  .restricted {
+    flex: none;
+    display: inline-flex;
+    color: var(--text-faint);
+  }
+
   .panel {
     position: fixed;
     z-index: 40;
