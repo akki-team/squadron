@@ -271,7 +271,7 @@
     {@render together(cur, all.filter((p) => p !== cur))}
   {:else if !compact}
     {#if name}<span class="gname">{name}</span>{/if}
-    <span class="gcount">{item.projects.length}</span>
+    {rep.name}
     {@render urgent(all)}
   {/if}
 {/snippet}
@@ -1037,11 +1037,6 @@
   .crumbsep {
     color: var(--text-faint);
     font-weight: 400;
-  }
-
-  .gcount {
-    font: 11.5px var(--mono);
-    color: var(--text-faint);
   }
 
   .cb {
