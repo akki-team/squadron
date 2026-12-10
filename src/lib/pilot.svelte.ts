@@ -4,8 +4,7 @@ import { families } from './commands'
 import { invoke } from '@tauri-apps/api/core'
 import { homeDir, join } from '@tauri-apps/api/path'
 import { listen } from '@tauri-apps/api/event'
-import { askStart } from './asking.svelte'
-import { askSecret, askValues, branchOf, create, enableTools, ensureLoaded, find, importSession, knownSessions, ofProject, persist, pin, rename, send, useServer, waitingFor, SSH_KEY, SUDO, type Elsewhere } from './agents.svelte'
+import { askSecret, askStart, askValues, branchOf, create, enableTools, ensureLoaded, find, importSession, knownSessions, ofProject, persist, pin, rename, send, useServer, waitingFor, SSH_KEY, SUDO, type Elsewhere } from './agents.svelte'
 import { loadServers } from './ondemand.svelte'
 import { missing, OPTIONAL_TOOLS } from './lean'
 import { moveCard, type Card, type Column } from './board'
@@ -139,8 +138,7 @@ const tools: Record<string, (caller: Agent, args: Record<string, any>) => unknow
         })
       : null
     const home = projects.list.find((p) => p.path === caller.project)!
-    if (
-      !(await askStart({
+    const outcome = await askStart(caller, {
         caller: caller.name,
         from: { name: home.name, color: home.color },
         to: { name: project.name, color: project.color },
@@ -153,9 +151,8 @@ const tools: Record<string, (caller: Agent, args: Record<string, any>) => unknow
         card: card?.key || undefined,
         prompt: text,
         goal,
-      }))
-    )
-      throw new Error('The user refused to start this agent.')
+      })
+    if (outcome !== true) throw new Error(`The user refused to start this agent${outcome ? `, and wrote: ${outcome}` : ''}.`)
     const id = await create(project.path, name, options, text, { from: { by: caller.name, id: caller.id }, goal, dir: dir || undefined })
     if (card) await setCards(project.path, project.cards.map((c) => (c.id === card.id ? { ...c, agent: id, column: 'progress' } : c)))
     const until = goal ? ` It works until this goal is met: ${goal}${options.mode === 'plan' ? ' (once the user approves its plan)' : ''}.` : ''
