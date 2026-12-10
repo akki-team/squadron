@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.86.0 · 2026-12-10
+
+### Agents
+- New agent opens as a draft in the conversation, with a dictation mic, instead of a dialog.
+- When an agent asks to start another one, the request waits as a card in its conversation instead of a dialog that takes the focus.
+- The agent list shows each agent as a framed card with its state icon in a round tile, and the + Agent button sits at the end of its header.
+- Draft pull requests stay out of your reviews until they are ready, and review agents re-post what is left of a partly fixed or outdated thread as a new comment.
+- An agent stays working, not unread, when a queued message follows a finished /compact.
+
+### Search
+- Spotlight stays fast with many conversations, and the first search is as fast as the next ones.
+- Find in a conversation stays put while you type, starts from the messages on screen and jumps between matches instantly.
+
+### Composer
+- Holding Ctrl Shift Space on Linux keeps dictating when the key repeats, and releasing it no longer opens Spotlight nor cuts off the last word.
+- The dictation bar says the microphone is opening until it hears sound.
+
+### Interface
+- Open projects of a group gather into one header tab, with a color, an icon or an image per group. A ⋯ button on a group's header opens its menu.
+- Right-click menus open on Wayland.
+- Tooltips are drawn by Squadron, with shortcuts shown as keys.
+- The folded S logo replaces the copper triangle: it fills while the app loads and redraws itself while Squadron checks for updates.
+- Settings › Troubleshooting opens a prefilled GitHub issue, with masked diagnostics and similar issues.
+
+### Security
+- Squadron asks before agents apply a project's own Claude Code settings, and again when they change.
+- Bash permission cards show the exact command line by line, and they and tool rows mark bidi and zero-width characters.
+- Approval dialogs open with focus on the safe choice.
+- SSH keys go only to a verified or trusted agent, and review agents cannot leave the reviews folder.
+- Artifact and extension pages are served from a private local address, and browser tabs no longer reach Squadron's internals.
+
+### Extensions
+- An Auto-update switch in each extension's Options installs new versions in the background and notifies you.
+- API 1.31: extensions get Squadron's interface language, `squadron.language()` in pages and `host::lang()` in the WASM.
+- API 1.32: `permissions.account-hosts` lets an account bound to one host also send its fields to the other approved hosts of the same service.
+
 ## 0.85.0 · 2026-12-08
 
 ### Interface
