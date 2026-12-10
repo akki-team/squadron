@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.87.0 · 2026-12-10
+
+### Agents
+- Working agent cards show an activity effect chosen in Settings › Preferences: snake, sweep, ping or none.
+- The New agent draft drops the Clear button and shows ↵ for Enter on Start agent.
+
+### Projects
+- Projects can show an icon or your image instead of their colored square, and agents can set the color and logo of a project or a group.
+- A closed group tab shows the name of the group's last open project instead of the count.
+
+### Interface
+- The opening animation never stalls while Squadron loads, and the window opens dark instead of white.
+
+### Security
+- The folder trust card asks in plain words whether you trust the project, says when its settings live only on this computer, and keeps the technical list behind Details.
+
+### Fixes
+- WSL projects on Windows no longer get bursts of git processes while pull requests are looked up.
+- Extension updates stop reappearing when an extension's repository and the official index hold different archives of the same version.
+
 ## 0.86.0 · 2026-12-10
 
 ### Agents

@@ -1,5 +1,25 @@
 # Nouveautés
 
+## 0.87.0 · 2026-12-10
+
+### Agents
+- Les cartes des agents au travail montrent un effet d’activité choisi dans Réglages › Préférences : serpent, balayage, onde ou aucun.
+- Le brouillon « Nouvel agent » perd le bouton Effacer et affiche ↵ pour Entrée sur Lancer l’agent.
+
+### Projets
+- Les projets peuvent afficher une icône ou votre image au lieu de leur carré de couleur, et les agents peuvent régler la couleur et le logo d’un projet ou d’un groupe.
+- L’onglet d’un groupe fermé affiche le nom du dernier projet ouvert du groupe au lieu du nombre.
+
+### Interface
+- L’animation d’ouverture ne se fige plus pendant le chargement de Squadron, et la fenêtre s’ouvre en sombre au lieu de blanc.
+
+### Sécurité
+- La carte de confiance d’un dossier vous demande simplement si vous faites confiance au projet, signale quand ses réglages n’existent que sur cet ordinateur et range la liste technique derrière Détails.
+
+### Correctifs
+- Les projets WSL sous Windows ne lancent plus de rafales de processus git pendant la recherche des pull requests.
+- Les mises à jour d’extensions ne réapparaissent plus quand le dépôt d’une extension et l’index officiel contiennent des archives différentes de la même version.
+
 ## 0.86.0 · 2026-12-10
 
 ### Agents
