@@ -3594,6 +3594,7 @@ pub fn run() {
             sudo::sudo_run,
             sudo::sudo_stop,
             ssh::ssh_key_state,
+            ssh::ssh_agent_state,
             ssh::ssh_add_key,
             ondemand::mcp_on_demand,
             ondemand::mcp_everywhere,
@@ -3993,6 +3994,7 @@ pub fn run() {
             RunEvent::Exit => {
                 app.state::<Agents>().stop_all();
                 app.state::<Terminals>().close_all();
+                ssh::stop_own_agent();
             }
             #[cfg(target_os = "macos")]
             RunEvent::Reopen { .. } => {

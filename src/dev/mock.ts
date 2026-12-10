@@ -1531,6 +1531,8 @@ mockIPC(
         return
       case 'ssh_key_state':
         return 'encrypted'
+      case 'ssh_agent_state':
+        return { socket: '/run/user/1000/gcr/ssh', state: 'unverified' }
       case 'ssh_add_key':
         if (a.passphrase !== 'demo') throw 'Wrong passphrase.'
         return
