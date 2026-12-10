@@ -316,7 +316,7 @@ function forgetIgnored(dir: string, found: Omit<Lists, 'error'>) {
   if (stale.length) saveIgnored()
 }
 
-export const waitsFor = (dir: string, pull: Pull) => !ignored(dir, pull) && (!pull.reviewed || (pull.reviewed !== 'approved' && moved(dir, pull)))
+export const waitsFor = (dir: string, pull: Pull) => !pull.draft && !ignored(dir, pull) && (!pull.reviewed || (pull.reviewed !== 'approved' && moved(dir, pull)))
 
 export const needsYou = (project: string) => {
   const found = lists[project]

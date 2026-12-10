@@ -146,6 +146,10 @@ describe('waiting on a pull request', () => {
 })
 
 describe('ignored pull requests', () => {
+  it('a draft pull request does not wait for your review until it is ready', () => {
+    expect(waitsFor('/i', pull(22, { draft: true }))).toBe(false)
+    expect(waitsFor('/i', pull(22))).toBe(true)
+  })
 
   it('an ignored pull request no longer waits for you, until you bring it back', async () => {
     forge.lists = { review: [pull(20)], mine: [], others: [] }
