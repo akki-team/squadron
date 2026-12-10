@@ -122,6 +122,7 @@ Elles sont déclarées dans le manifeste, montrées à l'installation et accept�
 
 - `exec` : les programmes que le WASM peut lancer, avec n'importe quels arguments, sans shell.
 - `network` : les noms d'hôte que `host::fetch` peut joindre, en HTTPS.
+- `account-hosts` (1.32.0) : les autres hôtes du même service où vont les champs d'un compte lié à un hôte de `network`, chaque paire acceptée à part.
 - **Dossier de données** : `host::data-dir` (1.2.0) rend `<config>/extensions-data/<id>`, créé au premier appel, gardé aux mises à jour et à la désinstallation comme l'état. C'est là qu'une extension pose les fichiers sur lesquels travaillent ses commandes (`exec` avec ce dossier).
 - `agents` : `read` donne les agents ouverts et ce qu'ils font (`host::agents`), `archive` permet d'en archiver (`host::archive-agent`). *Fait en 1.1.0.*
 - `agents` : `activity` voit tous les agents, archivés compris, et ce qu'ils font, `show` en affiche un ; `projects: ["read"]` voit projets et groupes ; `usage: ["read"]` voit les limites de Claude et l'état de son API. *Fait en 1.7.0.*
@@ -376,7 +377,7 @@ Pour qu'une extension parle à un service dont l'adresse dépend de l'utilisateu
 - **Lien sous un champ** : `url` facultatif, en `https://`, ouvert dans le navigateur comme `url.open`. Le texte de `hint` devient le lien, ou « Create one » / « En créer un » sans `hint`. Même chose pour un `contributes.secrets`.
 - **`host::accounts`** : les comptes, avec leur `id` et leurs champs `text` et `host`, jamais les secrets. L'événement `accounts.changed` part à chaque ajout, modification ou retrait.
 - **Hôte saisi** : un champ `host` accepte `https://acme.atlassian.net/…` et garde `acme.atlassian.net`. Les requêtes et les redirections peuvent viser cet hôte sans entrée dans `permissions.network` : l'utilisateur l'a tapé lui-même.
-- **Champs dans les en-têtes** : `{{<compte>.<champ>}}` donne la valeur d'un champ, secret ou non. Les champs d'un compte qui a un `host` ne partent que vers cet hôte : sinon la requête est refusée. `{{base64:<a>:<b>}}` donne le base64 des valeurs de `a` et `b` jointes par `:`, ce qu'attend l'authentification Basic : `("Authorization", "Basic {{base64:3f9a1c2e.email:3f9a1c2e.token}}")`. Les secrets et leur encodage sont remplacés par `[secret]` dans la réponse ; un champ non secret, comme l'e-mail, ne l'est pas. reqwest retire `Authorization` d'une redirection vers un autre hôte (vérifié par un test réseau) : un jeton passé dans un autre en-tête suit la redirection.
+- **Champs dans les en-têtes** : `{{<compte>.<champ>}}` donne la valeur d'un champ, secret ou non. Les champs d'un compte qui a un `host` ne partent que vers cet hôte, ou vers ceux que `permissions.account-hosts` lui associe (API 1.32) : sinon la requête est refusée. `{{base64:<a>:<b>}}` donne le base64 des valeurs de `a` et `b` jointes par `:`, ce qu'attend l'authentification Basic : `("Authorization", "Basic {{base64:3f9a1c2e.email:3f9a1c2e.token}}")`. Les secrets et leur encodage sont remplacés par `[secret]` dans la réponse ; un champ non secret, comme l'e-mail, ne l'est pas. reqwest retire `Authorization` d'une redirection vers un autre hôte (vérifié par un test réseau) : un jeton passé dans un autre en-tête suit la redirection.
 - **`host::fetch-bytes`** : comme `fetch`, corps en octets, pour une image ou un avatar à passer au panneau en `data:` (la CSP du panneau les accepte).
 - **`host::download`** : écrit le corps dans le dossier de données (`name` relatif, sans `..` ni nom caché), 120 s et 200 Mo au plus, et rend son chemin et sa taille.
 - **`host::open-file`** : ouvre un fichier du dossier de données dans l'application de l'utilisateur, avec la règle des pièces jointes : documents et images seulement, jamais un programme.
@@ -609,7 +610,7 @@ fn forge(call: String, input: String) -> Result<String, String> {
 
 - **Secrets on standard input**: `permissions.exec` also takes `{ "program": "java", "secrets": true }` next to plain names. Such a program asks for two grants, `exec:java` and `exec-secrets:java`, and the approval says "java receives secrets on its standard input". `host::exec-input` then resolves `{{account.field}}` and `{{secret-id}}` in `input` with the rules of `fetch`, never in `args` or `env` (readable in `/proc`). A placeholder that resolves for an undeclared program fails the call; one that resolves to nothing passes as is. A field of an account with a `host` field never goes to a program. The values used are replaced with `[secret]` in stdout and stderr.
 - **Form bodies**: with `content-type: application/x-www-form-urlencoded` (any case, `; charset` allowed), `{{…}}` in the body is resolved and percent-encoded with the rules of headers, and the values are scrubbed from the answer, raw and encoded. Other bodies go as they are.
-- **`host::fetch-capture(request, account, fields)`**: sends like `fetch`; on a 2xx JSON object answer, each listed top-level key that holds a non-empty string is saved into the keyring as the given field of `account` and replaced with `[secret]` in what the WASM gets. `fields` pairs a JSON key with a field id, like `[("refresh_token", "refresh-token")]`. Each field must be of kind `captured`, the account must exist, and an account with a `host` field only captures from that host. The next `fetch` uses the captured value through `{{account.field}}`.
+- **`host::fetch-capture(request, account, fields)`**: sends like `fetch`; on a 2xx JSON object answer, each listed top-level key that holds a non-empty string is saved into the keyring as the given field of `account` and replaced with `[secret]` in what the WASM gets. `fields` pairs a JSON key with a field id, like `[("refresh_token", "refresh-token")]`. Each field must be of kind `captured`, the account must exist, and an account with a `host` field only captures from that host, even when `permissions.account-hosts` sends its fields to other hosts (API 1.32). The next `fetch` uses the captured value through `{{account.field}}`.
 - **`captured` fields**: a field kind of `contributes.accounts.fields` that the user never types. It is never required, and saving the form keeps it. Removing the account drops it. Since Squadron 0.74, the form shows one line for all of them: "Sign-in · after you save, the service opens in your browser", then "Signed in" once one of them is set; their `label` and `hint` are not shown.
 - **`host::open-account(account, values) -> result<string, string>`**: opens Settings on the extension's page with its account form unfolded, `account` to edit one (none to add), `values` a JSON object of text or host fields to prefill. Answers at once with a form id; the extension's `on-event` later gets `account.form` with `{ "form": id, "account": saved id }` or `{ "form": id, "error": "…" }` when the user cancels, closes Settings or another `open-account` of the same extension replaces it. Async, so the extension's single worker keeps serving its events, tools and panels while the user types.
 - An extension that imports `fetch-capture` or `open-account` does not load in a Squadron older than API 1.16; the object form of `permissions.exec` and the `captured` kind are refused by an older Squadron's manifest check.
@@ -718,6 +719,23 @@ An extension that calls it needs Squadron 0.80 and declares `"squadron": ">=0.80
 An extension that calls it needs Squadron 0.86 and declares `"squadron": ">=0.86.0"`; an older Squadron does not load it.
 
 - **`host::lang() -> string`**: the language of Squadron's interface, `en` or `fr`, the one its pages get from `squadron.language`: the user's choice in Settings › Preferences, or the system's when they left it to the system. It changes as soon as the user changes it, so read it at each use rather than once on `started`. No permission to declare.
+
+### Fields of an account on other hosts of its service (API 1.32)
+
+An extension that uses it needs Squadron 0.86 and declares `"squadron": ">=0.86.0"`. An older Squadron ignores the key: the fields of a bound account then only go to its own host.
+
+- **`permissions.account-hosts`**: a host of `permissions.network` mapped to other hosts of `permissions.network`. The fields of an account whose `host` field holds that host also go to those hosts through `{{account.field}}`. A service that logs in on one host and serves its APIs on others, like Google, keeps its captured token in the keyring:
+
+```json
+"permissions": {
+  "network": ["oauth2.googleapis.com", "sheets.googleapis.com", "www.googleapis.com"],
+  "account-hosts": { "oauth2.googleapis.com": ["sheets.googleapis.com", "www.googleapis.com"] }
+}
+```
+
+- Only an account whose typed host equals the key is concerned: an account on a site the user typed, like `acme.atlassian.net`, stays bound to its own site. A key or a target missing from `permissions.network` makes the manifest invalid.
+- Each pair is a permission of its own on the install screen ("Fields of an account on oauth2.googleapis.com also go to sheets.googleapis.com"), and an update that adds a pair asks again.
+- `fetch-capture` still captures only from the account's host, and `exec-input` still never hands the fields of a bound account to a program.
 
 ### Header pages and project folders (API 1.29)
 

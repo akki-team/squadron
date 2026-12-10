@@ -1,4 +1,4 @@
-package squadron:api@1.31.0;
+package squadron:api@1.32.0;
 
 interface types {
   /// The agent a call is about.

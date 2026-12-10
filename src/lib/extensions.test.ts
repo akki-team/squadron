@@ -470,6 +470,21 @@ describe('extensions', () => {
     expect(with_({ options: [twice, twice] })).toEqual(['extensions.twiceOption'])
   })
 
+  it('asks to send the fields of an account on a listed host to other listed hosts', () => {
+    const base = { id: 'g', version: '1.0.0', api: 1, name: { en: 'G' } }
+    const network = ['oauth2.googleapis.com', 'sheets.googleapis.com', 'www.googleapis.com']
+    const ok = { ...base, permissions: { network, 'account-hosts': { 'oauth2.googleapis.com': ['sheets.googleapis.com', 'www.googleapis.com'] } } }
+    expect(keys(ok)).toEqual([])
+    for (const hosts of [{ 'acme.atlassian.net': ['sheets.googleapis.com'] }, { 'oauth2.googleapis.com': ['acme.atlassian.net'] }, { 'oauth2.googleapis.com': [] }, { 'oauth2.googleapis.com': 'sheets.googleapis.com' }, ['oauth2.googleapis.com']])
+      expect(keys({ ...base, permissions: { network, 'account-hosts': hosts } })).toEqual(['extensions.badAccountHosts'])
+    expect(keys({ ...base, permissions: { 'account-hosts': { 'oauth2.googleapis.com': ['sheets.googleapis.com'] } } })).toEqual(['extensions.badAccountHosts'])
+    const pairs = ['account-host:oauth2.googleapis.com>sheets.googleapis.com', 'account-host:oauth2.googleapis.com>www.googleapis.com']
+    const found = [{ dir: '/m/g', linked: false, manifest: ok, error: null }]
+    const nets = network.map((h) => `net:${h}`)
+    expect(load(found, [], { g: nets })[0].pending).toEqual(pairs)
+    expect(grantsOf(load(found, [], { g: [...nets, pairs[0]] })[0])).toEqual([...nets, pairs[0]])
+  })
+
   it('asks to see and archive agents', () => {
     const base = { id: 'jira', version: '1.0.0', api: 1, name: { en: 'Jira' } }
     const both = { ...base, permissions: { agents: ['read', 'archive'] } }

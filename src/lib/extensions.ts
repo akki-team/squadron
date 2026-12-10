@@ -85,7 +85,7 @@ export const USAGE_ACCESS = ['read', 'stats'] as const
 
 export type Exec = string | { program: string; secrets?: boolean }
 
-export type Permissions = { exec?: Exec[]; network?: string[]; agents?: (typeof AGENT_ACCESS)[number][]; projects?: (typeof READ_ACCESS)[number][]; usage?: (typeof USAGE_ACCESS)[number][] }
+export type Permissions = { exec?: Exec[]; network?: string[]; 'account-hosts'?: Record<string, string[]>; agents?: (typeof AGENT_ACCESS)[number][]; projects?: (typeof READ_ACCESS)[number][]; usage?: (typeof USAGE_ACCESS)[number][] }
 
 export type Manifest = {
   id: string
@@ -278,6 +278,10 @@ export function validate(raw: unknown, taken: string[] = []): { manifest?: Manif
     problems.push(['extensions.badExec'])
   const network = isObject(raw.permissions) ? raw.permissions.network : undefined
   if (network !== undefined && (!Array.isArray(network) || !network.every((h) => typeof h === 'string' && /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(h)))) problems.push(['extensions.badNetwork'])
+  const hosts = isObject(raw.permissions) ? raw.permissions['account-hosts'] : undefined
+  const listed = (h: unknown) => Array.isArray(network) && network.includes(h)
+  if (hosts !== undefined && !(isObject(hosts) && Object.entries(hosts).every(([from, to]) => listed(from) && Array.isArray(to) && to.length && to.every(listed))))
+    problems.push(['extensions.badAccountHosts'])
   const access = isObject(raw.permissions) ? raw.permissions.agents : undefined
   if (access !== undefined && (!Array.isArray(access) || !access.every((a) => (AGENT_ACCESS as readonly unknown[]).includes(a)))) problems.push(['extensions.badAgents'])
   for (const [kind, problem, allowed] of [['projects', 'extensions.badProjects', READ_ACCESS], ['usage', 'extensions.badUsage', USAGE_ACCESS]] as const) {
@@ -363,6 +367,10 @@ export const execOf = (exec: Exec[] = []) => exec.flatMap((e) => (typeof e === '
 
 export const NET = 'net:'
 
+export const ACCOUNT_HOST = 'account-host:'
+
+export const accountHostsOf = (permissions?: Permissions) => Object.entries(permissions?.['account-hosts'] ?? {}).flatMap(([from, to]) => to.map((h) => `${ACCOUNT_HOST}${from}>${h}`))
+
 export const ARGS = 'args:'
 
 export const AGENTS = 'agents:'
@@ -379,6 +387,7 @@ export const commandsOf = (manifest: Manifest) => [
     ...(manifest.contributes?.tools ?? []).flatMap((t) => (t.command ? [t.command] : [])),
     ...execOf(manifest.permissions?.exec),
     ...(manifest.permissions?.network ?? []).map((h) => NET + h),
+    ...accountHostsOf(manifest.permissions),
     ...(manifest.permissions?.agents ?? []).map((a) => AGENTS + a),
     ...(manifest.permissions?.projects ?? []).map((a) => PROJECTS + a),
     ...(manifest.permissions?.usage ?? []).map((a) => USAGE + a),
@@ -387,7 +396,7 @@ export const commandsOf = (manifest: Manifest) => [
   ]),
 ]
 
-export const grantsOf = (extension: Extension) => extension.commands.filter((c) => [EXEC, EXEC_SECRETS, NET, AGENTS, PROJECTS, USAGE].some((p) => c.startsWith(p)) && !extension.pending.includes(c))
+export const grantsOf = (extension: Extension) => extension.commands.filter((c) => [EXEC, EXEC_SECRETS, NET, ACCOUNT_HOST, AGENTS, PROJECTS, USAGE].some((p) => c.startsWith(p)) && !extension.pending.includes(c))
 
 export function load(found: Found[], disabled: string[], approved: Record<string, string[]> = {}, app = ''): Extension[] {
   const taken: string[] = []

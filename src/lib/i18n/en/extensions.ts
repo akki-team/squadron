@@ -56,6 +56,8 @@ export default {
   reservedArg: 'contributes.args: Squadron sets {arg} itself.',
   network: 'HTTPS requests to {host}',
   badNetwork: 'permissions.network must be a list of host names, like ["api.github.com"].',
+  accountHost: 'Fields of an account on {from} also go to {to}',
+  badAccountHosts: 'permissions.account-hosts must map a host to a list of hosts, like { "oauth2.googleapis.com": ["sheets.googleapis.com"] }, each one listed in permissions.network.',
   agentsRead: 'Sees your agents and what they are doing',
   agentsArchive: 'Archives your agents that are not working',
   agentsActivity: 'Sees all your agents, archived ones included: their names, states, the tools they run, who started them and whether you read them, never their conversations',
