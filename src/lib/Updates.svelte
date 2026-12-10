@@ -9,7 +9,7 @@
   import { ui } from './actions.svelte'
   import { errorText, list, locale, number, t } from './i18n/index.svelte'
   import { newer, ownerOf, releasesOf, updatesOf, type CatalogEntry, type Extension } from './extensions'
-  import { asks, catalog, commandLine, extensions, install } from './extensions.svelte'
+  import { catalog, extensions, install, newAccess } from './extensions.svelte'
   import { fromOf, nameOf } from './extension-pages.svelte'
   import { install as installSquadron, releasesIn, update, type Release } from './update.svelte'
 
@@ -22,8 +22,7 @@
     updatesOf(extensions.list, catalog.entries ?? [], extensions.origins, extensions.hashes).flatMap((entry) => {
       const e = extensions.list.find((x) => x.id === entry.id && !x.linked)
       if (!e?.manifest) return []
-      const granted = e.commands.map(commandLine)
-      return [{ e, entry, from: e.manifest.version, asking: asks(entry).filter((line) => !granted.includes(line)) }]
+      return [{ e, entry, from: e.manifest.version, asking: newAccess(e, entry) }]
     })
 
   let rows = $state.raw<Row[]>(untrack(() => (update.checking ? [] : collect())))
