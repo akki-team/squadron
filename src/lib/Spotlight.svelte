@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ProjectMark from './ProjectMark.svelte'
   import { perform, ui } from './actions.svelte'
   import { tour } from './tour.svelte'
   import { message } from './asking.svelte'
@@ -520,7 +521,7 @@
               {@const project = projectOf(hit.agent.project)}
               <button class="hit" onclick={() => choose(i)} onmousemove={() => (active = i)}>
                 <span class="line" style:--project={project?.color}>
-                  <span class="square" aria-hidden="true"></span>
+                  {#if project}<ProjectMark {project} size={16}><span class="square" aria-hidden="true"></span></ProjectMark>{:else}<span class="square" aria-hidden="true"></span>{/if}
                   <strong>{#each parts(hit.agent.name) as part, p (p)}{#if part.hit}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}</strong>
                   {#if !focus}<span class="where">{project?.name ?? ''}</span>{/if}
                   {#if hit.archived}<span class="tag">{t('shell.searchArchivedTag')}</span>{/if}

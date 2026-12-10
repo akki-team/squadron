@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ProjectMark from './ProjectMark.svelte'
   import { getCurrentWindow } from '@tauri-apps/api/window'
   import { flip } from 'svelte/animate'
   import { inView } from './clicks'
@@ -299,7 +300,7 @@
       <span class="section">{t('shell.groupNeedsYou')}</span>
       {#each noisy as project (project.path)}
         <button role="menuitem" class={glow(working(project.path))} style:--project={project.color} aria-current={project.path === projects.current ? 'page' : undefined} onclick={() => choose(project.path)}>
-          <span class="dot" aria-hidden="true"></span><span class="grow">{project.name}</span>
+          <ProjectMark {project} size={16}><span class="dot" aria-hidden="true"></span></ProjectMark><span class="grow">{project.name}</span>
           <span class="count">{chain(projects.groups, project.group).at(-1)?.name}</span>
           {@render light(project)}
         </button>
@@ -332,7 +333,7 @@
             aria-current={project.path === projects.current ? 'page' : undefined}
             onclick={() => choose(project.path)}
           >
-            <span class="dot" aria-hidden="true"></span><span class="grow">{project.name}</span>
+            <ProjectMark {project} size={16}><span class="dot" aria-hidden="true"></span></ProjectMark><span class="grow">{project.name}</span>
             {@render light(project)}
           </button>
         {/if}
@@ -426,7 +427,7 @@
           onclick={() => choose(project.path)}
           oncontextmenu={(e) => (e.preventDefault(), (context = { path: project.path, x: e.clientX, y: e.clientY }))}
         >
-          <span class="dot" aria-hidden="true"></span>
+          <ProjectMark {project}><span class="dot" aria-hidden="true"></span></ProjectMark>
           {project.name}
           {@render marks(project)}
           <span
@@ -492,7 +493,7 @@
             {#each found as project (project.path)}
               <span class="entry">
                 <button role="menuitem" class={glow(working(project.path))} style:--project={project.color} onclick={() => choose(project.path)}>
-                  <span class="dot" aria-hidden="true"></span><span class="grow">{project.name}</span>
+                  <ProjectMark {project} size={16}><span class="dot" aria-hidden="true"></span></ProjectMark><span class="grow">{project.name}</span>
                   {@render light(project)}
                 </button>
                 {#if !project.pinned}
@@ -535,7 +536,7 @@
             <span class="section">{t('shell.pullsToReview')}</span>
             {#each pullProjects as { project, count } (project.path)}
               <button role="menuitem" style:--project={project.color} title={t('shell.pullsOfProject', { name: project.name })} onclick={() => openPulls(project.path)}>
-                <span class="dot" aria-hidden="true"></span><span class="grow">{project.name}</span>
+                <ProjectMark {project} size={16}><span class="dot" aria-hidden="true"></span></ProjectMark><span class="grow">{project.name}</span>
                 <span class="count">{t('shell.pullCount', { count })}</span>
                 <svg class="go" width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
               </button>
@@ -567,7 +568,7 @@
   <div class="measure" aria-hidden="true">
     {#each items as item, i (keyOf(item))}
       {#if item.kind === 'project'}
-        <span class="tab" bind:this={measures[i]}><span class="dot"></span>{item.project.name}{@render marks(item.project)}</span>
+        <span class="tab" bind:this={measures[i]}><ProjectMark project={item.project}><span class="dot"></span></ProjectMark>{item.project.name}{@render marks(item.project)}</span>
       {:else}
         <span class="tab grp" bind:this={measures[i]}><span class="gmain">{@render groupLabel(item, false)}</span><span class="gchev">{@render chevron()}</span></span>
         <span class="tab grp compact" bind:this={compacts[i]}><span class="gmain">{@render groupLabel(item, true)}</span><span class="gchev">{@render chevron()}</span></span>

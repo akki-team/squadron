@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ProjectMark from './ProjectMark.svelte'
   import { untrack, type Snippet } from 'svelte'
   import { open } from '@tauri-apps/plugin-dialog'
   import AgentList from './AgentList.svelte'
@@ -203,7 +204,7 @@
       <div class="pane">
         <div class="top" bind:offsetHeight={headerHeight}>
           <div class="title">
-            <h1><span class="square" style:background={project.color} aria-hidden="true"></span>{project.name}{#if !project.trusted}<RestrictedChip path={project.path} />{/if}</h1>
+            <h1><ProjectMark {project}><span class="square" style:background={project.color} aria-hidden="true"></span></ProjectMark>{project.name}{#if !project.trusted}<RestrictedChip path={project.path} />{/if}</h1>
             <span class="meta">
               <span class="mono">{project.path}</span>
               {#if project.branch}<span class="branch"><Icon name="branch" size={12} />{project.branch}</span>{/if}

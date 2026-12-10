@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ProjectMark from './ProjectMark.svelte'
   import Marked from './Marked.svelte'
   import { invoke } from '@tauri-apps/api/core'
   import { inView } from './clicks'
@@ -457,7 +458,7 @@
 <aside aria-label={t('shell.projectAgents')} style:width="{layout.sidebar}px" style:--project={project.color}>
   <div class="head">
     <div class="who">
-      <span class="square" aria-hidden="true"></span>
+      <ProjectMark {project}><span class="square" aria-hidden="true"></span></ProjectMark>
       <strong title={project.name}>{project.name}</strong>
       {#if !project.trusted}<RestrictedChip path={project.path} />{/if}
       <button class="fold bar-pin" aria-pressed={docked} aria-label={t(docked ? 'shell.unpinBar' : 'shell.pinBar')} title={t(docked ? 'shell.unpinBar' : 'shell.pinBar')} onclick={pinBar}>

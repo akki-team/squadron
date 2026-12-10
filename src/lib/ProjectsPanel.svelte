@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ProjectMark from './ProjectMark.svelte'
   import { cubicOut } from 'svelte/easing'
   import { ui } from './actions.svelte'
   import { failed, ofProject, waiting } from './agents.svelte'
@@ -446,7 +447,7 @@
     >
       {@render guides(depth)}
       {#if slot?.path === row.project.path}<i class="slot" class:after={slot.after} aria-hidden="true"></i>{/if}
-      <span class="dot" aria-hidden="true"></span>
+      <ProjectMark project={row.project}><span class="dot" aria-hidden="true"></span></ProjectMark>
       <span class="nm">{row.project.name}</span>
       {#if row.project.pinned}
         <svg class="pinned" width="11" height="11" viewBox="0 0 24 24" role="img" aria-label={t('shell.pinned')}><path d="M9 4h6l-1 6 4 4H6l4-4zM12 14v6" /></svg>

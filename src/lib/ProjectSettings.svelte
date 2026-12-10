@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ProjectMark from './ProjectMark.svelte'
   import { untrack } from 'svelte'
   import { ui } from './actions.svelte'
   import { retire } from './agents.svelte'
@@ -68,7 +69,7 @@
       {#each list as p (p.path)}
         <li style:--project={p.color}>
           <button class="item" aria-current={p === project} onclick={() => (picked = p.path)}>
-            <span class="square" aria-hidden="true"></span>
+            <ProjectMark project={p}><span class="square" aria-hidden="true"></span></ProjectMark>
             <span class="name">
               <strong>{p.name}</strong>
               <small>{home(p.path)}</small>
@@ -92,7 +93,7 @@
   <div class="detail" style:--project={project?.color}>
     {#if project}
       <header>
-        <span class="square" aria-hidden="true"></span>
+        <ProjectMark {project} size={22}><span class="square" aria-hidden="true"></span></ProjectMark>
         <h3>{project.name}</h3>
         <code>{home(project.path)}</code>
         {#if !project.exists}<span class="missing">{t('settings.folderMissing')}</span>{/if}

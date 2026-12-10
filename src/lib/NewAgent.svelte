@@ -403,7 +403,7 @@
       <div class="middle">
         <div class="hero">
           <h2>
-            {#if logo && (logo.image || logo.icon || logo.color)}<GroupTile group={logo} size={32} />{:else}<span class="square" style:background={project.color} aria-hidden="true"></span>{/if}
+            {#if project.icon || project.image}<GroupTile group={project} size={32} />{:else if logo && (logo.image || logo.icon || logo.color)}<GroupTile group={logo} size={32} />{:else}<span class="square" style:background={project.color} aria-hidden="true"></span>{/if}
             {t(heading, { project: project.name })}
           </h2>
           <p>{t('board.draftIn', { project: project.name })}{#if project.branch} · <code>{project.branch}</code>{/if}</p>

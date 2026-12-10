@@ -70,6 +70,8 @@ Reread before any mockup, artifact, html block or style change.
 
 Each project gets, when added, the least-used color of this palette, kept in `projects.json`: `#A78BFA`, `#2DD4BF`, `#F472B6`, `#60A5FA`, `#A3E635`, `#FACC15`. Exposed as `--project` on the element. It colors the project square (tabs, list, Overview, Kanban, New agent), the active tab (16 % background, 75 % inner outline, 18px 28 % halo), the outline of inactive tabs (55 %), the stripe of the editor's active tab and the effect of the working tab.
 
+A project can also have a logo, chosen in Settings › Projects › General ("Icon" row: the colored square, the 15 group icons, the user's image shrunk to 64px, an upload square, the same 32px squares as `GroupLook`). `ProjectMark` then shows its `GroupTile` instead of the square: 18px in the tabs, the Projects panel, the agent list, Kanban and project headers and the settings list, 16px in menus, Overview and Spotlight, 22px in the settings and Pull requests headers, 32px in New agent, where it wins over the group's logo.
+
 ### Copper accent and "waiting for you"
 
 | Token | Value | Use |

@@ -358,6 +358,8 @@ export default {
   moveDown: 'Descendre {name}',
   nameOf: 'Nom du projet {name}',
   colorOf: 'Couleur du projet {name}',
+  projectIconHint: 'Remplace le carré de couleur du projet dans les onglets et les listes.',
+  projectSquare: 'Carré de couleur',
   folderMissing: 'Dossier introuvable',
   changeFolder: 'Changer de dossier…',
   hostingIntro: 'Squadron trouve la pull request de la branche de chaque agent, affiche son état et vous permet de la relire dans le panneau Pull requests.',

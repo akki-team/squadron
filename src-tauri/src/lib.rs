@@ -417,6 +417,12 @@ fn edit_project(
         if let Some(color) = changes.color {
             project.color = color;
         }
+        if let Some(icon) = changes.icon {
+            project.icon = icon;
+        }
+        if let Some(image) = changes.image {
+            project.image = projects::check_image(image)?;
+        }
         if let Some(pinned) = changes.pinned {
             project.pinned = pinned;
             if pinned {

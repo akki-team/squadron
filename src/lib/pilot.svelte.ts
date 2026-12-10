@@ -10,7 +10,9 @@ import { missing, OPTIONAL_TOOLS } from './lean'
 import { moveCard, type Card, type Column } from './board'
 import { loadDossier } from './dossier.svelte'
 import { all, arrangeSlot, hidden, labelOf } from './layout-slots.svelte'
-import { defaultsFor, editProject, inspect, projects, set, setCards, type Project } from './projects.svelte'
+import { defaultsFor, editProject, inspect, projects, restyleGroup, set, setCards, type Look, type Project } from './projects.svelte'
+import { chain, GROUP_ICONS, readImage } from './grouptabs'
+import { groupOf } from './groups'
 import { saveSettings, settings } from './settings.svelte'
 import { SLOTS, type Slot } from './slots'
 import { inRound, judge, lookUpAll, lookUpLists, openPull, pullOf, REVIEW_PROMPT, reviewPrompt, reviews, threadRoots, type Pull, type Remark } from './pulls.svelte'
@@ -198,6 +200,50 @@ const tools: Record<string, (caller: Agent, args: Record<string, any>) => unknow
       ? ''
       : ' The folder has its own Claude Code settings (hooks, env, MCP servers…): its first agent waits until the user trusts them or starts it restricted, without them.'
     return `Added the project ${name} at ${path}. ${reach}${trust}`
+  },
+
+  set_look: async (caller, args) => {
+    if (!args.project === !args.group) throw new Error('Give either project or group.')
+    const look: Look = {}
+    if (args.color != null) {
+      const color = String(args.color).trim().toUpperCase()
+      if (color && !/^#[0-9A-F]{6}$/.test(color)) throw new Error('color must be a #RRGGBB color.')
+      look.color = color
+    }
+    if (args.icon != null) {
+      const icon = String(args.icon).trim()
+      if (icon && !GROUP_ICONS[icon]) throw new Error(`Unknown icon “${icon}”. Use one of: ${Object.keys(GROUP_ICONS).join(', ')}.`)
+      Object.assign(look, { icon, image: '' })
+    }
+    let file = String(args.image ?? '').trim()
+    if (file) {
+      if (args.icon != null) throw new Error('Give either icon or image.')
+      if (file === '~' || file.startsWith('~/')) file = await join(await homeDir(), file.slice(2))
+      if (!file.startsWith('/')) throw new Error(`${file} is not an absolute path.`)
+      const data = await invoke<string>('attachment_preview', { path: file }).catch((e) => {
+        throw new Error(`${file} cannot be read as an image (${e}). Use a PNG, JPEG, GIF or WebP file.`)
+      })
+      const read = await readImage(data).catch(() => {
+        throw new Error(`${file} is not a readable image.`)
+      })
+      Object.assign(look, { icon: '', image: read.image, color: look.color ?? read.color })
+    }
+    if (!Object.keys(look).length) throw new Error('Give color, icon or image.')
+    const what = [look.color != null && (look.color ? `color ${look.color}` : 'no color'), look.image ? 'the image as logo' : look.icon ? `the ${look.icon} icon` : look.icon === '' && 'no logo'].filter(Boolean).join(' and ')
+    if (args.project) {
+      const project = projectFor(caller, args.project)
+      if (look.color === '') throw new Error('A project always has a color.')
+      await editProject(project.path, look)
+      return `${project.name} now has ${what}.`
+    }
+    const wanted = String(args.group).trim().toLowerCase()
+    const group = projects.groups.find((g) => g.id === args.group) ?? projects.groups.find((g) => g.name.toLowerCase() === wanted)
+    if (!group) throw new Error(`No group “${args.group}”. Groups: ${projects.groups.map((g) => g.name).join(', ') || 'none'}.`)
+    const own = projects.list.find((p) => p.path === caller.project)!
+    if (!settings.pilot_all && !chain(projects.groups, groupOf(projects.groups, own)).includes(group))
+      throw new Error(`You can only restyle the groups your project (${own.name}) belongs to. The user can allow every project in Settings › Preferences.`)
+    await restyleGroup(group.id, look)
+    return `The group ${group.name} now has ${what}.`
   },
 
   move_card: async (caller, args) => {

@@ -34,6 +34,10 @@ pub struct Project {
     pub cards: Vec<Card>,
     #[serde(default)]
     pub color: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub icon: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub image: String,
     #[serde(default)]
     pub pinned: bool,
     #[serde(
@@ -89,6 +93,8 @@ fn closed_at<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u64, D::Error
 pub struct Edit {
     pub name: Option<String>,
     pub color: Option<String>,
+    pub icon: Option<String>,
+    pub image: Option<String>,
     pub pinned: Option<bool>,
     pub tab_closed_at: Option<u64>,
     pub runs: Option<bool>,
@@ -221,6 +227,14 @@ pub fn edit_group(
     Ok(())
 }
 
+pub fn check_image(image: String) -> Result<String, String> {
+    if image.is_empty() || image.starts_with("data:image/") {
+        Ok(image)
+    } else {
+        Err("The image must be a data URL.".into())
+    }
+}
+
 pub fn restyle_group(groups: &mut [Group], id: &str, look: Look) -> Result<(), String> {
     let group = groups
         .iter_mut()
@@ -233,10 +247,7 @@ pub fn restyle_group(groups: &mut [Group], id: &str, look: Look) -> Result<(), S
         group.label = label;
     }
     if let Some(image) = look.image {
-        if !image.is_empty() && !image.starts_with("data:image/") {
-            return Err("The image must be a data URL.".into());
-        }
-        group.image = image;
+        group.image = check_image(image)?;
     }
     if let Some(color) = look.color {
         group.color = color;
@@ -348,6 +359,8 @@ pub struct Folder {
     pub rules: Vec<String>,
     pub cards: Vec<Card>,
     pub color: String,
+    pub icon: String,
+    pub image: String,
     pub pinned: bool,
     pub tab_closed_at: u64,
     pub group: String,
@@ -374,6 +387,8 @@ impl Folder {
             rules: project.rules.clone(),
             cards: project.cards.clone(),
             color: project.color.clone(),
+            icon: project.icon.clone(),
+            image: project.image.clone(),
             pinned: project.pinned,
             tab_closed_at: project.tab_closed_at,
             group: project.group.clone(),
@@ -616,6 +631,8 @@ mod tests {
                 parent: Some("c0".into()),
             }],
             color: "#A78BFA".into(),
+            icon: "rocket".into(),
+            image: "data:image/png;base64,AA".into(),
             pinned: true,
             tab_closed_at: 0,
             group: "g1".into(),
