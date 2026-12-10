@@ -197,7 +197,7 @@
       if (document.querySelector('dialog[open]')) return
       e.preventDefault()
       e.stopPropagation()
-      if (e.repeat) return
+      if (e.repeat || held) return
       held = dictation.phase !== 'rec'
       dictate()
     } else if (e.key === 'Escape' && (fixing || cancelDictation())) {
