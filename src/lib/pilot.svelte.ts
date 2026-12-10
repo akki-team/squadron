@@ -192,11 +192,15 @@ const tools: Record<string, (caller: Agent, args: Record<string, any>) => unknow
     const name = String(args.name ?? '').trim() || info.name
     const same = projects.list.find((p) => p.name.toLowerCase() === name.toLowerCase())
     if (same) throw new Error(`A project is already named ${same.name} (${same.path}). Pass another name.`)
-    set(await invoke<Project[]>('add_project', { path, name, color: null }))
+    const list = await invoke<Project[]>('add_project', { path, name, color: null })
+    set(list)
     const reach = settings.pilot_all
       ? `Start agents there with start_agent and project “${name}”.`
       : 'You can only start agents in your own project: the user starts them there, or allows every project in Settings › Preferences.'
-    return `Added the project ${name} at ${path}. ${reach}`
+    const trust = list.find((p) => p.path === path)?.trusted
+      ? ''
+      : ' The folder has its own Claude Code settings (hooks, env, MCP servers…): its first agent waits until the user trusts them or starts it restricted, without them.'
+    return `Added the project ${name} at ${path}. ${reach}${trust}`
   },
 
   move_card: async (caller, args) => {

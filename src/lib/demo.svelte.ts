@@ -67,6 +67,7 @@ export function demoProject(name: string): Project {
     review_prompt: '',
     auto_review: false,
     defaults: {},
+    trusted: true,
     exists: true,
     git: true,
     branch: 'main',

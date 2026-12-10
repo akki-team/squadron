@@ -5,6 +5,7 @@
   import Icon from './Icon.svelte'
   import ProjectAgents from './ProjectAgents.svelte'
   import ProjectGeneral from './ProjectGeneral.svelte'
+  import ProjectTrust from './ProjectTrust.svelte'
   import ProjectPage from './ProjectPage.svelte'
   import ProjectReview from './ProjectReview.svelte'
   import ProjectRules from './ProjectRules.svelte'
@@ -101,6 +102,7 @@
           <ProjectPage>
             {#if error}<p class="bad" role="alert">{error}</p>{/if}
             <ProjectGeneral {project} {act} />
+            <ProjectTrust {project} {act} />
             <ProjectAgents {project} {act} {pick} />
             <ProjectRules {project} {act} />
             <ProjectRuns {project} {act} />
