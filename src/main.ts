@@ -5,6 +5,7 @@ import { locale } from './lib/i18n/index.svelte'
 import { lateMenus, links, rightClicks } from './lib/clicks'
 import { followZoom } from './lib/zoom.svelte'
 import { loadFrames } from './lib/frames'
+import { tooltips } from './lib/tooltip'
 
 document.documentElement.lang = locale()
 
@@ -19,6 +20,7 @@ addEventListener('auxclick', links)
 // WebKitGTK on Wayland sends the right button press but never contextmenu
 addEventListener('pointerdown', rightClicks, true)
 addEventListener('contextmenu', lateMenus, true)
+tooltips()
 if ('__TAURI_INTERNALS__' in window) {
   followZoom()
   const { invoke } = await import('@tauri-apps/api/core')
