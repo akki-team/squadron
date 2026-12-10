@@ -60,6 +60,7 @@ pub struct Check {
     pub items: Vec<Item>,
     pub new: Vec<Item>,
     pub changed: bool,
+    pub local: bool,
 }
 
 pub fn check(trust: Option<&Trust>, dir: &Path) -> Check {
@@ -82,12 +83,18 @@ pub fn check(trust: Option<&Trust>, dir: &Path) -> Check {
         None if items.is_empty() => (State::Trusted, Vec::new(), false),
         None => (State::Ask, items.clone(), false),
     };
+    let local = state == State::Ask && {
+        let mut files: Vec<&str> = new.iter().map(|i| i.file).collect();
+        files.dedup();
+        crate::git::tracked(dir, &files) == Some(false)
+    };
     Check {
         state,
         dir: dir.to_path_buf(),
         items,
         new,
         changed,
+        local,
     }
 }
 
@@ -355,6 +362,32 @@ mod tests {
             seen: Vec::new(),
         };
         assert_eq!(check(Some(&restricted), &dir).state, State::Restricted);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn local_only_when_git_does_not_track_the_files() {
+        let dir = folder("local");
+        fs::write(
+            dir.join(".claude/settings.local.json"),
+            r#"{"permissions":{"allow":["Bash(npm:*)"]}}"#,
+        )
+        .unwrap();
+        assert!(!check(None, &dir).local);
+        let git = |args: &[&str]| {
+            assert!(
+                std::process::Command::new("git")
+                    .current_dir(&dir)
+                    .args(args)
+                    .status()
+                    .unwrap()
+                    .success()
+            )
+        };
+        git(&["init", "-q"]);
+        assert!(check(None, &dir).local);
+        git(&["add", "-f", ".claude/settings.local.json"]);
+        assert!(!check(None, &dir).local);
         fs::remove_dir_all(dir).unwrap();
     }
 }
