@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { hint, is } from './settings.svelte'
+  import { hint, is, settings } from './settings.svelte'
   import { invoke } from '@tauri-apps/api/core'
   import { getCurrentWebview } from '@tauri-apps/api/webview'
   import { open as chooseFiles } from '@tauri-apps/plugin-dialog'
@@ -8,7 +8,7 @@
   import AgentPicker from './AgentPicker.svelte'
   import { agents, find } from './agents.svelte'
   import Attachment from './Attachment.svelte'
-  import { draftClosed, draftRegenerate, draftStarted, kept, type OpenDraft } from './drafts.svelte'
+  import { draftClosed, draftNames, draftRegenerate, draftStarted, kept, type OpenDraft } from './drafts.svelte'
   import { brand, named } from './extension-pages.svelte'
   import ExtensionLogo from './ExtensionLogo.svelte'
   import { fill, type Chip, type Draft, type DraftStatus, type Label } from './newAgentDraft'
@@ -16,14 +16,25 @@
   import { families, find as findCommand, options as argumentsOf } from './commands'
   import Trans from './Trans.svelte'
   import Icon from './Icon.svelte'
-  import Dialog from './Dialog.svelte'
-  import { t } from './i18n/index.svelte'
+  import { t, type Key } from './i18n/index.svelte'
+  import GroupTile from './GroupTile.svelte'
+  import OptionsButton from './OptionsButton.svelte'
+  import { chain, logoFor } from './grouptabs'
+  import { groupOf } from './groups'
+  import { bottomShare, openPanel, sideSpan } from './layout.svelte'
   import LaunchOptions from './LaunchOptions.svelte'
-  import { defaultsFor, type Project } from './projects.svelte'
-  import { tick, untrack } from 'svelte'
+  import { defaultsFor, projects, type Project } from './projects.svelte'
+  import { tick, untrack, type Snippet } from 'svelte'
   import { Mention } from './mention.svelte'
   import { imagePaste } from './paste'
   import Composer from './Composer.svelte'
+  import DictationMic from './DictationMic.svelte'
+  import DictationSetup from './DictationSetup.svelte'
+  import DictationHint from './DictationHint.svelte'
+  import FixWord from './FixWord.svelte'
+  import { cancel as cancelDictation, dictation, learn, start as startDictation, stop as stopDictation, wordsFor } from './dictation.svelte'
+  import { corrected, promptFor } from './dictation'
+  import { binding, combo } from './shortcuts'
   import type { Options } from './stream'
 
   let {
@@ -32,12 +43,16 @@
     linked,
     start,
     onclose,
+    tools,
+    panels,
   }: {
     project: Project
     draft?: { name: string; text: string }
     linked?: OpenDraft
     start: (name: string, options: Options, text: string, goal: string, worktree: string | null, files: string[], link?: Chip) => unknown
     onclose: () => void
+    tools?: Snippet
+    panels?: Snippet
   } = $props()
 
   const saved = untrack(() => (linked ? undefined : kept.get(project.path)))
@@ -104,10 +119,9 @@
     context = ''
   }
 
-  function close() {
+  $effect(() => () => {
     if (linked && tied && !started) draftClosed(linked)
-    onclose()
-  }
+  })
   let worktree = $state<string | null>(untrack(() => saved?.worktree ?? null))
   let files = $state<string[]>(untrack(() => saved?.files ?? []))
 
@@ -116,36 +130,77 @@
     if (!linked && !started) kept.set(project.path, draft)
   })
 
-  const EXPANDED = 'squadron.new-agent-expanded'
-  let expanded = $state(localStorage.getItem(EXPANDED) === '1')
-  let armed = $state(false)
-  let confirming = $state(false)
-  const lines = $derived(text ? text.split('\n').length : 0)
-
-  function expand(on: boolean) {
-    expanded = on
-    armed = false
-    localStorage.setItem(EXPANDED, on ? '1' : '0')
-    message.focus()
-  }
-
-  function escape(event: KeyboardEvent) {
-    if (event.key !== 'Escape') {
-      armed = false
-      return
-    }
-    if (event.defaultPrevented) return
-    if (expanded) expand(false)
-    else if (!armed) armed = true
-    else return
-    event.preventDefault()
-  }
-
   $effect(() => {
-    const el = form
-    el.addEventListener('keydown', escape)
-    return () => el.removeEventListener('keydown', escape)
+    draftNames[project.path] = name
   })
+
+  let headerHeight = $state(0)
+  let renaming = $state(false)
+  let tuning = $state(false)
+  let goalOpen = $state(untrack(() => !!goal))
+  let confirming = $state(false)
+  const heading = `board.draftHeading${1 + Math.floor(Math.random() * 8)}` as Key
+  const lineage = $derived(chain(projects.groups, groupOf(projects.groups, project)))
+  const logo = $derived(lineage.length ? logoFor(projects.groups, lineage[0], project) : null)
+  const levels = $derived(models().find((m) => m.value === options.model)?.supportedEffortLevels)
+
+  let held = false
+  let down = false
+  let fixing = $state<null | { from: number; to: number; text: string; rect: { left: number; right: number; top: number } }>(null)
+  $effect(() => () => void cancelDictation())
+
+  function dictate() {
+    if (dictation.phase === 'rec') return finishDictation()
+    if (dictation.phase !== 'idle' && dictation.phase !== 'need') return
+    const words = wordsFor(project.path)
+    startDictation({ show: (done, partial) => message.hear(corrected(done, words), corrected(partial, words)), drop: () => message.unhear() })
+  }
+
+  function finishDictation() {
+    held = false
+    const words = wordsFor(project.path)
+    const hints = [project.name, project.branch ?? '', ...mentions.paths.map((p) => p.split('/').pop() ?? '')]
+    stopDictation(promptFor(hints, words.map((w) => w.text)), words, (said) => message.dictate(said))
+  }
+
+  function dictationKeys(e: KeyboardEvent) {
+    const shortcut = binding(settings.keys, 'dictate')
+    const own = combo(e).split('+').pop() === shortcut.split('+').pop()
+    if (e.type === 'keyup') {
+      if (own) down = false
+      return held && finishDictation()
+    }
+    if (own && down) {
+      e.preventDefault()
+      e.stopPropagation()
+    } else if (combo(e) === shortcut) {
+      if (document.querySelector('dialog[open]')) return
+      e.preventDefault()
+      e.stopPropagation()
+      if (e.repeat) return
+      down = true
+      held = dictation.phase !== 'rec'
+      dictate()
+    } else if (e.key === 'Escape' && (fixing || cancelDictation())) {
+      e.preventDefault()
+      e.stopPropagation()
+      held = false
+      fixing = null
+    }
+  }
+
+  function fixWord(fixed: string, where: 'project' | 'all') {
+    if (!fixing) return
+    const { from, to, text: heard } = fixing
+    fixing = null
+    message.fix(from, to, fixed)
+    learn(heard, fixed, where, project.path, () => message.slice(from, from + fixed.length) === fixed && message.fix(from, from + fixed.length, heard))
+  }
+
+  function toggleGoal() {
+    goalOpen = !goalOpen
+    if (goalOpen) tick().then(() => document.getElementById('done-when')?.focus())
+  }
 
   function clear() {
     if (!confirming) {
@@ -313,192 +368,629 @@
         const agent = typeof id === 'string' ? find(id) : undefined
         if (agent) draftStarted(from, agent)
       })
+    delete draftNames[project.path]
     onclose()
   }
 </script>
 
-<Dialog title={t('common.newAgent')} onclose={close} width={expanded ? 1000 : 620} tall={expanded}>
-  {#snippet badge()}
-    <span class="in" style:--project={project.color}><span class="dot" aria-hidden="true"></span>{t('board.inProject', { project: project.name })}</span>
-  {/snippet}
-  <form bind:this={form} class:expanded onsubmit={submit}>
-    <div class="fields">
-      {#if tied && link && linked}
-        <div class="linked">
-          <ExtensionLogo {...brand(linked.extension)} size={20} />
-          {#if link.url}
-            {@const url = link.url}
-            <button type="button" class="key" title={t('board.draftOpenLink')} onclick={() => invoke('open_link', { url })}>{link.key}</button>
+<main style:--panel-top="{headerHeight}px" style:--panel-share={bottomShare(openPanel(project.path))} style:--panel-side={sideSpan(openPanel(project.path))}>
+  <section class="conversation" aria-label={t('common.newAgent')}>
+    <div class="top" bind:offsetHeight={headerHeight}>
+      <div class="title">
+        <div class="heading">
+          {#if renaming}
+            <!-- svelte-ignore a11y_autofocus -->
+            <input
+              id="agent-name"
+              class="rename"
+              aria-label={t('common.name')}
+              bind:value={name}
+              placeholder={t('board.namePlaceholder')}
+              autofocus
+              onkeydown={(e) => (e.key === 'Enter' || e.key === 'Escape') && (e.preventDefault(), (renaming = false))}
+              onblur={() => (renaming = false)}
+            />
           {:else}
-            <span class="key">{link.key}</span>
+            <h1><button type="button" class="name" class:unnamed={!name.trim()} title={t('board.namePlaceholder')} onclick={() => (renaming = true)}>{name.trim() || t('common.newAgent')}</button></h1>
           {/if}
-          <span class="title">{link.title}</span>
-          <button type="button" class="unlink" aria-label={t('board.draftUnlink')} title={t('board.draftUnlink')} onclick={unlink}>✕</button>
         </div>
-      {/if}
-      {#if tied && picks?.items.length}
-        {@const on = picks.items.filter((c) => c.on).length}
-        <details class="context">
-          <summary>
-            <span class="chevron" aria-hidden="true">›</span>{said(picks.label)}
-            <span class="count">· {t('board.draftChoices', { count: on, total: picks.items.length })}</span>
-          </summary>
-          <div class="context-fields">
-            <label class="all"><input type="checkbox" checked={on === picks.items.length} onchange={(e) => toggle(null, e.currentTarget.checked)} />{t('board.draftAll')}</label>
-            {#each picks.items as c (c.id)}
-              <label><input type="checkbox" checked={c.on} onchange={(e) => toggle(c.id, e.currentTarget.checked)} />{said(c.label)}</label>
-            {/each}
-          </div>
-        </details>
-      {/if}
-      {#if tied && status && !running}
-        <div class="brief" class:failed={status.state === 'error'} role="status">
-          <span class="pulse" aria-hidden="true"></span>
-          <span class="what">{said(status.text) || t(status.state === 'done' ? 'board.draftDone' : 'board.draftFailed')}</span>
-          <button type="button" class="regen" onclick={regenerate}>↻ {t('board.draftRegenerate')}</button>
-        </div>
-      {/if}
-      <div class="write">
-        <div class="box" class:preparing={running}>
-          {#if running}
-            <div class="haiku" role="status">
-              <span class="spark" aria-hidden="true">✦</span>
-              <span class="doing">{said(status?.text) || t('board.draftRunning')}</span>
-              <span class="elapsed">{elapsed}</span>
+        <span class="meta" data-options>
+          <span class="info"><OptionsButton {options} {levels} expanded={tuning} onclick={() => (tuning = !tuning)} /></span>
+          <button type="button" class="chip" class:persona={!!options.agent} aria-expanded={tuning} onclick={() => (tuning = !tuning)}>
+            <Icon name="persona" size={13} />{options.agent ?? t('board.draftAgentDefault')}
+          </button>
+          <button type="button" class="chip" aria-pressed={goalOpen} onclick={toggleGoal}>
+            <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5" /></svg>{t('common.doneWhen')}
+          </button>
+          {#if tuning}
+            <div class="tuning" role="dialog" aria-label={t('board.draftOptions')}>
+              <LaunchOptions bind:options bare>
+                {#snippet picker()}
+                  <AgentPicker project={project.path} agent={options.agent} onpick={persona} onread={(agent) => (reading = agent)} />
+                {/snippet}
+              </LaunchOptions>
+              {#if prefilled}<p class="prefilled">{t('persona.prefilled')}</p>{/if}
             </div>
           {/if}
-          <div class="message">
-            <Composer
-              id="first-message"
-              label={t('board.firstMessage')}
-              bind:value={text}
-              bind:this={message}
-              placeholder={running ? '' : t('board.firstMessagePlaceholder')}
-              autofocus={!running}
-              onkeydown={keys}
-              onpaste={(e) => clip.paste(e, message)}
-              oncaret={mentions.track}
-              files={mentions.paths}
-            />
-            {#if running && !text}<div class="skeleton" aria-hidden="true"><span></span><span></span><span></span><span></span></div>{/if}
+        </span>
+      </div>
+      {@render tools?.()}
+    </div>
+    <div class="stack">
+      <div class="middle">
+        <div class="hero">
+          <h2>
+            {#if logo && (logo.image || logo.icon || logo.color)}<GroupTile group={logo} size={32} />{:else}<span class="square" style:background={project.color} aria-hidden="true"></span>{/if}
+            {t(heading, { project: project.name })}
+          </h2>
+          <p>{t('board.draftIn', { project: project.name })}{#if project.branch} · <code>{project.branch}</code>{/if}</p>
+        </div>
+      </div>
+      <form class="composer" bind:this={form} onsubmit={submit}>
+        {#if tied && link && linked}
+          <div class="linked wide">
+            <ExtensionLogo {...brand(linked.extension)} size={20} />
+            {#if link.url}
+              {@const url = link.url}
+              <button type="button" class="key" title={t('board.draftOpenLink')} onclick={() => invoke('open_link', { url })}>{link.key}</button>
+            {:else}
+              <span class="key">{link.key}</span>
+            {/if}
+            <span class="title">{link.title}</span>
+            <button type="button" class="unlink" aria-label={t('board.draftUnlink')} title={t('board.draftUnlink')} onclick={unlink}>✕</button>
           </div>
-          <div class="boxbar">
+        {/if}
+        {#if tied && picks?.items.length}
+          {@const on = picks.items.filter((c) => c.on).length}
+          <details class="context wide">
+            <summary>
+              <span class="chevron" aria-hidden="true">›</span>{said(picks.label)}
+              <span class="count">· {t('board.draftChoices', { count: on, total: picks.items.length })}</span>
+            </summary>
+            <div class="context-fields">
+              <label class="all"><input type="checkbox" checked={on === picks.items.length} onchange={(e) => toggle(null, e.currentTarget.checked)} />{t('board.draftAll')}</label>
+              {#each picks.items as c (c.id)}
+                <label><input type="checkbox" checked={c.on} onchange={(e) => toggle(c.id, e.currentTarget.checked)} />{said(c.label)}</label>
+              {/each}
+            </div>
+          </details>
+        {/if}
+        {#if tied && status && !running}
+          <div class="brief wide" class:failed={status.state === 'error'} role="status">
+            <span class="pulse" aria-hidden="true"></span>
+            <span class="what">{said(status.text) || t(status.state === 'done' ? 'board.draftDone' : 'board.draftFailed')}</span>
+            <button type="button" class="regen" onclick={regenerate}>↻ {t('board.draftRegenerate')}</button>
+          </div>
+        {/if}
+        {#if running}
+          <div class="haiku wide" role="status">
+            <span class="spark" aria-hidden="true">✦</span>
+            <span class="doing">{said(status?.text) || t('board.draftRunning')}</span>
+            <span class="elapsed">{elapsed}</span>
+          </div>
+        {/if}
+        {#if goalOpen}
+          <div class="goal wide">
+            <label for="done-when">{t('common.doneWhen')}</label>
+            <textarea id="done-when" class="field" rows="2" bind:value={goal} placeholder={t('board.agentGoalPlaceholder')} onkeydown={(e) => is(e, 'start') && submit(e)}></textarea>
+          </div>
+        {/if}
+        {#if files.length || attachError}
+          <div class="files wide" aria-label={t('board.taskFiles')}>
+            {#each files as file, i (file)}<Attachment path={file} onremove={() => files.splice(i, 1)} />{/each}
+            {#if attachError}<span class="attach-error" role="alert">{attachError}</span>{/if}
+          </div>
+        {/if}
+        <div class="write wide">
+          {#if choices.length || usage}
+            <div class="mentions" role="listbox" aria-label={usage ? t('agent.argumentsOf', { command: usage.name }) : stage ? t('agent.skills') : t('agent.files')}>
+              {#if usage}
+                <div class="usage" role="presentation">
+                  <span class="name">/{usage.name}</span>
+                  <span class="what">{usage.description}</span>
+                  {#if usage.argumentHint}<code>{usage.argumentHint}</code>{/if}
+                </div>
+              {:else if stage}
+                <div class="section" role="presentation">{t('agent.skills')}</div>
+              {/if}
+              {#each choices as choice, i (choice.value)}
+                <button type="button" role="option" aria-selected={i === pick} onmousemove={() => (pick = i)} onmousedown={(e) => e.preventDefault()} onclick={() => choose(choice)}>
+                  <span class="line">{choice.label}{#if i === pick && choice.usage}<code>{choice.usage}</code>{/if}</span>
+                  {#if i === pick && choice.detail}<span class="about">{choice.detail}</span>{/if}
+                </button>
+              {/each}
+              {#if stage}
+                <div class="keys-help" role="presentation">
+                  {#if choices.length}<Trans k="agent.keysMove">{#snippet up()}<kbd>↑</kbd>{/snippet}{#snippet down()}<kbd>↓</kbd>{/snippet}</Trans>{' · '}<Trans k="agent.keysChoose"
+                      >{#snippet tab()}<kbd>{hint('suggestion')}</kbd>{/snippet}{#snippet enter()}<kbd>{t('agent.keyEnter')}</kbd>{/snippet}</Trans
+                    >{' · '}{/if}{#if text === chosen && text.endsWith(' ')}<Trans k="agent.keysBack">{#snippet key()}<kbd>⌫</kbd>{/snippet}</Trans>{' · '}{/if}<Trans k="agent.keysClose"
+                    >{#snippet key()}<kbd>{t('agent.keyEsc')}</kbd>{/snippet}</Trans
+                  >
+                </div>
+              {/if}
+            </div>
+          {/if}
+          <DictationSetup />
+          <div class="bar" class:preparing={running} class:listening={dictation.phase === 'rec'}>
+            <div class="message">
+              <Composer
+                id="first-message"
+                label={t('board.firstMessage')}
+                bind:value={text}
+                bind:this={message}
+                placeholder={running ? '' : t('board.draftPlaceholder')}
+                autofocus={!running}
+                onkeydown={keys}
+                onpaste={(e) => clip.paste(e, message)}
+                oncaret={mentions.track}
+                files={mentions.paths}
+                onfix={(word) => (fixing = word)}
+              />
+              {#if running && !text}<div class="skeleton" aria-hidden="true"><span></span><span></span></div>{/if}
+            </div>
+            {#if !tied && (text || goal || files.length)}
+              <button type="button" class="btn-icon" class:confirming aria-label={t(confirming ? 'board.clearConfirm' : 'board.clearDraft')} title={t(confirming ? 'board.clearConfirm' : 'board.clearDraft')} onclick={clear} onmouseleave={() => (confirming = false)}
+                ><Icon name="retry" size={14} /></button
+              >
+            {/if}
+            <DictationMic onclick={dictate} />
             <button type="button" class="btn-icon" aria-label={t('board.attach')} title={t('board.attachTitle')} onclick={browseFiles}>
               <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
                 ><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9" /></svg
               >
             </button>
-            <span class="count">{lines ? t('board.promptLines', { count: lines }) : ''}</span>
-            <button type="button" class="clear" onclick={() => expand(!expanded)}
-              ><Icon name={expanded ? 'collapse' : 'expand'} size={13} />{t(expanded ? 'board.collapsePrompt' : 'board.expandPrompt')}</button
-            >
-            {#if !tied && (text || name || goal || files.length)}
-              <button type="button" class="clear" class:confirming onclick={clear} onmouseleave={() => (confirming = false)}
-                ><Icon name="retry" size={13} />{t(confirming ? 'board.clearConfirm' : 'board.clearDraft')}</button
-              >
-            {/if}
+            <button class="btn btn-primary send">{t('board.startAgent')}<span class="keys">{#each hint('start').split(' ') as key, i (i)}<kbd>{key}</kbd>{/each}</span></button>
           </div>
+          <DictationHint project={project.name} />
+          {#if fixing}
+            <FixWord heard={fixing.text} rect={fixing.rect} project={project.name} onfix={fixWord} onclose={() => (fixing = null)} />
+          {/if}
+          {#if tied && context}
+            <p class="added">{link ? t('board.draftAdded', { key: link.key }) : t('board.draftAddedContext')}</p>
+          {/if}
         </div>
-        {#if choices.length || usage}
-          <div class="mentions" class:slash={!!stage} role="listbox" aria-label={usage ? t('agent.argumentsOf', { command: usage.name }) : stage ? t('agent.skills') : t('agent.files')}>
-            {#if usage}
-              <div class="usage" role="presentation">
-                <span class="name">/{usage.name}</span>
-                <span class="what">{usage.description}</span>
-                {#if usage.argumentHint}<code>{usage.argumentHint}</code>{/if}
-              </div>
-            {:else if stage}
-              <div class="section" role="presentation">{t('agent.skills')}</div>
-            {/if}
-            {#each choices as choice, i (choice.value)}
-              <button type="button" role="option" aria-selected={i === pick} onmousemove={() => (pick = i)} onmousedown={(e) => e.preventDefault()} onclick={() => choose(choice)}>
-                <span class="line">{choice.label}{#if i === pick && choice.usage}<code>{choice.usage}</code>{/if}</span>
-                {#if i === pick && choice.detail}<span class="about">{choice.detail}</span>{/if}
-              </button>
-            {/each}
-            {#if stage}
-              <div class="keys-help" role="presentation">
-                {#if choices.length}<Trans k="agent.keysMove">{#snippet up()}<kbd>↑</kbd>{/snippet}{#snippet down()}<kbd>↓</kbd>{/snippet}</Trans>{' · '}<Trans k="agent.keysChoose"
-                    >{#snippet tab()}<kbd>{hint('suggestion')}</kbd>{/snippet}{#snippet enter()}<kbd>{t('agent.keyEnter')}</kbd>{/snippet}</Trans
-                  >{' · '}{/if}{#if text === chosen && text.endsWith(' ')}<Trans k="agent.keysBack">{#snippet key()}<kbd>⌫</kbd>{/snippet}</Trans>{' · '}{/if}<Trans k="agent.keysClose"
-                  >{#snippet key()}<kbd>{t('agent.keyEsc')}</kbd>{/snippet}</Trans
-                >
-              </div>
-            {/if}
-          </div>
-        {/if}
-      </div>
-      {#if tied && context}
-        <p class="added">{link ? t('board.draftAdded', { key: link.key }) : t('board.draftAddedContext')}</p>
-      {/if}
-      {#if files.length || attachError}
-        <div class="files" aria-label={t('board.taskFiles')}>
-          {#each files as file, i (file)}<Attachment path={file} onremove={() => files.splice(i, 1)} />{/each}
-          {#if attachError}<span class="attach-error" role="alert">{attachError}</span>{/if}
-        </div>
-      {/if}
-
-      <LaunchOptions bind:options>
-        {#snippet before()}
-          <div class="group">
-            <label for="agent-name">{t('common.name')}</label>
-            <input id="agent-name" class="field" bind:value={name} placeholder={t('board.namePlaceholder')} />
-          </div>
-          <div class="group">
-            <label for="done-when">{t('common.doneWhen')}</label>
-            <textarea
-              id="done-when"
-              class="field"
-              rows="3"
-              bind:value={goal}
-              placeholder={t('board.agentGoalPlaceholder')}
-              onkeydown={(e) => is(e, 'start') && submit(e)}
-            ></textarea>
-          </div>
-          {#if prefilled}<p class="prefilled">{t('persona.prefilled')}</p>{/if}
-        {/snippet}
-        {#snippet picker()}
-          <AgentPicker project={project.path} agent={options.agent} onpick={persona} onread={(agent) => (reading = agent)} />
-        {/snippet}
-      </LaunchOptions>
+      </form>
     </div>
-
-    <footer>
-      {#if armed}<span class="hint"><Trans k="board.escAgain">{#snippet key()}<kbd>{t('agent.keyEsc')}</kbd>{/snippet}</Trans></span>{/if}
-      <button type="button" class="btn btn-secondary" class:armed onclick={close}>{t('common.cancel')}<span class="keys"><kbd>{t('agent.keyEsc')}</kbd></span></button>
-      <button class="btn btn-primary" disabled={!ready}>{t('board.startAgent')}<span class="keys">{#each hint('start').split(' ') as key, i (i)}<kbd>{key}</kbd>{/each}</span></button>
-    </footer>
-  </form>
-</Dialog>
+  </section>
+  {@render panels?.()}
+</main>
 
 {#if reading}<AgentDefinition project={project.path} name={reading} onclose={() => (reading = null)} />{/if}
 
+<svelte:window
+  onpointerdown={(e) => tuning && !(e.target as Element).closest('[data-options]') && (tuning = false)}
+  onkeydowncapture={dictationKeys}
+  onkeyupcapture={dictationKeys}
+  onblur={() => (down = false)}
+/>
+
 <style>
-  .in {
-    display: inline-flex;
+  main {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    background: var(--bg-main);
+  }
+
+  .conversation {
+    position: relative;
+    flex: 1;
+    align-self: flex-start;
+    min-width: 360px;
+    height: calc(100% - (100% - var(--panel-top, 0px)) * var(--panel-share, 0));
+    padding-right: var(--panel-side, 0px);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .top {
+    position: relative;
+    z-index: 22;
+    min-height: 60px;
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 7px;
-    height: 26px;
-    padding: 0 10px;
+    gap: 10px 12px;
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .title {
+    flex: 1;
+    min-width: min-content;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .heading {
+    contain: inline-size;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  h1 .name {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     border-radius: 3px;
-    background: color-mix(in srgb, var(--project) 16%, transparent);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--project) 60%, transparent);
-    font-size: 12.5px;
+    text-align: left;
+  }
+
+  h1 .name:hover {
+    box-shadow: 0 0 0 4px var(--surface-2);
+    background: var(--surface-2);
+  }
+
+  .rename {
+    width: min(420px, 100%);
+    height: 26px;
+    padding: 0 6px;
+    margin-left: -6px;
+    border: none;
+    border-radius: 3px;
+    outline: none;
+    background: var(--surface-2);
+    box-shadow: inset 0 0 0 2px var(--border-focus);
+    font-size: 15px;
     font-weight: 600;
   }
 
-  .dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 2px;
-    background: var(--project);
+  .rename::placeholder {
+    color: var(--text-faint);
+    font-weight: 400;
   }
 
-  .fields {
+  .meta {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    min-width: 0;
+  }
+
+  .info {
+    display: inline-flex;
+    align-items: center;
+    margin-right: 6px;
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 34px;
+    padding: 0 12px;
+    border-radius: 4px;
+    box-shadow: inset 0 0 0 1px var(--border-strong);
+    font-size: 13px;
+    color: var(--text-2);
+    white-space: nowrap;
+  }
+
+  .chip:hover,
+  .chip[aria-expanded='true'] {
+    background: var(--surface-3);
+  }
+
+  .chip.persona {
+    background: var(--persona-bg);
+    box-shadow: inset 0 0 0 1px var(--persona-line);
+    color: var(--persona);
+    font-family: var(--mono);
+    font-size: 12.5px;
+  }
+
+  .chip[aria-pressed='true'] {
+    background: var(--surface-5);
+    box-shadow: inset 0 0 0 1px var(--text-faint);
+    color: var(--text-strong);
+  }
+
+  .chip svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .tuning {
+    position: absolute;
+    top: 42px;
+    left: 0;
+    z-index: 30;
+    width: 480px;
+    max-width: calc(100vw - 40px);
     display: flex;
     flex-direction: column;
-    gap: 18px;
-    padding: 10px 22px 20px;
+    gap: 12px;
+    padding: 12px;
+    border-radius: 6px;
+    background: var(--bg-main);
+    box-shadow:
+      0 0 0 1px var(--border-strong),
+      0 14px 36px rgba(0, 0, 0, 0.5);
+    font-size: 13.5px;
+    color: var(--text);
+  }
+
+  .tuning :global(.option-menu),
+  .tuning :global(.option-row .menu) {
+    top: calc(100% + 2px);
+    bottom: auto;
+  }
+
+  .stack {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .middle {
+    position: relative;
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .hero {
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    max-width: var(--conversation-width);
+    text-align: center;
+  }
+
+  .hero h2 {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0;
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--text-strong);
+    text-wrap: balance;
+  }
+
+  .hero :global(.tile) {
+    border-radius: 6px;
+  }
+
+  .square {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+  }
+
+  .hero p {
+    margin: 0;
+    font-size: 12.5px;
+    color: var(--text-dim);
+  }
+
+  .hero code {
+    font: 11.5px var(--mono);
+    color: var(--text-3);
+  }
+
+  .composer {
+    position: relative;
+    flex: 0 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 20px 18px;
+    border-top: 1px solid var(--border);
+  }
+
+  .composer > * {
+    flex: none;
+  }
+
+  .composer > .write {
+    flex: 0 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .write > * {
+    flex: none;
+  }
+
+  .write > :global(.hint) {
+    flex: none;
+    width: 100%;
+  }
+
+  .write > .bar {
+    flex: 0 1 auto;
+    min-height: 0;
+  }
+
+  .wide {
+    width: 100%;
+    max-width: var(--conversation-width);
+    margin: 0 auto;
+  }
+
+  .goal {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .goal label {
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  textarea {
+    height: auto;
+    padding: 12px 14px;
+    resize: none;
+    line-height: 1.5;
+  }
+
+  .write {
+    position: relative;
+  }
+
+  .write .mentions {
+    top: auto;
+    bottom: calc(100% + 4px);
+    max-height: 340px;
+  }
+
+  .bar {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    padding: 8px 8px 8px 18px;
+    border-radius: 6px;
+    background: var(--surface-2);
+  }
+
+  .bar.listening {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--recording) 55%, transparent);
+  }
+
+  .message {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+
+  .message :global(.composer-field),
+  .message :global(.cm-editor) {
+    flex: 0 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .bar :global(.cm-scroller) {
+    min-height: 38px;
+    padding: 9px 0;
+    overflow-y: auto;
+  }
+
+  .btn-icon.confirming {
+    background: var(--err-bg);
+    box-shadow: inset 0 0 0 1px var(--err-border);
+    color: var(--err-text);
+  }
+
+  .send {
+    gap: 10px;
+    font-weight: 600;
+  }
+
+  .bar.preparing {
+    position: relative;
+  }
+
+  .bar.preparing::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    padding: 1.5px;
+    border-radius: 6px;
+    pointer-events: none;
+    background: conic-gradient(
+      from var(--snake),
+      color-mix(in srgb, var(--background) 25%, transparent) 0deg 230deg,
+      var(--background) 300deg,
+      color-mix(in srgb, var(--background) 15%, white) 345deg,
+      color-mix(in srgb, var(--background) 25%, transparent) 360deg
+    );
+    -webkit-mask:
+      linear-gradient(black 0 0) content-box,
+      linear-gradient(black 0 0);
+    mask:
+      linear-gradient(black 0 0) content-box,
+      linear-gradient(black 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    animation: snake 2.4s linear infinite;
+  }
+
+  .haiku {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 14px 0 18px;
+    font-size: 12.5px;
+    color: var(--text-2);
+  }
+
+  .what {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: 12.5px;
+  }
+
+  .usage .what {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--text-muted);
+  }
+
+  .added {
+    margin: 6px 0 0;
+    font-size: 12px;
+    color: var(--text-faint);
+  }
+
+  .count {
+    color: var(--text-dim);
+  }
+
+  @keyframes grow {
+    0% {
+      transform: scaleX(0);
+      opacity: 0;
+    }
+    25% {
+      transform: scaleX(1);
+      opacity: 1;
+    }
+    85% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
   }
 
   .linked {
@@ -570,10 +1062,6 @@
     transform: rotate(90deg);
   }
 
-  .count {
-    color: var(--text-dim);
-  }
-
   .context-fields {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -616,7 +1104,6 @@
     color: var(--text-2);
   }
 
-
   .brief.failed {
     background: var(--err-bg);
     box-shadow: inset 0 0 0 1px var(--err-border);
@@ -635,12 +1122,6 @@
     background: var(--err);
   }
 
-  .what {
-    flex: 1;
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-
   .regen {
     flex: none;
     height: 24px;
@@ -654,37 +1135,14 @@
     background: var(--surface-3);
   }
 
-  .added {
-    margin: -10px 0 0;
-    font-size: 12px;
-    color: var(--text-faint);
-  }
-
-  .group {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  label {
-    font-weight: 600;
-  }
-
   .prefilled {
     margin: -4px 0 0;
     color: var(--persona);
     font-size: 12px;
   }
 
-  .write {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-  }
-
   .mentions {
     position: absolute;
-    top: calc(100% + 4px);
     left: 0;
     right: 0;
     z-index: 20;
@@ -714,16 +1172,6 @@
 
   .mentions button[aria-selected='true'] {
     background: var(--menu-hover);
-  }
-
-  .slash {
-    position: static;
-    margin-top: 4px;
-    max-height: 340px;
-  }
-
-  .slash button {
-    white-space: normal;
   }
 
   .line {
@@ -772,15 +1220,6 @@
     color: var(--text-strong);
   }
 
-  .what {
-    min-width: 0;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    font-size: 12.5px;
-    color: var(--text-muted);
-  }
-
   .usage code {
     grid-column: 1 / -1;
     white-space: normal;
@@ -807,163 +1246,6 @@
     color: var(--text-2);
   }
 
-  textarea {
-    height: auto;
-    padding: 12px 14px;
-    resize: none;
-    line-height: 1.5;
-  }
-
-  .box {
-    display: flex;
-    flex-direction: column;
-    border-radius: 6px;
-    background: var(--surface-2);
-    box-shadow: inset 0 0 0 1px var(--border-strong);
-  }
-
-  .box:focus-within {
-    box-shadow: inset 0 0 0 1px var(--border-focus);
-  }
-
-  .box :global(.composer-field) {
-    padding: 12px 14px;
-    color: var(--text);
-  }
-
-  .box :global(.cm-editor) {
-    min-height: 7.5em;
-    max-height: 55vh;
-  }
-
-  .box :global(.cm-scroller) {
-    overflow: auto;
-  }
-
-  form.expanded {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-  }
-
-  .expanded .fields,
-  .expanded .write,
-  .expanded .box,
-  .expanded .message {
-    flex: 1;
-    min-height: 0;
-  }
-
-  .expanded .write,
-  .expanded .message {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .expanded .message :global(.composer-field) {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-  }
-
-  .expanded .box :global(.cm-editor) {
-    flex: 1;
-    max-height: none;
-  }
-
-  .count {
-    margin-left: auto;
-    padding: 0 6px;
-    font: 11.5px var(--mono);
-    color: var(--text-faint);
-  }
-
-  .clear.confirming,
-  .clear.confirming:hover {
-    background: var(--err-bg);
-    box-shadow: inset 0 0 0 1px var(--err-border);
-    color: var(--err-text);
-  }
-
-  .hint {
-    margin-right: auto;
-    font-size: 12.5px;
-    color: var(--text-dim);
-  }
-
-  .hint kbd {
-    color: var(--text-2);
-  }
-
-  footer .btn.armed {
-    background: var(--surface-4);
-    box-shadow: inset 0 0 0 1px var(--text-faint);
-    color: var(--text-strong);
-  }
-
-  .boxbar {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    padding: 0 8px 8px;
-  }
-
-  .clear {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    height: 28px;
-    padding: 0 10px;
-    border-radius: 4px;
-    font-size: 12px;
-    color: var(--text-dim);
-  }
-
-  .clear:hover {
-    background: var(--surface-3);
-    color: var(--text-2);
-  }
-
-  .box.preparing {
-    position: relative;
-  }
-
-  .box.preparing::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    padding: 1.5px;
-    border-radius: 6px;
-    pointer-events: none;
-    background: conic-gradient(
-      from var(--snake),
-      color-mix(in srgb, var(--background) 25%, transparent) 0deg 230deg,
-      var(--background) 300deg,
-      color-mix(in srgb, var(--background) 15%, white) 345deg,
-      color-mix(in srgb, var(--background) 25%, transparent) 360deg
-    );
-    -webkit-mask:
-      linear-gradient(black 0 0) content-box,
-      linear-gradient(black 0 0);
-    mask:
-      linear-gradient(black 0 0) content-box,
-      linear-gradient(black 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
-    animation: snake 2.4s linear infinite;
-  }
-
-  .haiku {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 12px 14px 0;
-    font-size: 12.5px;
-    color: var(--text-2);
-  }
-
   .spark {
     color: var(--background);
     animation: pulse 1.6s ease-in-out infinite;
@@ -982,6 +1264,7 @@
 
   .message {
     position: relative;
+    align-self: stretch;
   }
 
   .skeleton {
@@ -989,8 +1272,8 @@
     inset: 0;
     display: flex;
     flex-direction: column;
+    justify-content: center;
     gap: 9px;
-    padding: 16px 14px;
     pointer-events: none;
   }
 
@@ -1011,33 +1294,6 @@
     animation-delay: 0.5s;
   }
 
-  .skeleton span:nth-child(3) {
-    width: 88%;
-    animation-delay: 1s;
-  }
-
-  .skeleton span:nth-child(4) {
-    width: 46%;
-    animation-delay: 1.5s;
-  }
-
-  @keyframes grow {
-    0% {
-      transform: scaleX(0);
-      opacity: 0;
-    }
-    25% {
-      transform: scaleX(1);
-      opacity: 1;
-    }
-    85% {
-      opacity: 1;
-    }
-    100% {
-      opacity: 0;
-    }
-  }
-
   .files {
     display: flex;
     flex-wrap: wrap;
@@ -1049,23 +1305,6 @@
     flex-basis: 100%;
     font-size: 12.5px;
     color: var(--err-text);
-  }
-
-  footer {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 16px 22px 20px;
-    border-top: 1px solid var(--border);
-  }
-
-  footer .btn {
-    height: 40px;
-    gap: 10px;
-  }
-
-  footer .btn:first-child {
-    margin-left: auto;
   }
 
   .keys {
