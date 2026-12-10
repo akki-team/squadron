@@ -210,6 +210,7 @@ Background `--text`, text `--ink`. The bubble has its bottom-right corner pinche
 - `.effect-pulse`, `.effect-snake`, `.ring`: working / waiting tab or card, tinted by `--project`.
 - Keyframes: `spin`, `snake`, `ping`, `pulse`, `ring`, `trace`, `blink`.
 - `.sort-ghost`, `.sort-slot`: drag of a wrapping bar (agent tools, context chips). The ghost follows the pointer 26px below it, `--surface-5` button, `rgba(0,0,0,0.5)` drop shadow, tilted 1.5°. The dragged item stays as the slot: `--surface-2`, 1.5px dashed `--accent` outline, content hidden. The slot moves to the spot the pointer has aimed at for 80 ms, holds still for the next 12px, the others slide sideways in 160 ms and an item that changes line fades in. Single-line and vertical lists keep the sliding drag.
+- `.hover-tip` (`tooltip.ts`, every window): replaces the native tooltip of any `title` attribute, which the app keeps writing as usual. After 400 ms of hover (at once when a tooltip just closed), centered 6px under the element, above it when there is no room; closes on click, key, scroll or when the pointer leaves. `--menu`, radius 4px, padding 5px 9px, 500 12px `--text`, 360px max, `--border-strong` outline and `rgba(0,0,0,0.45)` shadow. A trailing shortcut in parentheses, "Interrupt (Esc)", becomes a `kbd` chip: radius 3px `--surface-3`, mono 500 11px `--text-dim`.
 - `.sr-only`, `.mono`.
 
 ## Components
