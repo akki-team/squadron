@@ -20,6 +20,7 @@
   import { editProject, ordered, orderProjects, projects, type Project } from './projects.svelte'
   import { showPulls } from './linked.svelte'
   import { t } from './i18n/index.svelte'
+  import Icon from './Icon.svelte'
   import Trans from './Trans.svelte'
 
   let { onadd }: { onadd: () => void } = $props()
@@ -211,6 +212,7 @@
 
 {#snippet marks(project: (typeof tabs)[number])}
   {#if project.pinned}{@render pin()}{/if}
+  {#if !project.trusted}<span class="restricted" role="img" aria-label={t('trust.restrictedTip')} title={t('trust.restrictedTip')}><Icon name="restricted" size={12} /></span>{/if}
   {#if waiting(project.path)}<span class="badge">{waiting(project.path)}</span>{/if}{#if unread(project.path)}{@render finished(unread(project.path))}{/if}{#if needsYou(project.path)}{@render pulls(project)}{/if}{#if failed(project.path)}<span
       class="badge error"
       role="img"
@@ -574,6 +576,11 @@
 </header>
 
 <style>
+  .restricted {
+    display: inline-flex;
+    color: var(--text-faint);
+  }
+
   header {
     position: relative;
     z-index: 35;

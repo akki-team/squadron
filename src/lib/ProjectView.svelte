@@ -22,6 +22,7 @@
   import DiffPanel from './DiffPanel.svelte'
   import EditorPanel from './EditorPanel.svelte'
   import Icon from './Icon.svelte'
+  import RestrictedChip from './RestrictedChip.svelte'
   import ItemIcon from './ItemIcon.svelte'
   import ExtensionPanel from './ExtensionPanel.svelte'
   import { badgeOf, extensionItem, extensionPanel, hiddenIn, runItem, shownIn, vignetteOf } from './extensions.svelte'
@@ -178,7 +179,7 @@
       <div class="pane">
         <div class="top" bind:offsetHeight={headerHeight}>
           <div class="title">
-            <h1><span class="square" style:background={project.color} aria-hidden="true"></span>{project.name}</h1>
+            <h1><span class="square" style:background={project.color} aria-hidden="true"></span>{project.name}{#if !project.trusted}<RestrictedChip path={project.path} />{/if}</h1>
             <span class="meta">
               <span class="mono">{project.path}</span>
               {#if project.branch}<span class="branch"><Icon name="branch" size={12} />{project.branch}</span>{/if}

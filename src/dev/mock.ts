@@ -54,6 +54,7 @@ const folder = (name: string, path: string, rules: string[] = [], cards: unknown
   rules,
   cards,
   color,
+  trusted: !path.includes('nova'),
   exists: !path.includes('absent'),
   git: !path.includes('nova'),
   branch: path.includes('nova') ? null : 'feat/T15-segmentation',
