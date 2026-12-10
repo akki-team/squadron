@@ -746,15 +746,16 @@
 
   .middle {
     position: relative;
-    flex: 1;
+    flex: 1 1 0;
     min-height: 0;
+    overflow: hidden;
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 20px;
   }
 
   .hero {
+    padding: 20px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -798,12 +799,38 @@
 
   .composer {
     position: relative;
-    flex: none;
+    flex: 0 1 auto;
+    min-height: 0;
     display: flex;
     flex-direction: column;
     gap: 10px;
     padding: 12px 20px 18px;
     border-top: 1px solid var(--border);
+  }
+
+  .composer > * {
+    flex: none;
+  }
+
+  .composer > .write {
+    flex: 0 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .write > * {
+    flex: none;
+  }
+
+  .write > :global(.hint) {
+    flex: none;
+    width: 100%;
+  }
+
+  .write > .bar {
+    flex: 0 1 auto;
+    min-height: 0;
   }
 
   .wide {
@@ -856,12 +883,24 @@
   .message {
     flex: 1;
     min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+
+  .message :global(.composer-field),
+  .message :global(.cm-editor) {
+    flex: 0 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
   }
 
   .bar :global(.cm-scroller) {
     min-height: 38px;
-    max-height: 200px;
     padding: 9px 0;
+    overflow-y: auto;
   }
 
   .btn-icon.confirming {
