@@ -135,7 +135,7 @@ One exception outside waiting: the estimated time of the welcome popup (clock, m
 | `#E3D7CF` | Text of `.btn-secondary` and `.btn-icon` |
 | `#110E0D` | Terminal and ShellCard output background |
 | `#E8DDD4` | Code in the composer and in the user bubble |
-| `#918579` | Line numbers (editor, DiffView, QuickOpen) |
+| `#918579` | Line numbers (editor, DiffView, QuickOpen, Bash command of PermissionCard) |
 | `#F0C987` | Modified file (FileTree, QuickOpen) |
 | `#4A2E29` | Outline of the red-brown boxes ("Denied", PermissionCard, PlanCard) |
 | `#4E443E` | Neutral outline ("Interrupted", active terminal session) |
@@ -289,7 +289,9 @@ A theme extension's `contributes.overlay` page (`ExtensionOverlay`) sits over th
 
 ### Cards waiting for the user
 Background `--wait-bg`, `--wait-border` outline, padding 16–18px, radius 6px, spacing 12px. 30px `--accent` icon on `--accent-ink`. Title `--wait-text` 600, detail in mono `--wait-text-2`.
-- **Permission**: "Run a command?", "Edit a file?" (diff 200px max), "Use a tool?" (key/value). 36–38px buttons: Allow (`--accent`), Always (`--wait-btn`), Deny (`--surface-3`). `--wait-note` box that says what "Always" allows.
+- **Permission**: "Run a command?", "Edit a file?" (diff 200px max), "Use a tool?" (key/value). 36–38px buttons: Allow (`--accent`), Always (`--wait-btn`), Deny (`--surface-3`). `--wait-note` box that says what "Always" allows; a Bash rule that is the whole command reads "Allows this exact command" instead of repeating it. Bash: the head says "Bash · N lines"; the agent's `description` follows "The agent says:" with its text in `--wait-text-2`; the command sits in an "Exact command" box like SecretCard's (`--bg-app`, `#4A2E29` outline, 11px `--text-dim` caption), one row per line with its number in `#918579`, mono 12.5px/1.6 `--text-strong`, newlines kept, at most `min(220px, 35vh)` then scrolling (focusable only when it scrolls).
+- **ReadState** (`ReadState.svelte`): line under a bounded box (Bash command, StartAgentDialog prompt), shown when the text has several lines, invisible characters or overflows. Count in mono 12px `--text-3`, "N invisible characters" `--err-text` with `alert` icon, "End not seen yet" and a 24px "Go to the end" button (`--border-strong` outline, `--surface-3` on hover) that scrolls the box down, then "Read to the end" `--ok-text` with a check. In a waiting card: `--wait-muted`, count `--wait-text-2`, button outline `--wait-border`, `--wait-btn` on hover.
+- **Marked** (`Marked.svelte`): agent text with its bidi, zero-width and control characters (`invisible.ts`, tab and newline kept) replaced by a marker (`RLO`, `PDF`, `ZWSP`…, code point as tooltip): 16px chip radius 3px, `--err-bg` with `--err-border` inner outline, mono 600 10.5px `--err-text`. Used in PermissionCard, StartAgentDialog, the waiting detail of the agent list and Overview, history markers and RuleList; notifications write `[RLO]`.
 - **Question**: full-width options (`--option`, 22px numbered key, title 600, description `--wait-muted`, "Recommended" badge). Several questions: one `--wait-note` group per question, the current one `--option` + `#A55E37` outline.
 - **Plan**: Markdown in a `--bg-main` box, `#4A2E29` outline, three launch buttons.
 - **ValuesCard**: 36px fields mono 13px on `--option-off`, 2px `--accent-soft` ring on focus. The line the agent will have written is shown under the key, 12px `--wait-muted`, the line itself in mono `--wait-text-2` with `‹key›` in place of the value. Save `--accent`; disabled `--wait-btn` / `#D9B6A3`.

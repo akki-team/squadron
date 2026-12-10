@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Marked from './Marked.svelte'
   import { invoke } from '@tauri-apps/api/core'
   import { inView } from './clicks'
   import { ask } from './asking.svelte'
@@ -342,7 +343,7 @@
   {#if agent.status === 'error' && agent.action}
     <span class="detail">{agent.action}</span>
   {:else if agent.status === 'waiting'}
-    <span class="detail">{waitingDetail(agent)}</span>
+    <span class="detail"><Marked text={waitingDetail(agent)} /></span>
   {:else if blocked(agent)}
     <span class="detail">{agent.attention}</span>
   {/if}

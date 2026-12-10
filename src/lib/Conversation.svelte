@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Marked from './Marked.svelte'
   import { inView } from './clicks'
   import { copyImage, copyText } from './clipboard'
   import { ticketBlocks } from './ticketBlocks'
@@ -516,7 +517,7 @@ import { fences } from './codepaste'
         {#if entry.tone === 'ok'}<path d="M4 12l5 5L20 6" />{:else}<path d="M6 6l12 12M18 6L6 18" />{/if}
       </svg>
       <strong>{entry.title}</strong>
-      <span class="detail">{entry.detail}</span>
+      <span class="detail"><Marked text={entry.detail} /></span>
       {#if entry.questions?.length}
         <button class="review" aria-expanded={!folded.has(i)} onclick={() => (folded.has(i) ? folded.delete(i) : folded.add(i))}>
           {!folded.has(i) ? t('conversation.hide') : t('conversation.reviewQuestions', { count: entry.questions.length })}
@@ -540,7 +541,7 @@ import { fences } from './codepaste'
         {/each}
       </ol>
     {/if}
-    {#if entry.note}<span class="note">{entry.note}</span>{/if}
+    {#if entry.note}<span class="note"><Marked text={entry.note} /></span>{/if}
   {/if}
 {/each}
 

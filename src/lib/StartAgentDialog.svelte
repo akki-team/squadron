@@ -1,5 +1,8 @@
 <script lang="ts">
   import Icon from './Icon.svelte'
+  import { hiddenCount } from './invisible'
+  import Marked from './Marked.svelte'
+  import ReadState from './ReadState.svelte'
   import PersonaChip from './PersonaChip.svelte'
   import { SETTLE_MS, starts } from './asking.svelte'
   import { effortLabel, modelLabel } from './format'
@@ -18,6 +21,8 @@
   const risky = $derived(current?.mode === 'acceptEdits' || current?.mode === 'auto')
   let dialog = $state<HTMLDialogElement>()
   let refuse = $state<HTMLButtonElement>()
+  let box = $state<HTMLElement>()
+  let overflow = $state(false)
   let ready = false
 
   $effect(() => {
@@ -67,7 +72,9 @@
       {/if}
       <div class="sec">
         <span class="cap">{t('shell.pilotStartMessage')}</span>
-        <div class="prompt">{current.prompt}</div>
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+        <div class="prompt" bind:this={box} tabindex={overflow ? 0 : undefined} role="region" aria-label={t('shell.pilotStartMessage')}><Marked text={current.prompt} /></div>
+        {#key current}<ReadState {box} lines={current.prompt.split('\n').length} hidden={hiddenCount(current.prompt)} bind:overflow />{/key}
         {#if current.goal}
           <div class="goal"><Icon name="check" size={13} /><span>{t('shell.pilotStartGoal', { goal: current.goal })}</span></div>
         {/if}
@@ -283,6 +290,11 @@
     color: var(--text-2);
     white-space: pre-line;
     overflow-wrap: anywhere;
+  }
+
+  .prompt:focus-visible {
+    outline: 2px solid var(--accent-soft);
+    outline-offset: 2px;
   }
 
   .goal {
