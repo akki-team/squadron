@@ -2,6 +2,7 @@
   import { ui } from './actions.svelte'
   import { t } from './i18n/index.svelte'
   import { scratch } from './projects.svelte'
+  import SquadronLogo from './SquadronLogo.svelte'
 
   let { onadd }: { onadd: () => void } = $props()
 
@@ -13,10 +14,7 @@
 
 <main>
   <div class="box">
-    <svg width="64" height="56" viewBox="0 0 64 56" aria-hidden="true">
-      <path d="M32 4L60 52H4L32 4Z" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linejoin="round" />
-      <path d="M32 24L44 46H20L32 24Z" fill="var(--accent)" opacity="0.35" />
-    </svg>
+    <SquadronLogo size={64} intro />
     <h1>{t('board.noProjects')}</h1>
     <p>{t('board.noProjectsText')}</p>
     <div class="actions">

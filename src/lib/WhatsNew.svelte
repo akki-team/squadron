@@ -2,11 +2,12 @@
   import { fly } from 'svelte/transition'
   import { news, openChangelog } from './update.svelte'
   import { t } from './i18n/index.svelte'
+  import SquadronLogo from './SquadronLogo.svelte'
 </script>
 
 {#if news.version}
   <div class="news" role="status" transition:fly={{ y: 12, duration: 180 }}>
-    <span class="triangle" aria-hidden="true"></span>
+    <SquadronLogo size={20} intro />
     <button class="open" onclick={openChangelog}>
       <strong>{t('settings.newsTitle', { version: news.version })}</strong>
       <small>{t('settings.newsOpen')}</small>
@@ -29,13 +30,6 @@
     border: 1px solid var(--border-strong);
     border-radius: 10px;
     box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
-  }
-
-  .triangle {
-    width: 16px;
-    height: 16px;
-    background: var(--accent);
-    clip-path: polygon(50% 0, 100% 100%, 0 100%);
   }
 
   .open {

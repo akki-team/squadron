@@ -4,6 +4,7 @@
   import { untrack } from 'svelte'
   import Dialog from './Dialog.svelte'
   import ExtensionLogo from './ExtensionLogo.svelte'
+  import SquadronLogo from './SquadronLogo.svelte'
   import Icon from './Icon.svelte'
   import Markdown from './Markdown.svelte'
   import { ui } from './actions.svelte'
@@ -96,7 +97,7 @@
 <Dialog title={t('extensions.updatesTitle')} width={600} {onclose}>
   {#if update.checking}
     <div class="hero">
-      <span class="radar" aria-hidden="true"><span class="triangle"></span></span>
+      <span class="radar" aria-hidden="true"><SquadronLogo size={26} busy /></span>
       <h2>{t('extensions.checkingTitle')}</h2>
       <p class="summary">
         {#if version}
@@ -144,7 +145,7 @@
       {#if known || shown.length}
         <div class="crew">
           {#if known}
-            <span style:--i={0} title="Squadron {version}"><span class="brand" aria-hidden="true"><span class="triangle"></span></span>{@render tick()}</span>
+            <span style:--i={0} title="Squadron {version}"><span class="brand" aria-hidden="true"><SquadronLogo size={18} /></span>{@render tick()}</span>
           {/if}
           {#each shown as e, i (e.id)}
             <span style:--i={i + 1} title="{nameOf(e)} {e.manifest?.version}"><ExtensionLogo id={e.id} name={nameOf(e)} logo={e.logo} size={30} />{@render tick()}</span>
@@ -168,7 +169,7 @@
       {#if squadron}
         {#if rows.length}<span class="group">Squadron</span>{/if}
         <div class="row">
-          <span class="brand" aria-hidden="true"><span class="triangle"></span></span>
+          <span class="brand" aria-hidden="true"><SquadronLogo size={20} /></span>
           <span class="what">
             <span class="l1">
               <strong>Squadron</strong>
@@ -314,13 +315,6 @@
     height: 34px;
     border-radius: 7px;
     background: var(--surface-3);
-  }
-
-  .triangle {
-    width: 16px;
-    height: 16px;
-    background: var(--accent);
-    clip-path: polygon(50% 0, 100% 100%, 0 100%);
   }
 
   .row {
@@ -603,11 +597,6 @@
     animation: spin 1.1s linear infinite;
   }
 
-  .radar .triangle {
-    width: 20px;
-    height: 20px;
-  }
-
   .steps {
     display: flex;
     flex-direction: column;
@@ -738,11 +727,6 @@
     width: 30px;
     height: 30px;
     border-radius: 6px;
-  }
-
-  .crew .triangle {
-    width: 13px;
-    height: 13px;
   }
 
   .more {
