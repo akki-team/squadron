@@ -339,9 +339,46 @@ pub fn branch_changes(dir: &Path) -> Result<Branched, String> {
 }
 
 pub fn origin(dir: &Path) -> Option<String> {
-    run(git(dir).args(["remote", "get-url", "origin"]))
-        .ok()
-        .map(|url| url.trim().to_string())
+    configured_origin(dir).unwrap_or_else(|| {
+        run(git(dir).args(["remote", "get-url", "origin"]))
+            .ok()
+            .map(|url| url.trim().to_string())
+    })
+}
+
+// shortcut: an insteadOf in the global gitconfig is not applied, read it too if a user relies on one.
+fn configured_origin(dir: &Path) -> Option<Option<String>> {
+    let dot_git = dir.join(".git");
+    let git_dir = if dot_git.is_file() {
+        let link = std::fs::read_to_string(&dot_git).ok()?;
+        dir.join(link.strip_prefix("gitdir:")?.trim())
+    } else {
+        dot_git
+    };
+    let common = match std::fs::read_to_string(git_dir.join("commondir")) {
+        Ok(rel) => git_dir.join(rel.trim()),
+        Err(_) => git_dir,
+    };
+    let config = std::fs::read_to_string(common.join("config")).ok()?;
+    let lower = config.to_lowercase();
+    if lower.contains("insteadof") || lower.contains("[include") {
+        return None;
+    }
+    Some(remote_url(&config, "origin"))
+}
+
+fn remote_url(config: &str, name: &str) -> Option<String> {
+    let header = format!("[remote \"{name}\"]");
+    let mut inside = false;
+    config.lines().map(str::trim).find_map(|line| {
+        if line.starts_with('[') {
+            inside = line == header;
+            return None;
+        }
+        let (key, value) = line.split_once('=')?;
+        (inside && key.trim().eq_ignore_ascii_case("url"))
+            .then(|| value.trim().trim_matches('"').to_string())
+    })
 }
 
 fn commit(dir: &Path, rev: &str) -> Option<String> {
@@ -727,6 +764,44 @@ pub fn patch(dir: &Path, from: &str, now: &str, path: &str) -> Result<String, St
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn reads_the_origin_of_a_checkout_and_of_its_worktrees_without_git() {
+        let dir = std::env::temp_dir().join(format!("squadron-origin-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let repo = dir.join("repo");
+        fs::create_dir_all(repo.join(".git/worktrees/wt")).unwrap();
+        fs::write(
+            repo.join(".git/config"),
+            "[core]\n\turl = nope\n[remote \"upstream\"]\n\turl = git@x:a/up.git\n[remote \"origin\"]\n\tURL = \"git@github.com:a/b.git\"\n\turl = second\n",
+        )
+        .unwrap();
+        fs::write(repo.join(".git/worktrees/wt/commondir"), "../..\n").unwrap();
+        let wt = dir.join("wt");
+        fs::create_dir_all(&wt).unwrap();
+        fs::write(
+            wt.join(".git"),
+            format!("gitdir: {}\n", repo.join(".git/worktrees/wt").display()),
+        )
+        .unwrap();
+        let want = Some(Some("git@github.com:a/b.git".to_string()));
+        assert_eq!(configured_origin(&repo), want);
+        assert_eq!(configured_origin(&wt), want);
+        fs::write(
+            repo.join(".git/config"),
+            "[remote \"upstream\"]\n\turl = u\n",
+        )
+        .unwrap();
+        assert_eq!(configured_origin(&repo), Some(None));
+        fs::write(
+            repo.join(".git/config"),
+            "[url \"git@github.com:\"]\n\tinsteadOf = gh:\n",
+        )
+        .unwrap();
+        assert_eq!(configured_origin(&repo), None);
+        assert_eq!(configured_origin(&dir), None);
+        fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn reads_the_lines_each_hunk_shows() {
