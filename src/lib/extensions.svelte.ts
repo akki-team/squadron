@@ -15,7 +15,7 @@ import { ask, message } from './asking.svelte'
 import { notify, type Target } from './notify.svelte'
 import { errorText, locale, t } from './i18n/index.svelte'
 import { layout, setPanel } from './layout.svelte'
-import { active, AGENTS, EXTENSION_SLOTS, EXEC_SECRETS, execOf, argsOf, PROJECTS, USAGE, ARGS, catalogOf, EXEC, SKILLS, skillsOf, type Source, grantsOf, itemsOf, keyedItem, spotlightOf, load, NET, panelsOf, promptOf, text, themeOf, overlayOf, toolsOf, updatesOf, type Account, type CatalogEntry, type Category, type OptionValue, type Found, type Item, type Extension, type Panel, type Text } from './extensions'
+import { accountHostsOf, ACCOUNT_HOST, active, AGENTS, EXTENSION_SLOTS, EXEC_SECRETS, execOf, argsOf, PROJECTS, USAGE, ARGS, catalogOf, EXEC, SKILLS, skillsOf, type Source, grantsOf, itemsOf, keyedItem, spotlightOf, load, NET, panelsOf, promptOf, text, themeOf, overlayOf, toolsOf, updatesOf, type Account, type CatalogEntry, type Category, type OptionValue, type Found, type Item, type Extension, type Panel, type Text } from './extensions'
 import type { Slot } from './slots'
 import { MAC } from './shortcuts'
 import { workdir, type Agent } from './stream'
@@ -109,6 +109,8 @@ export const commandLine = (key: string) =>
     ? t('extensions.anyArgs', { program: key.slice(EXEC.length) })
     : key.startsWith(NET)
       ? t('extensions.network', { host: key.slice(NET.length) })
+      : key.startsWith(ACCOUNT_HOST)
+        ? t('extensions.accountHost', { from: key.slice(ACCOUNT_HOST.length).split('>')[0], to: key.split('>')[1] })
       : key.startsWith(ARGS)
         ? t('extensions.claudeArgs', { args: (JSON.parse(key.slice(ARGS.length)) as string[]).join(' ') })
         : key.startsWith(SKILLS)
@@ -359,6 +361,7 @@ export async function uninstall(extension: Extension) {
 export const asks = (entry: CatalogEntry) => [
   ...execOf(entry.permissions?.exec).map(commandLine),
   ...(entry.permissions?.network ?? []).map((h) => commandLine(NET + h)),
+  ...accountHostsOf(entry.permissions).map(commandLine),
   ...(entry.permissions?.agents ?? []).map((a) => commandLine(AGENTS + a)),
   ...(entry.permissions?.projects ?? []).map((a) => commandLine(PROJECTS + a)),
   ...(entry.permissions?.usage ?? []).map((a) => commandLine(USAGE + a)),

@@ -633,7 +633,7 @@ impl Host {
                     "The fields of the account {account} only go to {bound}, never to a program."
                 ));
             }
-            lookup(name, "", &accounts, &secret)
+            lookup(name, "", &[], &accounts, &secret)
         };
         if self.allowed.contains(&format!("exec-secrets:{program}")) {
             return fill(&input, &resolve, used);
@@ -1538,6 +1538,7 @@ fn inside_data(data: &Path, path: &Path) -> Result<PathBuf, String> {
 fn lookup(
     name: &str,
     host: &str,
+    allowed: &[String],
     accounts: &[Stored],
     secret: &impl Fn(&str) -> Result<Option<String>, String>,
 ) -> Result<(String, bool), String> {
@@ -1551,7 +1552,11 @@ fn lookup(
         .iter()
         .find(|a| a.id == account)
         .ok_or_else(|| format!("The account {account} no longer exists."))?;
-    if let Some(bound) = found.host.as_deref().filter(|h| *h != host) {
+    if let Some(bound) = found
+        .host
+        .as_deref()
+        .filter(|h| *h != host && !allowed.contains(&format!("account-host:{h}>{host}")))
+    {
         return Err(format!(
             "The fields of the account {account} only go to {bound}."
         ));
@@ -1855,7 +1860,7 @@ fn send(
     }
     let method = reqwest::Method::from_bytes(request.method.to_uppercase().as_bytes())
         .map_err(|_| format!("{} is not an HTTP method.", request.method))?;
-    let resolve = |name: &str| lookup(name, &host, accounts, secret);
+    let resolve = |name: &str| lookup(name, &host, allowed, accounts, secret);
     let mut used = Vec::new();
     let mut headers = reqwest::header::HeaderMap::new();
     for (name, value) in &request.headers {
@@ -3864,14 +3869,14 @@ mod tests {
             Some(value) => Ok(Some(value)),
             None => keys(key),
         };
-        let resolve = |name: &str| lookup(name, "jira.other.com", &accounts, &secret);
+        let resolve = |name: &str| lookup(name, "jira.other.com", &[], &accounts, &secret);
         let mut used = vec![];
         assert_eq!(
             fill("{{a1.pin}}:{{a1.token}}", &resolve, &mut used).unwrap(),
             "1234:saved"
         );
         assert_eq!(used, ["1234", "saved"]);
-        let before = |name: &str| lookup(name, "jira.acme.com", &accounts, &secret);
+        let before = |name: &str| lookup(name, "jira.acme.com", &[], &accounts, &secret);
         assert!(
             fill("{{a1.token}}", &before, &mut vec![])
                 .unwrap_err()
@@ -3943,7 +3948,7 @@ mod tests {
             })
         };
         let accounts = [account("a1", Some("jira.acme.com")), account("b2", None)];
-        let resolve = |name: &str| lookup(name, "jira.acme.com", &accounts, &keys);
+        let resolve = |name: &str| lookup(name, "jira.acme.com", &[], &accounts, &keys);
         let mut used = vec![];
         assert_eq!(
             fill("Bearer {{token}}", &resolve, &mut used).unwrap(),
@@ -3973,7 +3978,7 @@ mod tests {
                 .contains("is not set")
         );
 
-        let elsewhere = |name: &str| lookup(name, "api.github.com", &accounts, &keys);
+        let elsewhere = |name: &str| lookup(name, "api.github.com", &[], &accounts, &keys);
         assert!(
             fill("{{base64:a1.email:a1.token}}", &elsewhere, &mut vec![])
                 .unwrap_err()
@@ -4326,10 +4331,46 @@ mod tests {
     }
 
     #[test]
+    fn sends_bound_fields_to_the_approved_hosts_of_their_host_only() {
+        let keys = |key: &str| Ok((key == "g1.token").then(|| "t0k".to_string()));
+        let accounts = [
+            account("g1", Some("oauth2.googleapis.com")),
+            account("j1", Some("jira.acme.com")),
+        ];
+        let granted = ["account-host:oauth2.googleapis.com>sheets.googleapis.com".to_string()];
+        let fills = |name: &str, host: &str, allowed: &[String]| {
+            fill(
+                name,
+                &|n: &str| lookup(n, host, allowed, &accounts, &keys),
+                &mut vec![],
+            )
+        };
+        assert_eq!(
+            fills("{{g1.token}}", "sheets.googleapis.com", &granted).unwrap(),
+            "t0k"
+        );
+        for (host, allowed) in [
+            ("sheets.googleapis.com", &[][..]),
+            ("www.googleapis.com", &granted[..]),
+        ] {
+            assert!(
+                fills("{{g1.token}}", host, allowed)
+                    .unwrap_err()
+                    .contains("only go to oauth2.googleapis.com")
+            );
+        }
+        assert!(
+            fills("{{j1.email}}", "sheets.googleapis.com", &granted)
+                .unwrap_err()
+                .contains("only go to jira.acme.com")
+        );
+    }
+
+    #[test]
     fn fills_a_form_body_percent_encoded_and_leaves_other_bodies_alone() {
         let keys = |key: &str| Ok((key == "a1.token").then(|| "a b&c=".to_string()));
         let accounts = [account("a1", None)];
-        let resolve = |name: &str| lookup(name, "oauth2.googleapis.com", &accounts, &keys);
+        let resolve = |name: &str| lookup(name, "oauth2.googleapis.com", &[], &accounts, &keys);
         let request = |kind: &str| Request {
             method: "POST".into(),
             url: "https://oauth2.googleapis.com/token".into(),
@@ -4361,7 +4402,7 @@ mod tests {
         );
         assert!(none.is_empty());
         let bound = [account("a1", Some("jira.acme.com"))];
-        let elsewhere = |name: &str| lookup(name, "oauth2.googleapis.com", &bound, &keys);
+        let elsewhere = |name: &str| lookup(name, "oauth2.googleapis.com", &[], &bound, &keys);
         assert!(
             form_body(
                 &request("application/x-www-form-urlencoded"),
@@ -4418,7 +4459,7 @@ mod tests {
     fn escapes_values_for_json() {
         let keys = |key: &str| Ok((key == "a1.token").then(|| "p\"a\\s\ns".to_string()));
         let accounts = [account("a1", None)];
-        let resolve = |name: &str| lookup(name, "", &accounts, &keys);
+        let resolve = |name: &str| lookup(name, "", &[], &accounts, &keys);
         let mut used = vec![];
         let filled = fill(
             r#"{"user":"{{json:a1.email}}","password":"{{json:a1.token}}"}"#,
