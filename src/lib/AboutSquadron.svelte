@@ -5,6 +5,7 @@
   import AkkiLogo from './AkkiLogo.svelte'
   import { ui } from './actions.svelte'
   import Icon from './Icon.svelte'
+  import SquadronLogo from './SquadronLogo.svelte'
   import Markdown from './Markdown.svelte'
   import { checkNow, install, releasesIn, update, UPDATED_FROM } from './update.svelte'
   import { newer } from './extensions'
@@ -31,7 +32,7 @@
 </script>
 
 <div class="head">
-  <span class="triangle" aria-hidden="true"></span>
+  <SquadronLogo size={28} />
   <span class="who">
     <strong>Squadron</strong>
     <small>{t('settings.versionLine', { version: version || '…', system: navigator.platform.startsWith('Mac') ? 'macOS' : navigator.platform.startsWith('Win') ? 'Windows' : 'Linux' })}</small>
@@ -101,13 +102,6 @@
 
   small {
     color: var(--text-dim);
-  }
-
-  .triangle {
-    width: 28px;
-    height: 28px;
-    background: var(--accent);
-    clip-path: polygon(50% 0, 100% 100%, 0 100%);
   }
 
   p {

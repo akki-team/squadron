@@ -5,18 +5,17 @@
   import { boot, done } from './boot.svelte'
   import { t, type Key } from './i18n/index.svelte'
   import AkkiLogo from './AkkiLogo.svelte'
+  import SquadronLogo from './SquadronLogo.svelte'
 
   const MARKS = [0, 0.05, 0.1, 0.9, 1]
   const CAPS = [3000, 5000, 8000, 1500]
   const MIN = 2600
-  const TICKS = 72
-  const TIP = 2400
+  const TIP = 2000
   const HOLD = 900
-  const TIPS = Array.from({ length: 16 }, (_, i) => `loading.tip${i + 1}` as Key)
-  const DIAL = Array.from({ length: TICKS }, (_, i) => {
-    const a = (i / TICKS) * 2 * Math.PI
-    return { x1: 100 + 88 * Math.cos(a), y1: 100 + 88 * Math.sin(a), x2: 100 + 98 * Math.cos(a), y2: 100 + 98 * Math.sin(a) }
-  })
+  const TIPS = Array.from({ length: 9 }, (_, i) => `loading.tip${i + 1}` as Key)
+    .map((key) => ({ key, at: Math.random() }))
+    .sort((a, b) => a.at - b.at)
+    .map(({ key }) => key)
 
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
   let phase = $state<'run' | 'end' | 'out' | 'gone'>(still ? 'gone' : 'run')
@@ -24,7 +23,6 @@
   let p = $state(0)
   let tip = $state(0)
   let logo = $state<HTMLElement>()
-  const lit = $derived(Math.floor(p * TICKS + 0.0001))
   const line = $derived(phase === 'run' ? t(TIPS[tip % TIPS.length]) : t('loading.end'))
   const live = () => phase === 'run' || phase === 'end'
 
@@ -93,21 +91,15 @@
   <div class="splash" class:out={phase === 'out'} class:quick>
     <div class="box">
       <div class="body">
-        <div class="dial" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(p * 100)}>
-          <svg viewBox="0 0 200 200" aria-hidden="true">
-            {#each DIAL as d, i (i)}
-              <line class="tick" class:on={i < lit} x1={d.x1} y1={d.y1} x2={d.x2} y2={d.y2} />
-            {/each}
-          </svg>
+        <div class="progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(p * 100)}>
+          <SquadronLogo size={120} progress={p} />
           <span class="pct mono"><span class="num">{Math.floor(p * 100)}</span><small>%</small></span>
         </div>
-        <h1 class="heading">{t('loading.title')}</h1>
         {#key line}
-          <p class="tip" in:fly={{ y: 3, duration: 220, opacity: 0.2 }}>{line}</p>
+          <h1 class="heading" in:fly={{ y: 3, duration: 220, opacity: 0.2 }}>{line}</h1>
         {/key}
       </div>
       <div class="foot">
-        <b>Squadron</b>
         <span>{t('loading.poweredBy')}</span>
         <button class="akki" bind:this={logo} aria-label="akki.fr"><AkkiLogo height={13} /></button>
       </div>
@@ -152,42 +144,23 @@
     text-align: center;
   }
 
-  .dial {
-    position: relative;
-    width: 200px;
-    height: 200px;
-    margin-bottom: 10px;
-    display: grid;
-    place-items: center;
-  }
-
-  .dial svg {
-    position: absolute;
-    inset: 0;
-    overflow: visible;
-    transform: rotate(-90deg);
-    stroke-width: 2;
-  }
-
-  .tick {
-    stroke: var(--surface-3);
-    stroke-linecap: round;
-  }
-
-  .tick.on {
-    stroke: var(--ok);
+  .progress {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+    margin-bottom: 18px;
   }
 
   .pct {
-    font-size: 44px;
-    font-weight: 500;
+    font-size: 15px;
+    font-weight: 600;
     line-height: 1;
-    color: var(--text-strong);
+    color: var(--text-2);
   }
 
   .pct small {
-    margin-left: 2px;
-    font-size: 0.5em;
+    margin-left: 1px;
     color: var(--text-dim);
   }
 
@@ -202,13 +175,6 @@
     font-size: 24px;
     font-weight: 700;
     color: var(--text-strong);
-  }
-
-  .tip {
-    margin: 0;
-    height: 22px;
-    font-size: 13px;
-    color: var(--text-dim);
     white-space: nowrap;
   }
 
@@ -222,11 +188,6 @@
     border-top: 1px solid var(--border);
     font-size: 12px;
     color: var(--text-dim);
-  }
-
-  .foot b {
-    font-weight: 600;
-    color: var(--text-2);
   }
 
   .akki {
