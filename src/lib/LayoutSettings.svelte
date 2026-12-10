@@ -12,6 +12,7 @@
   import { extensionItems } from './extensions.svelte'
   import ExtensionPages from './ExtensionPages.svelte'
   import SlotList from './SlotList.svelte'
+  import SquadronLogo from './SquadronLogo.svelte'
   import Trans from './Trans.svelte'
 
   const sizes = (custom: boolean) => [
@@ -92,7 +93,7 @@
     </div>
     <div class="stage">
       <div class="fake">
-        <span class="brand"><span class="triangle"></span>Squadron</span>
+        <span class="brand"><SquadronLogo size={20} /></span>
         <span class="fend"><ExtensionPages {sample} /></span>
       </div>
     </div>
@@ -432,18 +433,6 @@
   .brand {
     display: flex;
     align-items: center;
-    gap: 8px;
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-  }
-
-  .triangle {
-    width: 14px;
-    height: 14px;
-    background: var(--accent);
-    clip-path: polygon(50% 0, 100% 100%, 0 100%);
   }
 
   .fend {

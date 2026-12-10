@@ -10,7 +10,8 @@
   import { chain, logoFor, nameFor, tabItems, type TabItem } from './grouptabs'
   import GroupTile from './GroupTile.svelte'
     import { getVersion } from '@tauri-apps/api/app'
-  import { checkNow } from './update.svelte'
+  import { checkNow, update } from './update.svelte'
+  import SquadronLogo from './SquadronLogo.svelte'
   import { chime } from './chime'
   import { lastSettingsTab, ui, type SettingsTab } from './actions.svelte'
   import { detailOf, labelOf, shown, sortable } from './layout-slots.svelte'
@@ -351,12 +352,12 @@
     <div class="anchor" data-menu>
       <button
         class="brand"
+        aria-label={t('shell.squadronMenu')}
         aria-haspopup="menu"
         aria-expanded={menuOpen}
         onclick={() => (menuOpen = !menuOpen)}
       >
-        <span class="triangle" aria-hidden="true"></span>
-        <span class="wordmark">Squadron</span>
+        <SquadronLogo size={20} busy={update.checking} />
         {#if import.meta.env.DEV}<span class="dev" title={import.meta.env.VITE_SQUADRON_INSTANCE}>dev{#if import.meta.env.VITE_SQUADRON_INSTANCE} · {import.meta.env.VITE_SQUADRON_INSTANCE}{/if}</span>{/if}
         <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"
           ><path d="M6 9l6 6 6-6" /></svg
@@ -365,7 +366,7 @@
       {#if menuOpen}
         <div class="menu" role="menu" aria-label={t('shell.squadronMenu')}>
           <div class="about">
-            <span class="triangle big" aria-hidden="true"></span>
+            <span class="tile"><SquadronLogo size={20} /></span>
             <span><strong>Squadron</strong><small>{t('shell.version', { version, platform: navigator.platform.startsWith('Mac') ? 'macOS' : navigator.platform.startsWith('Win') ? 'Windows' : 'Linux' })}</small></span>
           </div>
           {#each shown('menu.squadron') as id (id)}
@@ -689,23 +690,14 @@
     color: var(--text-dim);
   }
 
-  .triangle {
-    width: 14px;
-    height: 14px;
-    background: var(--accent);
-    clip-path: polygon(50% 0, 100% 100%, 0 100%);
-  }
-
-  .triangle.big {
-    width: 18px;
-    height: 18px;
-  }
-
-  .wordmark {
-    font-weight: 700;
-    font-size: 12px;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
+  .tile {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 7px;
+    background: var(--surface-3);
   }
 
   .menu {
@@ -861,10 +853,7 @@
 
   .build-dev {
     --dev: #5db5e7;
-  }
-
-  .build-dev .triangle {
-    background: var(--dev);
+    --logo: var(--dev);
   }
 
   .dev {
