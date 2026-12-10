@@ -319,8 +319,9 @@
 </script>
 
 {#snippet card(agent: Agent)}
+  <span class="tile"><StatusIcon status={look(agent)} /></span>
+  <span class="body">
   <span class="line">
-    <StatusIcon status={look(agent)} />
     {#if agent.review}
       <span class="prnum" title={t('review.reviewingTitle', { number: String(agent.review.number) })}><Icon name="pull" size={11} />{agent.review.number}</span>
     {/if}
@@ -377,18 +378,21 @@
       </span>
     {/if}
   {/if}
+  </span>
 {/snippet}
 
 {#snippet reviewRow(agent: Agent)}
   {@const verdict = verdictOf(agent)}
+  <span class="tile"><StatusIcon status={look(agent)} /></span>
+  <span class="body">
   <span class="line">
-    <StatusIcon status={look(agent)} />
     {#if agent.unread}<span class="unread" role="img" aria-label={t('shell.unread')} title={t('shell.unread')}></span>{/if}
     <span class="number">#{agent.review!.number}</span>
     <span class="name">{agent.review!.title || agent.name}</span>
     {#if verdict && verdict[0] !== 'run'}<span class="verdict {verdict[0]}">{verdict[1]}</span>{/if}
   </span>
   <span class="state" class:moved={moved(agent)}>{#if moved(agent)}<Icon name="retry" size={11} />{/if}{reviewState(agent)}</span>
+  </span>
 {/snippet}
 
 <svelte:window
@@ -534,14 +538,16 @@
 
   {#if draft !== null}
     <div class="agent draft" aria-current="true">
+      <span class="tile"><span class="draftmark" aria-hidden="true"></span></span>
+      <span class="body">
       <span class="line">
-        <span class="draftmark" aria-hidden="true"></span>
         <span class="name">{draft.trim() || t('common.newAgent')}</span>
         <button class="discard" aria-label={t('shell.discardDraft')} title={t('shell.discardDraft')} onclick={ondiscard}>
           <svg width="10" height="10" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" /></svg>
         </button>
       </span>
       <span class="state">{t('shell.draftKept')}</span>
+      </span>
     </div>
   {/if}
 
@@ -865,7 +871,7 @@
     overflow-y: auto;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 6px;
     margin: 0 -4px;
     padding: 2px 4px;
     position: relative;
@@ -888,10 +894,12 @@
 
   .agent {
     display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 12px 14px;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
     border-radius: 6px;
+    background: var(--surface-1);
+    box-shadow: inset 0 0 0 1px var(--border);
     text-align: left;
   }
 
@@ -901,13 +909,51 @@
     background: var(--surface-2);
   }
 
-  .agent:hover {
-    background: var(--surface-1);
+  .agent:hover,
+  .agent[aria-current='true'] {
+    background: var(--surface-2);
   }
 
   .agent[aria-current='true'] {
-    background: var(--surface-1);
-    box-shadow: 0 0 0 1px var(--border-strong);
+    box-shadow: inset 0 0 0 1px var(--border-strong);
+  }
+
+  .tile {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--surface-3);
+  }
+
+  .body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .working .tile {
+    background: color-mix(in srgb, var(--ok) 14%, transparent);
+  }
+
+  .fresh .tile {
+    background: color-mix(in srgb, var(--ok) 18%, transparent);
+  }
+
+  .waiting .tile {
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+
+  .waiting .tile :global(.dot) {
+    box-shadow: none;
+  }
+
+  .error .tile {
+    background: color-mix(in srgb, var(--err) 16%, transparent);
   }
 
   .draft {
@@ -1102,8 +1148,8 @@
   }
 
   .agent.fresh {
-    background: color-mix(in srgb, var(--ok) 9%, transparent);
-    box-shadow: inset 3px 0 0 var(--ok);
+    background: color-mix(in srgb, var(--ok) 8%, var(--surface-1));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok) 45%, transparent);
   }
 
   .agent.fresh .name {
@@ -1117,17 +1163,22 @@
 
   .agent.waiting {
     background: var(--wait-bg);
-    box-shadow: 0 0 0 1px var(--wait-border);
+    box-shadow: inset 0 0 0 1px var(--wait-border);
   }
 
   .agent.waiting[aria-current='true'] {
     box-shadow:
+      inset 0 0 0 1px var(--wait-border),
       0 0 0 2px var(--accent-soft),
       0 8px 24px rgba(201, 105, 58, 0.18);
   }
 
-  .agent.error[aria-current='true'] {
+  .agent.error {
     background: var(--err-bg);
+    box-shadow: inset 0 0 0 1px var(--err-border);
+  }
+
+  .agent.error[aria-current='true'] {
     box-shadow:
       inset 0 0 0 1px var(--err-border),
       0 0 0 1px var(--err);
@@ -1211,7 +1262,6 @@
 
   .state,
   .detail {
-    padding-left: 18px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -1287,7 +1337,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 2px 8px;
-    padding: 2px 0 0 18px;
+    padding: 3px 0 0;
     font: 11.5px var(--sans);
     color: var(--text-dim);
   }
@@ -1325,7 +1375,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 2px 0 0 18px;
+    padding: 3px 0 0;
   }
 
   .bar {
@@ -1355,7 +1405,7 @@
     display: flex;
     flex-direction: column;
     gap: 5px;
-    padding: 2px 0 0 18px;
+    padding: 3px 0 0;
   }
 
   .reported.above {
@@ -1472,7 +1522,6 @@
   }
 
   .agent.review {
-    gap: 3px;
     padding: 8px 12px;
   }
 

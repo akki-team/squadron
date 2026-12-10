@@ -7,12 +7,11 @@
 
 {#if status === 'working'}
   <svg class="spin" width="10" height="10" viewBox="0 0 24 24" role="img" aria-label={t('conversation.statusWorking')}>
-    <circle cx="12" cy="12" r="9" fill="none" stroke="var(--ok)" stroke-width="4" stroke-dasharray="40 20" />
+    <circle cx="12" cy="12" r="9" fill="none" stroke="color-mix(in srgb, var(--ok) 25%, transparent)" stroke-width="3" />
+    <circle cx="12" cy="12" r="9" fill="none" stroke="var(--ok)" stroke-width="3" stroke-linecap="round" pathLength="100" stroke-dasharray="30 70" />
   </svg>
 {:else if status === 'background'}
-  <svg class="slow" width="10" height="10" viewBox="0 0 24 24" role="img" aria-label={t('conversation.statusBackground')}>
-    <circle cx="12" cy="12" r="9" fill="none" stroke="var(--background)" stroke-width="3.5" stroke-dasharray="4 5" />
-  </svg>
+  <span class="hop" role="img" aria-label={t('conversation.statusBackground')}><i></i><i></i><i></i></span>
 {:else if status === 'waiting'}
   <span class="dot" role="img" aria-label={t('conversation.statusWaiting')}></span>
 {:else if status === 'done'}
@@ -31,7 +30,8 @@
 
 <style>
   svg,
-  .dot {
+  .dot,
+  .hop {
     flex: none;
   }
 
@@ -39,8 +39,38 @@
     animation: spin 1.4s linear infinite;
   }
 
-  .slow {
-    animation: spin 6s linear infinite;
+  .hop {
+    display: inline-flex;
+    gap: 1.5px;
+  }
+
+  .hop i {
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: var(--text-dim);
+    animation: hop 1.2s ease-in-out infinite;
+  }
+
+  .hop i:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+
+  .hop i:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+
+  @keyframes hop {
+    0%,
+    60%,
+    100% {
+      transform: translateY(0);
+      opacity: 0.45;
+    }
+    30% {
+      transform: translateY(-3px);
+      opacity: 1;
+    }
   }
 
   .dot {

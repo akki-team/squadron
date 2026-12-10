@@ -35,7 +35,7 @@ Reread before any mockup, artifact, html block or style change.
 | `--bg-main` | `#1C1816` | Conversation, dialogs, Kanban, PullCard, FileCard, LinkCard |
 | `--bg-rail` | `#191513` | Marker column |
 | `--bg-tabs` | `#1E1A18` | Project tabs container |
-| `--surface-1` | `#221D1A` | Reply block, Kanban card, PR row, selected agent |
+| `--surface-1` | `#221D1A` | Reply block, Kanban card, PR row, agent card |
 | `--surface-2` | `#26211E` | Fields, composer bar, secondary buttons, segments |
 | `--surface-3` | `#2E2724` | Inline code, chips, dots, card buttons |
 | `--surface-4` | `#332C28` | Icon buttons, active tab or segment |
@@ -117,7 +117,7 @@ One exception outside waiting: the estimated time of the welcome popup (clock, m
 
 | Token | Value | Use |
 |---|---|---|
-| `--background` | `#8FB3D9` | Dotted ring of a background task (StatusIcon, BackgroundCard) |
+| `--background` | `#8FB3D9` | Background task: BackgroundCard ring and icon |
 | `--background-line` / `--background-bg` | `#5F7F9F` / `rgba(143,179,217,0.12)` | Outline and icon background of BackgroundCard |
 | `--sub-running` / `--sub-waiting` / `--sub-error` / `--sub-done` / `--sub-done-cell` / `--sub-stopped` | `#9AD6CB` / `#E08A5B` / `#F59E8C` / `#8BA36B` / `#5F7049` / `#4A3F39` | Sub-agent cells and rows |
 | `--persona` / `--persona-bg` / `--persona-line` | `#E3D3B4` / 9 % / 30 % | PersonaChip (agent definition) |
@@ -190,7 +190,7 @@ Background `--text`, text `--ink`. The bubble has its bottom-right corner pinche
 - Radii: 2px (bars, small dots), 3px (inline code, badges, chips), 4px (buttons, fields, rows), 6px (cards, blocks, menus), 8px (dialogs, Kanban columns, PullCard, FileCard, LinkCard), 50 % (dots), 999px (state pills).
 - Spacing: 4, 6, 8, 10, 12, 14, 16, 18, 20, 24, 32px.
 - Shadows: menus `0 14px 36px rgba(0,0,0,0.5)` + outline `0 0 0 1px --border-strong`, dialogs `0 30px 80px rgba(0,0,0,0.6)`, sliding panel `-18px 0 40px rgba(0,0,0,0.45)`, selected waiting agent `0 8px 24px rgba(201,105,58,0.18)`.
-- Tone bar: 3px on the left of a card, state or type color (PullCard, FileCard, unread finished agent). 2px stripe for AdvisorCard and the own-comment thread.
+- Tone bar: 3px on the left of a card, state or type color (PullCard, FileCard). 2px stripe for AdvisorCard and the own-comment thread.
 
 ## Layout
 
@@ -216,7 +216,7 @@ Background `--text`, text `--ink`. The bubble has its bottom-right corner pinche
 ## Components
 
 ### Icons and building blocks (to reuse)
-- **StatusIcon** (10px): working = spinning `--ok` ring (1.4s), background = dotted `--background` ring (6s), waiting = 8px `--accent` dot + 4px halo, done = `--done` check, interrupted = `--text-2` square, error = `--err` cross.
+- **StatusIcon** (10px): working = `--ok` arc (30 %, round ends) turning on a `--ok` 25 % track (1.4s), background = three 3px `--text-dim` dots hopping in turn (1.2s), waiting = 8px `--accent` dot + 4px halo, done = `--done` check, interrupted = `--text-2` square, error = `--err` cross.
 - **Icon**: 24 SVG with 2px `currentColor` outline, 14px by default, names in `Icon.svelte`. Prefer it to an inline SVG.
 - **ModeIcon**: diagram of a panel's placement (slide, side, bottom, full).
 - **Avatar**: 24px round `--surface-4`, initials 700 `--text-2`.
@@ -235,9 +235,9 @@ Brand on the left, the 20px S alone (`busy` while Squadron checks for updates), 
 
 ### Agent list
 - Header: project name (700), "N agents · N waiting for you" (12px `--text-dim`), "+ Agent" 32px dotted.
-- Agent: padding 12px 14px, radius 6px, spacing 6px. Row 1: StatusIcon (or PR number under review), 7px `--ok` unread dot, name 600, pin, verdict. Row 2: state 12px, on the right the extension chips (`AgentChips`) then PersonaChip. One chip shown at a time: 11px logo when the extension keeps it, 6px tone dot (`--ok`, `--err`, `--remote-dot`), mono 500 11px key `--remote-text` cut with an ellipsis, chips at most 50 % of the line, "extension · title" on hover, opens the URL; the others turn on a shared clock (Preferences › Agent list: Off, Fade, Roll down, Roll up, 2/3/5 s, every row or the selected one), hover stops the row, an `err` chip freezes the turn on itself. Then a 16px "+N" `--surface-3`, mono 600 11px `--text-2` (`--surface-4` on hover), which opens a 260px `--menu` menu listing each chip, logo always shown, with its title 12.5px `--text-2`; detail in mono 11.5px. Then PullTag, sub-agent counters, 4px progress.
+- Agent: a card, `--surface-1` + 1px `--border` inner outline, padding 10px 12px, radius 6px, spacing 6px, `--surface-2` on hover. On the left a 22px round tile holding the StatusIcon: `--surface-3`, `--ok` 14 % working, `--ok` 18 % unread, `--accent` 22 % waiting (dot without halo), `--err` 16 % error. On the right, 3px apart: row 1: PR number under review, 7px `--ok` unread dot, name 600, pin, verdict. Row 2: state 12px, on the right the extension chips (`AgentChips`) then PersonaChip. One chip shown at a time: 11px logo when the extension keeps it, 6px tone dot (`--ok`, `--err`, `--remote-dot`), mono 500 11px key `--remote-text` cut with an ellipsis, chips at most 50 % of the line, "extension · title" on hover, opens the URL; the others turn on a shared clock (Preferences › Agent list: Off, Fade, Roll down, Roll up, 2/3/5 s, every row or the selected one), hover stops the row, an `err` chip freezes the turn on itself. Then a 16px "+N" `--surface-3`, mono 600 11px `--text-2` (`--surface-4` on hover), which opens a 260px `--menu` menu listing each chip, logo always shown, with its title 12.5px `--text-2`; detail in mono 11.5px. Then PullTag, sub-agent counters, 4px progress.
 - Agents / Reviews tabs, always there: a single 30px `--surface-2` block, `--border-strong` outline, radius 4px, hairline between the two; active `--text`/`--ink` 700. 18px `--accent`/`--accent-ink` 11px 700 badge when an agent of the tab is waiting; closed tab with an unread finished agent: 7px `--accent` dot before the label, text `--text-strong` 600, no number. Reviews: subheadings in uppercase 11px `--text-faint` (To follow up, In progress, Done), rows padding 8px 12px (PR number mono 11.5px 600 `--remote-text`, PR title, verdict; state below, `--remote-text` with a `retry` icon when the PR has moved); empty, "No agent reviews a pull request yet." 12.5px `--text-dim` centered; then "Review a pull request" 28px dotted.
-- Selected: `--surface-1` + `--border-strong` outline. Waiting: `--wait-bg` + `--wait-border`, state `--accent-soft` 600; selected: 2px `--accent-soft` ring + copper shadow. Selected in error: `--err-bg`, `--err` ring. Unread finished: `--ok` 9 % background + `--ok` tone bar. Multiple selection (Ctrl/Shift+click or drag on rows, rectangle dragged from the list's empty space like the Kanban's): 2px inner `--accent-soft` ring + action bar under the list: `--surface-2` radius 6px + `--border-strong` outline, 20px count pill `--text` on `--ink` 700 + "selected" 600, a 32px split button `--surface-3` + `--border-strong` outline (main action Archive, or Unpin when a selected agent is pinned, then a 28px chevron that opens the other actions upward in a 228px `--menu`), 32px × `--text-dim`. Right-click on a selected agent: group menu, 232px, uppercase 11px `--text-faint` title "N agents selected", icons `--text-dim`, `--border-strong` hairlines, "Clear the selection" with `Esc`. Esc clears the selection.
+- Selected: `--surface-2` + `--border-strong` inner outline. Waiting: `--wait-bg` + `--wait-border` inner outline, state `--accent-soft` 600; selected: 2px `--accent-soft` ring + copper shadow. Error: `--err-bg` + `--err-border` inner outline; selected: 1px `--err` ring. Unread finished: `--ok` 8 % over `--surface-1` + `--ok` 45 % inner outline. Background task: state underlined dotted `--text-faint`. Multiple selection (Ctrl/Shift+click or drag on rows, rectangle dragged from the list's empty space like the Kanban's): 2px inner `--accent-soft` ring + action bar under the list: `--surface-2` radius 6px + `--border-strong` outline, 20px count pill `--text` on `--ink` 700 + "selected" 600, a 32px split button `--surface-3` + `--border-strong` outline (main action Archive, or Unpin when a selected agent is pinned, then a 28px chevron that opens the other actions upward in a 228px `--menu`), 32px × `--text-dim`. Right-click on a selected agent: group menu, 232px, uppercase 11px `--text-faint` title "N agents selected", icons `--text-dim`, `--border-strong` hairlines, "Clear the selection" with `Esc`. Esc clears the selection.
 
 ### Agent header
 60px min, padding 10px 20px, on several lines. Name 15px 600 (button that renames). 34px settings button (`OptionsButton.svelte`, also in the New agent draft) `--menu` + `--border-strong` outline: model 600, effort in steps, advisor `--advisor-text`, 22px mode pill `--mode-*` (`--mode-accept` in Default mode when "Always" has allowed edits; the options dialog then announces it on a 12.5px `--text-2` line with "Ask again" as `.btn-ghost` on the right). Tools as `.btn-ghost` (Editor, Terminal, Diff `+N` `--ok` `−N` `--err`, PRs, Kanban…), active `--surface-5` + `--text-faint` outline, 18px `--accent` counter. 34px context chips `--menu` (remote, MCP, tasks, branch, PR, artifacts, sub-agents) and ContextGauge (22px ring, `#4ADE80` / `#FB923C` / `#F87171`).
