@@ -5,7 +5,7 @@
   import { invoke } from '@tauri-apps/api/core'
   import AgentView from './AgentView.svelte'
   import { ui } from './actions.svelte'
-  import { composing, drafts } from './drafts.svelte'
+  import { composing, draftNames, drafts, kept } from './drafts.svelte'
   import { create, ensureLoaded, onDisk, rehome, retire, selected, waiting } from './agents.svelte'
   import {
     bottomShare,
@@ -50,6 +50,19 @@
   })
 
   const agent = $derived(selected(project.path))
+  const linkedDraft = $derived(drafts.open?.project === project.path ? drafts.open : undefined)
+  const drafting = $derived(!!linkedDraft || !!composing[project.path])
+
+  function leaveDraft() {
+    if (linkedDraft) drafts.open = null
+    delete composing[project.path]
+  }
+
+  function discardDraft() {
+    if (!linkedDraft) kept.delete(project.path)
+    delete draftNames[project.path]
+    leaveDraft()
+  }
   $effect(() => {
     if (agent) ensureLoaded(agent).catch(() => {})
   })
@@ -69,7 +82,7 @@
   const tools = $derived(shown('agent.tools').filter((id) => (id !== 'runs' || ran) && id !== 'browser' && !hiddenIn(id, project.path)))
 
   $effect(() => {
-    if (agent || !project.exists) return
+    if ((agent && !drafting) || !project.exists) return
     void panel
     const path = project.path
     invoke<Changes>('git_changes', { project: path })
@@ -118,7 +131,7 @@
 
 <div class="body">
   {#if settings.sidebar === 'pinned'}
-  <AgentList {project} current={agent} onnew={() => (ui.creating = true)} />
+  <AgentList {project} current={drafting ? undefined : agent} onnew={() => (ui.creating = true)} draft={drafting ? (draftNames[project.path] ?? '') : null} ondiscard={discardDraft} onleave={leaveDraft} />
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
   <div
     class="resizer"
@@ -137,7 +150,7 @@
     <div class="dock" onmouseover={show} onfocusin={show} onmouseleave={hide}>
       <div class="edge" class:calling={waiting(project.path) > 0}></div>
       <div class="drawer" class:open={ui.drawer} inert={!ui.drawer}>
-        <AgentList {project} current={agent} onnew={() => (ui.creating = true)} />
+        <AgentList {project} current={drafting ? undefined : agent} onnew={() => (ui.creating = true)} draft={drafting ? (draftNames[project.path] ?? '') : null} ondiscard={discardDraft} onleave={leaveDraft} />
       </div>
     </div>
   {/if}
@@ -161,6 +174,17 @@
         </div>
       </section>
     </main>
+  {:else if drafting}
+    {#key linkedDraft?.id}
+      <NewAgent
+        {project}
+        linked={linkedDraft}
+        start={(name, options, text, goal, worktree, files, link) => create(project.path, name, options, text, { goal, worktree, files, link })}
+        onclose={leaveDraft}
+        tools={toolbar}
+        {panels}
+      />
+    {/key}
   {:else if agent}
     {#key agent.id}
       {#if onDisk.has(agent.id)}
@@ -186,51 +210,7 @@
               <span>{t('shell.noAgentYet')}</span>
             </span>
           </div>
-          <div class="tools" role="group" aria-label={t('shell.openTool')} use:sortable={{ enabled: true, onplace: (id, index) => place('agent.tools', id, index, tools) }}>
-            {#each tools as id (id)}
-              <span class="item" data-item={id}>
-                {#if extensionItem('agent.tools', id)}
-                  {@const item = extensionItem('agent.tools', id)!}
-                  <button
-                    class="btn btn-ghost"
-                    title={detailOf('agent.tools', id) || null}
-                    aria-pressed={'panel.open' in item.action ? panel === `extension:${item.extension}.${item.action['panel.open']}` : undefined}
-                    onclick={() => runItem(item, { project })}
-                  >
-                    <ItemIcon icon={item.icon} extension={item.extension} />
-                    {labelOf('agent.tools', id)}
-                    {#if shownIn(item.extension, 'tool')}{#if vignetteOf(id)}<ExtensionVignette {...vignetteOf(id)!} />{:else if badgeOf(id, project.path)}<span class="count">{badgeOf(id, project.path)}</span>{/if}{/if}
-                  </button>
-                {:else if id === 'editor'}
-                  <button class="btn btn-ghost" aria-pressed={panel === 'editor'} title={t('shell.editorTitle', { key: hint('editor') })} onclick={() => toggle('editor')}>
-                    <Icon name="editor" />{t('shell.editor')}
-                  </button>
-                {:else if id === 'terminal'}
-                  <button class="btn btn-ghost" aria-pressed={panel === 'terminal'} title={t('shell.terminalTitle', { key: hint('terminal') })} onclick={() => toggle('terminal')}>
-                    <Icon name="terminal" />{t('shell.terminal')}
-                  </button>
-                {:else if id === 'diff'}
-                  <button class="btn btn-ghost" aria-pressed={panel === 'diff'} title={t('shell.diffTitle', { key: hint('diff') })} onclick={() => toggle('diff')}>
-                    <Icon name="diff" />{t('shell.diff')}
-                    {#if totals.add || totals.del}
-                      <span class="mono"><span class="add">+{totals.add}</span>{#if totals.del}&nbsp;<span class="del">−{totals.del}</span>{/if}</span>
-                    {/if}
-                  </button>
-                {:else if id === 'pulls'}
-                  <button class="btn btn-ghost" aria-pressed={projects.pulls} title={t('shell.pullsTitle')} onclick={togglePulls}>
-                    <Icon name="pull" />{t('shell.pullRequests')}
-                    {#if needsYou(project.path)}<span class="count">{needsYou(project.path)}</span>{/if}
-                  </button>
-                {:else if id === 'kanban'}
-                  <button class="btn btn-ghost" aria-pressed={projects.board} title={t('shell.kanbanTitle', { key: hint('kanban') })} onclick={toggleBoard}>
-                    <Icon name="kanban" />{t('shell.kanban')}
-                  </button>
-                {:else if id === 'runs'}
-                  <Runs {project} />
-                {/if}
-              </span>
-            {/each}
-          </div>
+          {@render toolbar()}
         </div>
         <div class="center">
           <div class="box">
@@ -246,43 +226,86 @@
           </div>
         </div>
       </div>
-      {#if panel === 'diff'}
-        <DiffPanel
-          agent={null}
-          dir={project.path}
-          {changes}
-          bind:mode={diffMode}
-          bind:file={diffFile}
-          bind:comments
-          bind:target
-          onhand={() => {}}
-          onreview={() => {}}
-          onclose={close}
-        />
-      {:else if panel === 'editor'}
-        <EditorPanel project={project.path} {changes} onclose={close} />
-      {:else if panel === 'terminal'}
-        <TerminalPanel dir={project.path} onclose={close} />
-      {:else if extensionPanel(panel)}
-        <ExtensionPanel panel={extensionPanel(panel)!} project={project.path} onclose={close} />
-      {/if}
-      {@render overlay?.()}
+      {@render panels()}
     </main>
   {/if}
 </div>
 
-{#if drafts.open?.project === project.path}
-  {#key drafts.open.id}
-    <NewAgent
-      {project}
-      linked={drafts.open}
-      start={(name, options, text, goal, worktree, files, link) => create(project.path, name, options, text, { goal, worktree, files, link })}
-      onclose={() => (drafts.open = null)}
-    />
-  {/key}
-{:else if composing[project.path]}
-  <NewAgent {project} start={(name, options, text, goal, worktree, files) => create(project.path, name, options, text, { goal, worktree, files })} onclose={() => delete composing[project.path]} />
+{#snippet toolbar()}
+<div class="tools" role="group" aria-label={t('shell.openTool')} use:sortable={{ enabled: true, onplace: (id, index) => place('agent.tools', id, index, tools) }}>
+  {#each tools as id (id)}
+    <span class="item" data-item={id}>
+      {#if extensionItem('agent.tools', id)}
+        {@const item = extensionItem('agent.tools', id)!}
+        <button
+          class="btn btn-ghost"
+          title={detailOf('agent.tools', id) || null}
+          aria-pressed={'panel.open' in item.action ? panel === `extension:${item.extension}.${item.action['panel.open']}` : undefined}
+          onclick={() => runItem(item, { project })}
+        >
+          <ItemIcon icon={item.icon} extension={item.extension} />
+          {labelOf('agent.tools', id)}
+          {#if shownIn(item.extension, 'tool')}{#if vignetteOf(id)}<ExtensionVignette {...vignetteOf(id)!} />{:else if badgeOf(id, project.path)}<span class="count">{badgeOf(id, project.path)}</span>{/if}{/if}
+        </button>
+      {:else if id === 'editor'}
+        <button class="btn btn-ghost" aria-pressed={panel === 'editor'} title={t('shell.editorTitle', { key: hint('editor') })} onclick={() => toggle('editor')}>
+          <Icon name="editor" />{t('shell.editor')}
+        </button>
+      {:else if id === 'terminal'}
+        <button class="btn btn-ghost" aria-pressed={panel === 'terminal'} title={t('shell.terminalTitle', { key: hint('terminal') })} onclick={() => toggle('terminal')}>
+          <Icon name="terminal" />{t('shell.terminal')}
+        </button>
+      {:else if id === 'diff'}
+        <button class="btn btn-ghost" aria-pressed={panel === 'diff'} title={t('shell.diffTitle', { key: hint('diff') })} onclick={() => toggle('diff')}>
+          <Icon name="diff" />{t('shell.diff')}
+          {#if totals.add || totals.del}
+            <span class="mono"><span class="add">+{totals.add}</span>{#if totals.del}&nbsp;<span class="del">−{totals.del}</span>{/if}</span>
+          {/if}
+        </button>
+      {:else if id === 'pulls'}
+        <button class="btn btn-ghost" aria-pressed={projects.pulls} title={t('shell.pullsTitle')} onclick={togglePulls}>
+          <Icon name="pull" />{t('shell.pullRequests')}
+          {#if needsYou(project.path)}<span class="count">{needsYou(project.path)}</span>{/if}
+        </button>
+      {:else if id === 'kanban'}
+        <button class="btn btn-ghost" aria-pressed={projects.board} title={t('shell.kanbanTitle', { key: hint('kanban') })} onclick={toggleBoard}>
+          <Icon name="kanban" />{t('shell.kanban')}
+        </button>
+      {:else if id === 'runs'}
+        <Runs {project} />
+      {/if}
+    </span>
+  {/each}
+</div>
+{/snippet}
+
+{#snippet panels()}
+{@render paneled()}
+{@render overlay?.()}
+{/snippet}
+
+{#snippet paneled()}
+{#if panel === 'diff'}
+  <DiffPanel
+    agent={null}
+    dir={project.path}
+    {changes}
+    bind:mode={diffMode}
+    bind:file={diffFile}
+    bind:comments
+    bind:target
+    onhand={() => {}}
+    onreview={() => {}}
+    onclose={close}
+  />
+{:else if panel === 'editor'}
+  <EditorPanel project={project.path} {changes} onclose={close} />
+{:else if panel === 'terminal'}
+  <TerminalPanel dir={project.path} onclose={close} />
+{:else if extensionPanel(panel)}
+  <ExtensionPanel panel={extensionPanel(panel)!} project={project.path} onclose={close} />
 {/if}
+{/snippet}
 
 <style>
   .body {

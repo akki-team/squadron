@@ -28,7 +28,10 @@
     project,
     current,
     onnew,
-  }: { project: Project; current?: Agent; onnew: () => void } = $props()
+    draft = null,
+    ondiscard,
+    onleave,
+  }: { project: Project; current?: Agent; onnew: () => void; draft?: string | null; ondiscard?: () => void; onleave?: () => void } = $props()
 
   const docked = $derived(settings.sidebar === 'pinned')
   const pinBar = () => saveSettings({ ...$state.snapshot(settings), sidebar: docked ? 'peek' : 'pinned' })
@@ -211,6 +214,7 @@
     projects.board = projects.pulls = false
     setPanel(project.path, null)
     agents.current[project.path] = agent.id
+    onleave?.()
   }
 
   async function bulk(action: (id: string) => unknown) {
@@ -527,6 +531,19 @@
       </button>
     {/each}
   </div>
+
+  {#if draft !== null}
+    <div class="agent draft" aria-current="true">
+      <span class="line">
+        <span class="draftmark" aria-hidden="true"></span>
+        <span class="name">{draft.trim() || t('common.newAgent')}</span>
+        <button class="discard" aria-label={t('shell.discardDraft')} title={t('shell.discardDraft')} onclick={ondiscard}>
+          <svg width="10" height="10" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" /></svg>
+        </button>
+      </span>
+      <span class="state">{t('shell.draftKept')}</span>
+    </div>
+  {/if}
 
   {#if tab === 'reviews'}
     <div class="list" role="tabpanel" tabindex="-1" onpointerdown={rope}>
@@ -891,6 +908,47 @@
   .agent[aria-current='true'] {
     background: var(--surface-1);
     box-shadow: 0 0 0 1px var(--border-strong);
+  }
+
+  .draft {
+    flex: none;
+    margin-bottom: 4px;
+  }
+
+  .draftmark {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    box-shadow: inset 0 0 0 1.5px var(--text-faint);
+  }
+
+  .discard {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    margin: -4px -6px -4px 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    color: var(--text-dim);
+  }
+
+  .discard:hover {
+    background: var(--surface-3);
+    color: var(--text-2);
+  }
+
+  .discard svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+  }
+
+  .draft .state {
+    color: var(--text-dim);
   }
 
   .agent.picked {
