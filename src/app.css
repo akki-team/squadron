@@ -386,6 +386,70 @@ pre,
   animation: snake 2.4s linear infinite;
 }
 
+.live-snake,
+.live-sweep,
+.live-ping .tile {
+  position: relative;
+}
+
+.live-snake::after,
+.live-sweep::after,
+.live-ping .tile::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.live-snake::after {
+  padding: 1.5px;
+  background: conic-gradient(
+    from var(--snake),
+    color-mix(in srgb, var(--ok) 35%, transparent) 0deg 230deg,
+    var(--ok) 300deg,
+    color-mix(in srgb, var(--ok) 15%, white) 345deg,
+    color-mix(in srgb, var(--ok) 35%, transparent) 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: snake 2.4s linear infinite;
+}
+
+.live-sweep::after {
+  background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--ok) 12%, transparent) 50%, transparent 70%);
+  background-size: 250% 100%;
+  animation: shine 2.4s linear infinite;
+}
+
+@keyframes shine {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+.live-ping .tile::after {
+  box-shadow: 0 0 0 1.5px var(--ok);
+  animation: wave 1.8s ease-out infinite;
+}
+
+@keyframes wave {
+  from {
+    transform: scale(1);
+    opacity: 0.8;
+  }
+  to {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+
 .stripe {
   position: relative;
 }
