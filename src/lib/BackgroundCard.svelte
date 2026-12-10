@@ -4,6 +4,7 @@
   import { duration } from './format'
   import { t } from './i18n/index.svelte'
   import Icon from './Icon.svelte'
+  import StatusIcon from './StatusIcon.svelte'
   import { pullWait } from './pulls.svelte'
   import { calls, folded, type Agent } from './stream'
 
@@ -25,7 +26,7 @@
 {#if plain && folded(agent)}
   <button class="tucked" aria-expanded="false" onclick={() => fold(false)}>
     <span class="chevron" aria-hidden="true"><Icon name="next" size={12} /></span>
-    <svg class="slow" width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="4 5" /></svg>
+    <span aria-hidden="true"><StatusIcon status="background" size={12} /></span>
     <span class="gist">{t('conversation.tuckedTasks', { count: agent.background.length })}<span class="names"> — {agent.background.map((b) => b.name).join(', ')}</span></span>
     <span class="mono">{duration(clock.now - started)}</span>
   </button>
@@ -42,9 +43,7 @@
       {#if merge.url}<button class="btn open" onclick={() => invoke('open_link', { url: merge.url })}>{t('conversation.openPullPage')}</button>{/if}
       {#if own}<button class="btn btn-secondary" onclick={() => stopWait(agent)}>{t('conversation.stopWait')}</button>{/if}
     {:else if own}
-      <span class="icon" aria-hidden="true">
-        <svg class="slow" width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-dasharray="4 5" /></svg>
-      </span>
+      <span class="icon" aria-hidden="true"><StatusIcon status="background" size={16} /></span>
       <span class="what">
         <strong>{t('conversation.pullChecksWait', { number: String(own.number) })}</strong>
         <small>{t('conversation.pullChecksResumes')}</small>
@@ -53,9 +52,7 @@
       {#if own.url}<button class="btn btn-secondary" onclick={() => invoke('open_link', { url: own.url })}>{t('conversation.openPullPage')}</button>{/if}
       <button class="btn btn-secondary" onclick={() => stopWait(agent)}>{t('conversation.stopWait')}</button>
     {:else}
-      <span class="icon" aria-hidden="true">
-        <svg class="slow" width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-dasharray="4 5" /></svg>
-      </span>
+      <span class="icon" aria-hidden="true"><StatusIcon status="background" size={16} /></span>
       <span class="what">
         <strong>{t('conversation.inBackground')}</strong>
         <small>{t('conversation.resumesAlone')}</small>
@@ -80,6 +77,11 @@
 {/if}
 
 <style>
+  .background,
+  .tucked {
+    --hop: var(--background);
+  }
+
   .background {
     display: flex;
     flex-direction: column;
@@ -135,16 +137,6 @@
     justify-content: center;
     border-radius: 4px;
     background: var(--background-bg);
-  }
-
-  .icon svg {
-    fill: none;
-    stroke: var(--background);
-    stroke-width: 3.5;
-  }
-
-  .slow {
-    animation: spin 6s linear infinite;
   }
 
   .what,
@@ -225,13 +217,6 @@
     justify-content: center;
     border-radius: 3px;
     background: var(--surface-3);
-  }
-
-  .tucked svg.slow {
-    flex: none;
-    fill: none;
-    stroke: var(--background);
-    stroke-width: 3.5;
   }
 
   .gist {
