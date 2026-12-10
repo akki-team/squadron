@@ -61,6 +61,8 @@ pub struct Project {
     pub auto_review: bool,
     #[serde(default, skip_serializing_if = "Defaults::is_empty")]
     pub defaults: Defaults,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trust: Option<crate::trust::Trust>,
 }
 
 fn is_zero(at: &u64) -> bool {
@@ -357,6 +359,7 @@ pub struct Folder {
     pub review_prompt: String,
     pub auto_review: bool,
     pub defaults: Defaults,
+    pub trusted: bool,
     pub exists: bool,
     pub git: bool,
     pub branch: Option<String>,
@@ -382,6 +385,8 @@ impl Folder {
             review_prompt: project.review_prompt.clone(),
             auto_review: project.auto_review,
             defaults: project.defaults.clone(),
+            trusted: crate::trust::check(project.trust.as_ref(), path).state
+                == crate::trust::State::Trusted,
             exists: path.is_dir(),
             git: path.join(".git").exists(),
             branch: branch(path),
@@ -627,6 +632,10 @@ mod tests {
                 mode: Some("plan".into()),
                 advisor: None,
             },
+            trust: Some(crate::trust::Trust {
+                trusted: true,
+                seen: vec!["allow\u{1f}\u{1f}Bash(npm:*)".into()],
+            }),
         }];
         save(&file, &projects).unwrap();
         assert!(

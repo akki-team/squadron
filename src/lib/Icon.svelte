@@ -3,7 +3,9 @@
 </script>
 
 <svg class="icon" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
-  {#if name === 'clock'}
+  {#if name === 'restricted'}
+    <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" /><path d="M9 12h6" />
+  {:else if name === 'clock'}
     <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
   {:else if name === 'editor'}
     <path d="M8 6l-6 6 6 6M16 6l6 6-6 6" />

@@ -11,7 +11,7 @@ import { insideArtifacts } from './artifacts'
 import type { Chip } from './newAgentDraft'
 import { migrate, shelf } from './artifacts.svelte'
 import { releaseAgent } from './cleanup.svelte'
-import { addRule, defaultsFor, projects, remove as drop, setCards, type Project } from './projects.svelte'
+import { addRule, defaultsFor, home, projects, remove as drop, set, setCards, type Project } from './projects.svelte'
 import { ask } from './asking.svelte'
 import { editable, matches, ruleFor, ruleLabel } from './rules'
 import { settings } from './settings.svelte'
@@ -684,6 +684,29 @@ export function giveValues(agent: Agent, ask: Ask, values: Record<string, string
   filling.delete(ask.id)
 }
 
+export const TRUST = 'squadron:trust'
+
+listen<{ agent: string; check: Record<string, any> }>('trust-ask', ({ payload }) => {
+  const agent = find(payload.agent)
+  if (!agent || agent.asks.some((a) => a.tool_name === TRUST)) return
+  agent.asks.push({ id: crypto.randomUUID(), agent: agent.id, tool_name: TRUST, input: payload.check, tool_use_id: null })
+  waitFor(agent)
+})
+
+listen<{ agent: string; error: string | null }>('trust-settled', ({ payload }) => {
+  const agent = find(payload.agent)
+  if (!agent) return
+  agent.asks = agent.asks.filter((a) => a.tool_name !== TRUST)
+  if (payload.error) fail(agent, payload.error)
+  else waitFor(agent)
+})
+
+export async function answerTrust(agent: Agent, trusted: boolean) {
+  set(await invoke<Project[]>('answer_trust', { id: agent.id, trusted }))
+  agent.entries.push({ kind: 'decision', at: Date.now(), tone: trusted ? 'ok' : 'bad', title: t(trusted ? 'trust.decidedTrust' : 'trust.decidedRestricted'), detail: home(agent.worktree?.path || agent.project) })
+  persist(agent)
+}
+
 export const SUDO = 'squadron:run_sudo'
 export const SSH_KEY = 'squadron:add_ssh_key'
 
@@ -715,6 +738,7 @@ export function settleSecret(agent: Agent, ask: Ask, outcome: number | true | st
 }
 
 export function waitingFor(ask: Ask, say = t) {
+  if (ask.tool_name === TRUST) return say('trust.waiting')
   if (ask.tool_name === VALUES) return say('shell.waitingValues')
   if (ask.tool_name === SUDO) return say('shell.waitingSudo')
   if (ask.tool_name === SSH_KEY) return say('shell.waitingPassphrase')
@@ -728,6 +752,7 @@ export function waitingDetail(agent: Agent) {
   if (!ask) return ''
   if (ask.tool_name === 'AskUserQuestion') return String(ask.input.questions?.[0]?.question ?? '')
   if (ask.tool_name === VALUES || ask.tool_name === SSH_KEY) return String(ask.input.path)
+  if (ask.tool_name === TRUST) return home(String(ask.input.dir))
   if (ask.tool_name === SUDO) return `sudo ${ask.input.command}`
   if (ask.tool_name === 'ExitPlanMode')
     return (String(ask.input.plan ?? '').split('\n').find((l) => l.trim()) ?? '').replace(/^#+\s*/, '')
@@ -847,7 +872,7 @@ export async function arm(agent: Agent) {
 
 export function reply(agent: Agent, text: string) {
   const ask = agent.asks[0]
-  if (!ask) return false
+  if (!ask || ask.tool_name === TRUST) return false
   if (ask.tool_name === 'AskUserQuestion') {
     const answers: Record<string, string> = {}
     for (const q of ask.input.questions ?? []) answers[q.question] = text

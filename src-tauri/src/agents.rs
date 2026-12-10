@@ -24,6 +24,9 @@ struct Agent {
     stale: bool,
     servers: Vec<String>,
     tools: Vec<String>,
+    held: Vec<Value>,
+    restrict_once: bool,
+    remote_wanted: bool,
     isolated: bool,
 }
 
@@ -179,6 +182,9 @@ impl Agents {
                 stale: false,
                 servers: Vec::new(),
                 tools: Vec::new(),
+                held: Vec::new(),
+                restrict_once: false,
+                remote_wanted: false,
                 isolated,
             })
             .isolated |= isolated;
@@ -399,6 +405,10 @@ impl Agents {
             if !enabled {
                 return Ok(());
             }
+            if !agent.held.is_empty() {
+                agent.remote_wanted = true;
+                return Ok(());
+            }
             spawn(self, app, program, id, agent)?;
         }
         agent
@@ -427,7 +437,7 @@ impl Agents {
         let mut list = self.list.lock().unwrap();
         let agent = list.get_mut(id).ok_or("Unknown agent.")?;
         if !agent.session.as_ref().is_some_and(Session::alive) {
-            if !start {
+            if !start || !agent.held.is_empty() || asking(app, agent).is_some() {
                 return Ok(());
             }
             spawn(self, app, program, id, agent)?;
@@ -485,7 +495,45 @@ impl Agents {
         if let Some(session) = agent.session.take() {
             let _ = session.stop();
         }
+        if asking(app, agent).is_some() {
+            return Ok(());
+        }
         spawn(self, app, program, id, agent)
+    }
+
+    pub fn place(&self, id: &str) -> Option<(PathBuf, PathBuf)> {
+        let list = self.list.lock().unwrap();
+        let agent = list.get(id)?;
+        Some((agent.project.clone(), workdir(agent).to_path_buf()))
+    }
+
+    pub fn restrict_once(&self, id: &str) {
+        if let Some(agent) = self.list.lock().unwrap().get_mut(id) {
+            agent.restrict_once = true;
+        }
+    }
+
+    pub fn release(&self, app: &AppHandle, program: &str, project: &Path) {
+        let mut list = self.list.lock().unwrap();
+        for (id, agent) in list.iter_mut() {
+            if agent.held.is_empty()
+                || !crate::projects::same_folder(&agent.project, project)
+                || asking(app, agent).is_some()
+            {
+                continue;
+            }
+            let held = std::mem::take(&mut agent.held);
+            let remote = std::mem::take(&mut agent.remote_wanted);
+            let error = held
+                .into_iter()
+                .try_for_each(|content| send(self, app, program, id, agent, content).map(drop))
+                .err();
+            if let (true, None, Some(session)) = (remote, &error, agent.session.as_mut()) {
+                let _ = session
+                    .control(serde_json::json!({"subtype": "remote_control", "enabled": true}));
+            }
+            let _ = app.emit("trust-settled", Settled { agent: id, error });
+        }
     }
 
     pub fn archive(&self, id: &str) {
@@ -554,6 +602,51 @@ fn stop(agent: Agent) {
     }
 }
 
+#[derive(Clone, Serialize)]
+struct Settled<'a> {
+    agent: &'a str,
+    error: Option<String>,
+}
+
+#[derive(Clone, Serialize)]
+struct TrustAsk<'a> {
+    agent: &'a str,
+    check: crate::trust::Check,
+}
+
+fn workdir(agent: &Agent) -> &Path {
+    agent
+        .dir
+        .as_deref()
+        .filter(|d| d.is_dir())
+        .unwrap_or(&agent.project)
+}
+
+fn trust_of(app: &AppHandle, agent: &Agent) -> crate::trust::Check {
+    let restricted = crate::trust::Trust::default();
+    let trust = app.try_state::<crate::Projects>().and_then(|projects| {
+        projects
+            .list
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|p| crate::projects::same_folder(&p.path, &agent.project))
+            .map(|p| p.trust.clone())
+    });
+    let trust = match &trust {
+        Some(trust) => trust.as_ref(),
+        None => Some(&restricted),
+    };
+    crate::trust::check(trust, workdir(agent))
+}
+
+fn asking(app: &AppHandle, agent: &Agent) -> Option<crate::trust::Check> {
+    if agent.restrict_once || agent.isolated_in(workdir(agent)) {
+        return None;
+    }
+    Some(trust_of(app, agent)).filter(|c| c.state == crate::trust::State::Ask)
+}
+
 fn send(
     agents: &Agents,
     app: &AppHandle,
@@ -569,6 +662,15 @@ fn send(
         agent.stale = false;
     }
     if !agent.session.as_ref().is_some_and(Session::alive) {
+        if !agent.held.is_empty() {
+            agent.held.push(content);
+            return Ok(String::new());
+        }
+        if let Some(check) = asking(app, agent) {
+            agent.held.push(content);
+            let _ = app.emit("trust-ask", TrustAsk { agent: id, check });
+            return Ok(String::new());
+        }
         spawn(agents, app, program, id, agent)?;
     }
     let sent = agent.session.as_mut().unwrap().send_content(content);
@@ -588,13 +690,11 @@ fn spawn(
     if !agent.project.is_dir() {
         return Err("The project folder cannot be found.".into());
     }
+    let once = std::mem::take(&mut agent.restrict_once);
+    let restricted = once || trust_of(app, agent).state != crate::trust::State::Trusted;
     let run = agent.run.fetch_add(1, Ordering::SeqCst) + 1;
     let resume = agent.session_id.lock().unwrap().clone();
-    let dir = agent
-        .dir
-        .as_ref()
-        .filter(|d| d.is_dir())
-        .unwrap_or(&agent.project);
+    let dir = workdir(agent);
     let mut cmd = claude::command(
         program,
         dir,
@@ -606,7 +706,7 @@ fn spawn(
     );
     let workdir = dir.to_path_buf();
     let isolated = agent.isolated_in(dir);
-    if isolated {
+    if isolated || restricted {
         cmd.args(["--setting-sources", "user", "--strict-mcp-config"]);
     }
     let off: Vec<&str> = claude::OPTIONAL_TOOLS
@@ -698,7 +798,7 @@ fn spawn(
     })?;
     let mut session = session;
     let _ = session.control(serde_json::json!({"subtype": "initialize"}));
-    if !isolated {
+    if !isolated && !restricted {
         let toggles = app
             .state::<crate::ondemand::OnDemand>()
             .connector_toggles(&workdir, &agent.servers, &[])

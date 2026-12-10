@@ -16,6 +16,7 @@
   import PersonaChip from './PersonaChip.svelte'
   import PullTag from './PullTag.svelte'
   import Icon from './Icon.svelte'
+  import RestrictedChip from './RestrictedChip.svelte'
   import { behind, lists, lookUpLists, pullWait } from './pulls.svelte'
   import BackgroundTip from './BackgroundTip.svelte'
   import StatusIcon from './StatusIcon.svelte'
@@ -450,6 +451,7 @@
     <div class="who">
       <span class="square" aria-hidden="true"></span>
       <strong title={project.name}>{project.name}</strong>
+      {#if !project.trusted}<RestrictedChip path={project.path} />{/if}
       <button class="fold bar-pin" aria-pressed={docked} aria-label={t(docked ? 'shell.unpinBar' : 'shell.pinBar')} title={t(docked ? 'shell.unpinBar' : 'shell.pinBar')} onclick={pinBar}>
         <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 6 4 4H6l4-4zM12 14v6" /></svg>
       </button>

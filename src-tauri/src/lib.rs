@@ -36,6 +36,7 @@ pub mod sudo;
 pub mod system;
 pub mod terminal;
 mod troubleshoot;
+pub mod trust;
 pub mod usage;
 pub mod wasm;
 
@@ -270,6 +271,81 @@ fn add_rule(projects: State<Projects>, path: PathBuf, rule: String) -> Result<Ve
         }
         Ok(())
     })
+}
+
+#[tauri::command]
+fn project_trust(
+    projects: State<Projects>,
+    path: PathBuf,
+    dir: Option<PathBuf>,
+) -> Result<trust::Check, String> {
+    let list = projects.list.lock().unwrap();
+    let project = list
+        .iter()
+        .find(|p| p.path == path)
+        .ok_or("Unknown project.")?;
+    let dir = dir.filter(|d| d.starts_with(&path)).unwrap_or(path);
+    Ok(trust::check(project.trust.as_ref(), &dir))
+}
+
+#[tauri::command]
+fn set_trust(
+    app: AppHandle,
+    projects: State<Projects>,
+    agents: State<Agents>,
+    settings: State<Settings>,
+    path: PathBuf,
+    trusted: bool,
+) -> Result<Vec<Folder>, String> {
+    let folders = projects.update(|list| {
+        let project = list
+            .iter_mut()
+            .find(|p| p.path == path)
+            .ok_or("Unknown project.")?;
+        project.trust = Some(if trusted {
+            trust::accept(project.trust.as_ref(), &path)
+        } else {
+            trust::Trust {
+                trusted: false,
+                seen: project.trust.take().map(|t| t.seen).unwrap_or_default(),
+            }
+        });
+        Ok(())
+    })?;
+    agents.release(&app, &settings.claude(), &path);
+    Ok(folders)
+}
+
+#[tauri::command]
+fn answer_trust(
+    app: AppHandle,
+    projects: State<Projects>,
+    agents: State<Agents>,
+    settings: State<Settings>,
+    id: String,
+    trusted: bool,
+) -> Result<Vec<Folder>, String> {
+    let (project, dir) = agents.place(&id).ok_or("Unknown agent.")?;
+    let mut once = false;
+    let folders = projects.update(|list| {
+        let entry = list
+            .iter_mut()
+            .find(|p| projects::same_folder(&p.path, &project))
+            .ok_or("Unknown project.")?;
+        if trusted {
+            entry.trust = Some(trust::accept(entry.trust.as_ref(), &dir));
+        } else if entry.trust.as_ref().is_some_and(|t| t.trusted) {
+            once = true;
+        } else {
+            entry.trust = Some(trust::Trust::default());
+        }
+        Ok(())
+    })?;
+    if once {
+        agents.restrict_once(&id);
+    }
+    agents.release(&app, &settings.claude(), &project);
+    Ok(folders)
 }
 
 #[tauri::command]
@@ -3524,6 +3600,9 @@ pub fn run() {
             set_agent_tools,
             archived_entries,
             add_rule,
+            project_trust,
+            set_trust,
+            answer_trust,
             answer_permission,
             pilot_reply,
             set_agent_options,
