@@ -55,8 +55,6 @@ export default {
   draftDone: 'Premier message prêt',
   draftFailed: 'L’extension n’a pas pu préparer le premier message.',
   draftRegenerate: 'Régénérer',
-  clearDraft: 'Effacer',
-  clearConfirm: 'Effacer le prompt ?',
   expandPrompt: 'Agrandir',
   collapsePrompt: 'Réduire',
   promptLines: { one: '{count} ligne', other: '{count} lignes' },
