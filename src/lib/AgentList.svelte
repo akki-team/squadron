@@ -475,7 +475,6 @@
       {/if}
     </small>
     <div class="actions">
-      <button class="new" disabled={!project.exists} onclick={onnew} title={t('shell.newAgentKey', { key: hint('newAgent') })}>{t('shell.addAgent')}</button>
       <span class="anchor loose" data-menu>
         <button class="fold" class:own aria-label={t('shell.sortAgents')} aria-haspopup="menu" aria-expanded={sorting} title={own ? t('shell.sortedFor', { name: project.name }) : t('shell.sortAgents')} onclick={openSort}>
           <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4" /></svg>
@@ -519,6 +518,7 @@
       >
         <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 17v3h16v-3" /></svg>
       </button>
+      <button class="new" disabled={!project.exists} onclick={onnew} title={t('shell.newAgentKey', { key: hint('newAgent') })}>{t('shell.addAgent')}</button>
     </div>
     </div>
   </div>
