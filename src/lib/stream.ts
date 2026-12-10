@@ -874,11 +874,12 @@ function result(agent: Agent, d: Json) {
   } else {
     const left = running(agent)
     const goal = agent.goal?.state === 'sent' && agent.goal.turn === agent.turns
+    const queued = agent.entries.some((e) => e.kind === 'user' && !!e.queued)
     if (agent.goal?.state === 'sent' && !goal) agent.goal.state = 'planned'
     agent.resumes = undefined
-    agent.held = !goal && left > 0
-    agent.status = goal || left ? 'working' : 'done'
-    agent.action = goal ? t('conversation.startingGoal') : left ? waitingOn(left) : ''
+    agent.held = !goal && !queued && left > 0
+    agent.status = goal || left || queued ? 'working' : 'done'
+    agent.action = goal ? t('conversation.startingGoal') : queued ? t('conversation.starting') : left ? waitingOn(left) : ''
     if (agent.goal?.state === 'active') {
       agent.goal.state = 'met'
       agent.entries.push({ kind: 'decision', at: Date.now(), tone: 'ok', title: t('conversation.goalMet'), detail: agent.goal.condition })
