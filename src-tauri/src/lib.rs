@@ -3230,6 +3230,46 @@ async fn link_preview(url: String) -> Option<preview::Preview> {
     preview::fetch(&url).await
 }
 
+const SPLASH: &str = "splash";
+
+fn open_splash(window: &tauri::WebviewWindow) -> Result<(), String> {
+    let size = window
+        .inner_size()
+        .and_then(|s| Ok(s.to_logical::<f64>(window.scale_factor()?)))
+        .map_err(|e| e.to_string())?;
+    let builder =
+        tauri::webview::WebviewBuilder::new(SPLASH, tauri::WebviewUrl::App("splash.html".into()));
+    #[cfg(not(target_os = "linux"))]
+    let builder = builder.auto_resize();
+    #[cfg(not(target_os = "macos"))]
+    let builder = builder.transparent(true);
+    let splash = window
+        .as_ref()
+        .window()
+        .add_child(builder, tauri::LogicalPosition::new(0.0, 0.0), size)
+        .map_err(|e| e.to_string())?;
+    #[cfg(target_os = "linux")]
+    browser::cover(&splash)?;
+    splash.set_focus().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn splash_open(app: AppHandle) -> bool {
+    app.get_webview(SPLASH).is_some()
+}
+
+#[tauri::command]
+async fn close_splash(app: AppHandle) {
+    let Some(splash) = app.get_webview(SPLASH) else {
+        return;
+    };
+    let _ = splash.close();
+    if let Some(main) = app.get_webview("main") {
+        let _ = main.set_focus();
+    }
+    let _ = app.emit_to("main", "splash-done", ());
+}
+
 #[tauri::command]
 fn open_link(window: tauri::Window, url: String) -> Result<(), String> {
     if !url.starts_with("https://") && !url.starts_with("http://") {
@@ -3572,6 +3612,8 @@ pub fn run() {
             squadron_changelog,
             stop_turn,
             open_link,
+            splash_open,
+            close_splash,
             link_preview,
             git_branch,
             set_workdir,
@@ -3832,6 +3874,9 @@ pub fn run() {
                     window.set_title(&format!("Squadron dev · {name}"))?;
                 }
                 window.show()?;
+                if let Err(e) = open_splash(&window) {
+                    log::warn!("The splash did not open: {e}");
+                }
             }
             let file = config.join("projects.json");
             let mut list = projects::load(&file);

@@ -896,6 +896,15 @@ mod native {
         weak.upgrade().map(Browser)
     }
 
+    pub fn cover(view: &tauri::Webview) -> Result<(), String> {
+        view.with_webview(|p| {
+            let w: gtk::Widget = p.inner().upcast();
+            w.set_widget_name("splash");
+            adopt(&w);
+        })
+        .map_err(|e| e.to_string())
+    }
+
     fn adopt(w: &gtk::Widget) {
         let Some(vbox) = w.parent().and_then(|p| p.downcast::<gtk::Box>().ok()) else {
             return;
@@ -1312,6 +1321,9 @@ mod native {
         .await
     }
 }
+
+#[cfg(target_os = "linux")]
+pub use native::cover;
 
 #[cfg(not(target_os = "linux"))]
 mod native {

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte'
+  import { invoke } from '@tauri-apps/api/core'
   import { emitTo, listen } from '@tauri-apps/api/event'
   import { getCurrentWebview } from '@tauri-apps/api/webview'
   import { getCurrentWindow } from '@tauri-apps/api/window'
@@ -21,7 +22,7 @@ import ExtensionBanners from './lib/ExtensionBanners.svelte'
   import { appMenu, showWindow, tray } from './lib/tray'
   import Customize from './lib/Customize.svelte'
   import { loadLayout } from './lib/layout-slots.svelte'
-  import { checkUpdates, currentOverlay, itemForKeys, loadExtensions, runItem } from './lib/extensions.svelte'
+  import { checkUpdates, currentOverlay, currentTheme, itemForKeys, loadExtensions, runItem } from './lib/extensions.svelte'
   import { combo, MAC } from './lib/shortcuts'
   import ExtensionOverlay from './lib/ExtensionOverlay.svelte'
 import './lib/extensionFeed.svelte'
@@ -48,11 +49,10 @@ import './lib/extensionWindows.svelte'
   import { t } from './lib/i18n/index.svelte'
   import { ask } from './lib/asking.svelte'
   import PanelButtons from './lib/PanelButtons.svelte'
-  import Splash from './lib/Splash.svelte'
   import TourOverlay from './lib/TourOverlay.svelte'
   import Welcome from './lib/Welcome.svelte'
   import { tour } from './lib/tour.svelte'
-  import { boot, finished } from './lib/boot.svelte'
+  import { boot, done, finished } from './lib/boot.svelte'
   import { current, inspect, load, popOut, projects, setCards } from './lib/projects.svelte'
   import { isDemo } from './lib/demoId'
 
@@ -116,6 +116,12 @@ import './lib/extensionWindows.svelte'
     (actions[payload.name] as (...args: unknown[]) => void)(...payload.args),
   )
 
+  const toSplash = () => emitTo('splash', 'boot', { boot: $state.snapshot(boot), theme: currentTheme(), language: settings.language }).catch(() => {})
+  $effect(() => void toSplash())
+  listen('splash-ready', toSplash)
+  listen('splash-done', done)
+  invoke<boolean>('splash_open').then((open) => open || done(), done)
+  setTimeout(() => (invoke('close_splash').catch(() => {}), done()), 30_000)
   loadSettings().finally(() => (boot.settings = true))
   loadLayout()
   loadExtensions().then(checkUpdates)
@@ -302,7 +308,6 @@ import './lib/extensionWindows.svelte'
 <AskpassDialog />
 <TourOverlay />
 <Welcome />
-<Splash />
 
 <style>
   .app {
