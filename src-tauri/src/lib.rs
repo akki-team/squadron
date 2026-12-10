@@ -3838,6 +3838,14 @@ pub fn run() {
             app.manage(AgentFiles(config.join("agents")));
             app.manage(ondemand::OnDemand::load(config.join("mcp-on-demand.json")));
             app.manage(FoundCache::default());
+            let warm = app.handle().clone();
+            let agents = config.join("agents");
+            tauri::async_runtime::spawn_blocking(move || {
+                let cache = warm.state::<FoundCache>();
+                for path in [json_files(&agents.join("archived")), json_files(&agents)].concat() {
+                    cache.get(&path);
+                }
+            });
             let root = app.path().app_data_dir()?.join("artifacts");
             let _ = std::fs::create_dir_all(&root);
             let ids = |dir: PathBuf| {
