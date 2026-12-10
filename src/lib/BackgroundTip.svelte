@@ -26,8 +26,7 @@
 
 <style>
   .label {
-    color: var(--background);
-    text-decoration: underline dotted var(--background-line);
+    text-decoration: underline dotted var(--text-faint);
     text-underline-offset: 3px;
   }
 
@@ -87,7 +86,7 @@
     width: 6px;
     height: 6px;
     border-radius: 3px;
-    background: var(--background);
+    background: var(--text-dim);
   }
 
   .name {
