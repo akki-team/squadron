@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { hint, is } from './settings.svelte'
+  import { hint, is, settings } from './settings.svelte'
   import { invoke } from '@tauri-apps/api/core'
   import { getCurrentWebview } from '@tauri-apps/api/webview'
   import { open as chooseFiles } from '@tauri-apps/plugin-dialog'
@@ -28,6 +28,13 @@
   import { Mention } from './mention.svelte'
   import { imagePaste } from './paste'
   import Composer from './Composer.svelte'
+  import DictationMic from './DictationMic.svelte'
+  import DictationSetup from './DictationSetup.svelte'
+  import DictationHint from './DictationHint.svelte'
+  import FixWord from './FixWord.svelte'
+  import { cancel as cancelDictation, dictation, learn, start as startDictation, stop as stopDictation, wordsFor } from './dictation.svelte'
+  import { corrected, promptFor } from './dictation'
+  import { binding, combo } from './shortcuts'
   import type { Options } from './stream'
 
   let {
@@ -136,6 +143,59 @@
   const lineage = $derived(chain(projects.groups, groupOf(projects.groups, project)))
   const logo = $derived(lineage.length ? logoFor(projects.groups, lineage[0], project) : null)
   const levels = $derived(models().find((m) => m.value === options.model)?.supportedEffortLevels)
+
+  let held = false
+  let down = false
+  let fixing = $state<null | { from: number; to: number; text: string; rect: { left: number; right: number; top: number } }>(null)
+  $effect(() => () => void cancelDictation())
+
+  function dictate() {
+    if (dictation.phase === 'rec') return finishDictation()
+    if (dictation.phase !== 'idle' && dictation.phase !== 'need') return
+    const words = wordsFor(project.path)
+    startDictation({ show: (done, partial) => message.hear(corrected(done, words), corrected(partial, words)), drop: () => message.unhear() })
+  }
+
+  function finishDictation() {
+    held = false
+    const words = wordsFor(project.path)
+    const hints = [project.name, project.branch ?? '', ...mentions.paths.map((p) => p.split('/').pop() ?? '')]
+    stopDictation(promptFor(hints, words.map((w) => w.text)), words, (said) => message.dictate(said))
+  }
+
+  function dictationKeys(e: KeyboardEvent) {
+    const shortcut = binding(settings.keys, 'dictate')
+    const own = combo(e).split('+').pop() === shortcut.split('+').pop()
+    if (e.type === 'keyup') {
+      if (own) down = false
+      return held && finishDictation()
+    }
+    if (own && down) {
+      e.preventDefault()
+      e.stopPropagation()
+    } else if (combo(e) === shortcut) {
+      if (document.querySelector('dialog[open]')) return
+      e.preventDefault()
+      e.stopPropagation()
+      if (e.repeat) return
+      down = true
+      held = dictation.phase !== 'rec'
+      dictate()
+    } else if (e.key === 'Escape' && (fixing || cancelDictation())) {
+      e.preventDefault()
+      e.stopPropagation()
+      held = false
+      fixing = null
+    }
+  }
+
+  function fixWord(fixed: string, where: 'project' | 'all') {
+    if (!fixing) return
+    const { from, to, text: heard } = fixing
+    fixing = null
+    message.fix(from, to, fixed)
+    learn(heard, fixed, where, project.path, () => message.slice(from, from + fixed.length) === fixed && message.fix(from, from + fixed.length, heard))
+  }
 
   function toggleGoal() {
     goalOpen = !goalOpen
@@ -450,7 +510,8 @@
               {/if}
             </div>
           {/if}
-          <div class="bar" class:preparing={running}>
+          <DictationSetup />
+          <div class="bar" class:preparing={running} class:listening={dictation.phase === 'rec'}>
             <div class="message">
               <Composer
                 id="first-message"
@@ -463,6 +524,7 @@
                 onpaste={(e) => clip.paste(e, message)}
                 oncaret={mentions.track}
                 files={mentions.paths}
+                onfix={(word) => (fixing = word)}
               />
               {#if running && !text}<div class="skeleton" aria-hidden="true"><span></span><span></span></div>{/if}
             </div>
@@ -471,6 +533,7 @@
                 ><Icon name="retry" size={14} /></button
               >
             {/if}
+            <DictationMic onclick={dictate} />
             <button type="button" class="btn-icon" aria-label={t('board.attach')} title={t('board.attachTitle')} onclick={browseFiles}>
               <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
                 ><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9" /></svg
@@ -478,6 +541,10 @@
             </button>
             <button class="btn btn-primary send">{t('board.startAgent')}<span class="keys">{#each hint('start').split(' ') as key, i (i)}<kbd>{key}</kbd>{/each}</span></button>
           </div>
+          <DictationHint project={project.name} />
+          {#if fixing}
+            <FixWord heard={fixing.text} rect={fixing.rect} project={project.name} onfix={fixWord} onclose={() => (fixing = null)} />
+          {/if}
           {#if tied && context}
             <p class="added">{link ? t('board.draftAdded', { key: link.key }) : t('board.draftAddedContext')}</p>
           {/if}
@@ -490,7 +557,12 @@
 
 {#if reading}<AgentDefinition project={project.path} name={reading} onclose={() => (reading = null)} />{/if}
 
-<svelte:window onpointerdown={(e) => tuning && !(e.target as Element).closest('[data-options]') && (tuning = false)} />
+<svelte:window
+  onpointerdown={(e) => tuning && !(e.target as Element).closest('[data-options]') && (tuning = false)}
+  onkeydowncapture={dictationKeys}
+  onkeyupcapture={dictationKeys}
+  onblur={() => (down = false)}
+/>
 
 <style>
   main {
@@ -775,6 +847,10 @@
     padding: 8px 8px 8px 18px;
     border-radius: 6px;
     background: var(--surface-2);
+  }
+
+  .bar.listening {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--recording) 55%, transparent);
   }
 
   .message {
