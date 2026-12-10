@@ -11,6 +11,14 @@ jobs:
     runs-on: ubuntu-24.04
     permissions: {}
     steps:
+      - name: Check that a repository admin merged it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MERGER: ${{ github.event.pull_request.merged_by.login }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          permission=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$MERGER/permission" -q .permission || true)
+          [ "$permission" = admin ] || { echo "::error::$MERGER merged $BRANCH without admin rights on the repository (permission: ${permission:-unknown}): an admin tags it with scripts/release.sh tag ${BRANCH#release/v}."; exit 1; }
       - env:
           GH_TOKEN: ${{ secrets.RELEASE_TAG_TOKEN }}
           BRANCH: ${{ github.event.pull_request.head.ref }}
