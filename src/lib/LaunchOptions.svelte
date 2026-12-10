@@ -7,7 +7,7 @@
   import OptionRow from './OptionRow.svelte'
   import type { Options } from './stream'
 
-  let { options = $bindable(), before, picker, open = false }: { options: Options; before?: Snippet; picker?: Snippet; open?: boolean } = $props()
+  let { options = $bindable(), before, picker, open = false, bare = false }: { options: Options; before?: Snippet; picker?: Snippet; open?: boolean; bare?: boolean } = $props()
 
   const EFFORTS: Options['effort'][] = ['auto', 'low', 'medium', 'high', 'xhigh', 'max']
   const MODES: Options['mode'][] = ['default', 'acceptEdits', 'plan', 'auto']
@@ -73,6 +73,7 @@
 
 <svelte:window onpointerdown={(e) => openKey && !(e.target as Element).closest('.pick') && (openKey = null)} />
 
+{#if !bare}
 <div class="summary">
   <dl>
     {@render field('model', t('settings.model'), modelLabel(options.model), modelChoices, options.model, pickModel)}
@@ -86,9 +87,10 @@
     {t('board.launchSettings')}
   </button>
 </div>
+{/if}
 
-{#if expanded}
-  <div class="settings">
+{#if expanded || bare}
+  <div class="settings" class:bare>
     {@render before?.()}
     <div class="rows">
       <OptionRow label={t('settings.model')} value={modelLabel(options.model)} choices={modelChoices} selected={options.model} onpick={pickModel}>
@@ -229,6 +231,11 @@
     gap: 14px;
     padding-top: 16px;
     border-top: 1px solid var(--border);
+  }
+
+  .settings.bare {
+    padding-top: 0;
+    border-top: 0;
   }
 
   .rows {

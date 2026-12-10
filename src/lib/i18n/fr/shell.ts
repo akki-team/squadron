@@ -470,4 +470,6 @@ export default {
   pageOpenHere: 'Ouvrir ici',
   pageOpenHereHint: 'Ouvrir cette page dans sa fenêtre la prochaine fois',
   pageBack: 'Revenir dans Squadron',
+  draftKept: 'Brouillon · gardé jusqu’au lancement',
+  discardDraft: 'Supprimer le brouillon',
 } satisfies Catalog['shell']

@@ -468,4 +468,6 @@ export default {
   pageOpenHere: 'Open here',
   pageOpenHereHint: 'Open this page in its window next time',
   pageBack: 'Back in Squadron',
+  draftKept: 'Draft · kept until you start',
+  discardDraft: 'Discard the draft',
 }

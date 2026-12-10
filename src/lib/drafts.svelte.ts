@@ -10,6 +10,8 @@ export type Kept = { name: string; text: string; goal: string; files: string[]; 
 
 export const composing = $state<Record<string, boolean>>({})
 
+export const draftNames = $state<Record<string, string>>({})
+
 export const kept = new Map<string, Kept>()
 
 const tell = (open: OpenDraft, name: string, data: Record<string, unknown>, agent: unknown = null) =>
