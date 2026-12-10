@@ -10,7 +10,7 @@ import { tooltips } from './lib/tooltip'
 document.documentElement.lang = locale()
 
 document.addEventListener('animationstart', (event) => {
-  if (!['snake', 'pulse', 'ring'].includes(event.animationName)) return
+  if (!['snake', 'pulse', 'ring', 'shine', 'wave'].includes(event.animationName)) return
   for (const a of (event.target as Element).getAnimations({ subtree: true })) if (a instanceof CSSAnimation && a.animationName === event.animationName) a.startTime = 0
 })
 

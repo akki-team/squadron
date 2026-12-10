@@ -558,7 +558,7 @@
         <span class="group">{t(key)}</span>
         {#each group as agent (agent.id)}
           <button
-            class="agent review {look(agent)}"
+            class="agent review {look(agent)} {look(agent) === 'working' ? `live-${settings.agent_effect}` : ''}"
             class:picked={chosen.includes(agent.id)}
             class:fresh={agent.status === 'done' && agent.unread}
             data-item={agent.id}
@@ -583,12 +583,12 @@
       {#each shown as agent, i (agent.id)}
         {#if pinned && i === pinned}<span class="divider" aria-hidden="true"></span>{/if}
         {#if editing === agent.id}
-          <div class="agent {look(agent)}" data-item={agent.id} data-keep={sort.by !== 'none' && !agent.pinned ? '' : undefined} aria-current={agent.id === current?.id ? 'true' : undefined}>
+          <div class="agent {look(agent)} {look(agent) === 'working' ? `live-${settings.agent_effect}` : ''}" data-item={agent.id} data-keep={sort.by !== 'none' && !agent.pinned ? '' : undefined} aria-current={agent.id === current?.id ? 'true' : undefined}>
             {@render card(agent)}
           </div>
         {:else}
           <button
-            class="agent {look(agent)}"
+            class="agent {look(agent)} {look(agent) === 'working' ? `live-${settings.agent_effect}` : ''}"
             class:picked={chosen.includes(agent.id)}
             class:fresh={agent.status === 'done' && agent.unread}
             data-item={agent.id}
