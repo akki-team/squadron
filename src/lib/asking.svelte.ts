@@ -36,9 +36,4 @@ export type StartRequest = {
   card?: string
   prompt: string
   goal: string
-  answer: (yes: boolean) => void
 }
-
-export const starts = $state<StartRequest[]>([])
-
-export const askStart = (request: Omit<StartRequest, 'answer'>) => new Promise<boolean>((answer) => starts.push({ ...request, answer }))

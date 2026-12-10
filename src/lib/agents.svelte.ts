@@ -12,7 +12,7 @@ import type { Chip } from './newAgentDraft'
 import { migrate, shelf } from './artifacts.svelte'
 import { releaseAgent } from './cleanup.svelte'
 import { addRule, defaultsFor, home, projects, remove as drop, set, setCards, type Project } from './projects.svelte'
-import { ask } from './asking.svelte'
+import { ask, type StartRequest } from './asking.svelte'
 import { editable, matches, ruleFor, ruleLabel } from './rules'
 import { settings } from './settings.svelte'
 import { boot } from './boot.svelte'
@@ -737,11 +737,40 @@ export function settleSecret(agent: Agent, ask: Ask, outcome: number | true | st
   unlocking.delete(ask.id)
 }
 
+export const START = 'squadron:start_agent'
+
+const launching = new Map<string, (outcome: true | string) => void>()
+
+export function askStart(agent: Agent, request: StartRequest) {
+  const ask: Ask = { id: crypto.randomUUID(), agent: agent.id, tool_name: START, input: request, tool_use_id: null }
+  agent.asks.push(ask)
+  waitFor(agent)
+  return new Promise<true | string>((resolve) => launching.set(ask.id, resolve))
+}
+
+export function settleStart(agent: Agent, ask: Ask, outcome: true | string) {
+  agent.asks = agent.asks.filter((a) => a.id !== ask.id)
+  const request = ask.input as StartRequest
+  agent.entries.push({
+    kind: 'decision',
+    at: Date.now(),
+    tone: outcome === true ? 'ok' : 'bad',
+    title: t(outcome === true ? 'shell.startAccepted' : 'shell.startRefused'),
+    detail: [request.name || t('shell.pilotStartUnnamed'), request.to.name].join(' · '),
+    note: typeof outcome === 'string' && outcome ? t('shell.withInstruction', { message: outcome }) : undefined,
+  })
+  waitFor(agent)
+  persist(agent)
+  launching.get(ask.id)?.(outcome)
+  launching.delete(ask.id)
+}
+
 export function waitingFor(ask: Ask, say = t) {
   if (ask.tool_name === TRUST) return say('trust.waiting')
   if (ask.tool_name === VALUES) return say('shell.waitingValues')
   if (ask.tool_name === SUDO) return say('shell.waitingSudo')
   if (ask.tool_name === SSH_KEY) return say('shell.waitingPassphrase')
+  if (ask.tool_name === START) return say('shell.waitingStart')
   if (ask.tool_name === 'AskUserQuestion') return say('shell.waitingAnswerQuestion')
   if (ask.tool_name === 'ExitPlanMode') return say('shell.waitingApprovalPlan')
   return say('shell.waitingApprovalTool', { tool: toolLabel(ask.tool_name).split(' · ')[0] })
@@ -754,6 +783,7 @@ export function waitingDetail(agent: Agent) {
   if (ask.tool_name === VALUES || ask.tool_name === SSH_KEY) return String(ask.input.path)
   if (ask.tool_name === TRUST) return home(String(ask.input.dir))
   if (ask.tool_name === SUDO) return `sudo ${ask.input.command}`
+  if (ask.tool_name === START) return [ask.input.name, ask.input.to.name].filter(Boolean).join(' · ')
   if (ask.tool_name === 'ExitPlanMode')
     return (String(ask.input.plan ?? '').split('\n').find((l) => l.trim()) ?? '').replace(/^#+\s*/, '')
   const sub = subagentOf(agent, ask.tool_use_id)
@@ -879,6 +909,7 @@ export function reply(agent: Agent, text: string) {
     answer(agent, ask, answers)
   } else if (ask.tool_name === VALUES) giveValues(agent, ask, text)
   else if (ask.tool_name === SUDO || ask.tool_name === SSH_KEY) settleSecret(agent, ask, text)
+  else if (ask.tool_name === START) settleStart(agent, ask, text)
   else if (ask.tool_name === 'ExitPlanMode') plan(agent, ask, 'continue', text)
   else deny(agent, ask, text)
   return true
