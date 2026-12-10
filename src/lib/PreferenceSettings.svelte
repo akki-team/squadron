@@ -2,8 +2,9 @@
   import { chime } from './chime'
   import { ALWAYS } from './groups'
   import { errorText, LANGUAGES, systemLocale, t, type Key } from './i18n/index.svelte'
-  import { saveSettings, settings, type ChipsMotion, type Config, type ProjectsEffect, type TabEffect, type TabOrder, type TabRing } from './settings.svelte'
+  import { saveSettings, settings, type AgentEffect, type ChipsMotion, type Config, type ProjectsEffect, type TabEffect, type TabOrder, type TabRing } from './settings.svelte'
   import AgentChips from './AgentChips.svelte'
+  import StatusIcon from './StatusIcon.svelte'
   import { ago } from './format'
   import type { Chip } from './newAgentDraft'
 
@@ -26,6 +27,12 @@
     ['snake', 'settings.effectSnake', 'settings.projectsSnakeHint', 2.4],
     ['bar', 'settings.effectBar', 'settings.projectsBarHint', 1.6],
     ['pulse', 'settings.effectPulse', 'settings.projectsPulseHint', 2],
+  ]
+  const AGENT_EFFECTS: [AgentEffect, Key, Key, number][] = [
+    ['snake', 'settings.effectSnake', 'settings.agentSnakeHint', 2.4],
+    ['sweep', 'settings.effectSweep', 'settings.agentSweepHint', 2.4],
+    ['ping', 'settings.effectPing', 'settings.agentPingHint', 1.8],
+    ['off', 'settings.effectNone', 'settings.agentNoneHint', 0],
   ]
   const MOTIONS: [ChipsMotion, Key, Key][] = [
     ['off', 'settings.chipsOff', 'settings.chipsOffHint'],
@@ -83,6 +90,7 @@
   const order = $derived(ORDERS.find(([id]) => id === settings.tab_order))
   const projects = $derived(PROJECT_EFFECTS.find(([id]) => id === settings.projects_effect))
   const steps = $derived(STEPS.find(([id]) => id === settings.steps))
+  const agentEffect = $derived(AGENT_EFFECTS.find(([id]) => id === settings.agent_effect))
   const motion = $derived(MOTIONS.find(([id]) => id === settings.chips_motion))
   const sampleAgo = $derived(settings.ago_style && ago(Date.now() - 50 * 86_400_000, Date.now()))
   const scope = $derived(SCOPES.find(([id]) => id === settings.chips_scope))
@@ -153,6 +161,15 @@
 
 <h3>{t('settings.agentList')}</h3>
 <div class="options">
+  <div class="option">
+    <span class="label"><strong>{t('settings.agentEffect')}</strong><small>{agentEffect && t(agentEffect[2], { seconds: agentEffect[3] })}</small></span>
+    <span class="sample card working live-{settings.agent_effect}"><span class="tile"><StatusIcon status="working" /></span>Orbit</span>
+    <div class="segments" role="group" aria-label={t('settings.agentEffect')}>
+      {#each AGENT_EFFECTS as [id, title] (id)}
+        <button aria-pressed={settings.agent_effect === id} onclick={() => change({ agent_effect: id })}>{t(title)}</button>
+      {/each}
+    </div>
+  </div>
   <div class="option">
     <span class="label"><strong>{t('settings.chipsMotion')}</strong><small>{motion && t(motion[2])}</small></span>
     <span class="sample card chips"><AgentChips chips={SAMPLE} turns onmore={() => {}} /></span>
@@ -368,6 +385,20 @@
 
   .sample.card::after {
     border-radius: inherit;
+  }
+
+  .sample.working {
+    padding-left: 7px;
+  }
+
+  .sample .tile {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--ok) 14%, transparent);
   }
 
   .option.sub:has(.sample-list) {

@@ -14,6 +14,8 @@ export type Project = {
   rules: string[]
   cards: Card[]
   color: string
+  icon: string
+  image: string
   pinned: boolean
   tab_closed_at: number
   group: string
@@ -127,6 +129,8 @@ export async function move(path: string, to: string) {
 export async function editProject(path: string, changes: {
     name?: string
     color?: string
+    icon?: string
+    image?: string
     pinned?: boolean
     tab_closed_at?: number
     archived?: boolean

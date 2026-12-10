@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ProjectMark from './ProjectMark.svelte'
   import type { Snippet } from 'svelte'
   import Avatar from './Avatar.svelte'
   import CardForm from './CardForm.svelte'
@@ -239,13 +240,13 @@
           {#if popout}
             <span class="sr-only">{project.name}</span>
           {:else}
-            <span class="square" aria-hidden="true" style:background={project.color}></span>{project.name}
+            <ProjectMark {project}><span class="square" aria-hidden="true" style:background={project.color}></span></ProjectMark>{project.name}
           {/if}
         </h1>
         {#if popout}
           <span class="pick" data-pick>
             <button aria-haspopup="menu" aria-expanded={picking} onclick={() => (picking = !picking)}>
-              <span class="square" aria-hidden="true" style:background={project.color}></span>{project.name}
+              <ProjectMark {project}><span class="square" aria-hidden="true" style:background={project.color}></span></ProjectMark>{project.name}
               <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
             </button>
             {#if picking}
@@ -256,7 +257,7 @@
                     aria-checked={p.path === project.path}
                     onclick={() => ((projects.current = p.path), (picking = false))}
                   >
-                    <strong><span class="square" aria-hidden="true" style:background={p.color}></span>{p.name}</strong>
+                    <strong><ProjectMark project={p} size={16}><span class="square" aria-hidden="true" style:background={p.color}></span></ProjectMark>{p.name}</strong>
                     <span>{home(p.path)}</span>
                   </button>
                 {/each}

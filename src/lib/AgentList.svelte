@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ProjectMark from './ProjectMark.svelte'
   import Marked from './Marked.svelte'
   import { invoke } from '@tauri-apps/api/core'
   import { inView } from './clicks'
@@ -457,7 +458,7 @@
 <aside aria-label={t('shell.projectAgents')} style:width="{layout.sidebar}px" style:--project={project.color}>
   <div class="head">
     <div class="who">
-      <span class="square" aria-hidden="true"></span>
+      <ProjectMark {project}><span class="square" aria-hidden="true"></span></ProjectMark>
       <strong title={project.name}>{project.name}</strong>
       {#if !project.trusted}<RestrictedChip path={project.path} />{/if}
       <button class="fold bar-pin" aria-pressed={docked} aria-label={t(docked ? 'shell.unpinBar' : 'shell.pinBar')} title={t(docked ? 'shell.unpinBar' : 'shell.pinBar')} onclick={pinBar}>
@@ -475,7 +476,6 @@
       {/if}
     </small>
     <div class="actions">
-      <button class="new" disabled={!project.exists} onclick={onnew} title={t('shell.newAgentKey', { key: hint('newAgent') })}>{t('shell.addAgent')}</button>
       <span class="anchor loose" data-menu>
         <button class="fold" class:own aria-label={t('shell.sortAgents')} aria-haspopup="menu" aria-expanded={sorting} title={own ? t('shell.sortedFor', { name: project.name }) : t('shell.sortAgents')} onclick={openSort}>
           <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4" /></svg>
@@ -519,6 +519,7 @@
       >
         <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 17v3h16v-3" /></svg>
       </button>
+      <button class="new" disabled={!project.exists} onclick={onnew} title={t('shell.newAgentKey', { key: hint('newAgent') })}>{t('shell.addAgent')}</button>
     </div>
     </div>
   </div>
@@ -558,7 +559,7 @@
         <span class="group">{t(key)}</span>
         {#each group as agent (agent.id)}
           <button
-            class="agent review {look(agent)}"
+            class="agent review {look(agent)} {look(agent) === 'working' ? `live-${settings.agent_effect}` : ''}"
             class:picked={chosen.includes(agent.id)}
             class:fresh={agent.status === 'done' && agent.unread}
             data-item={agent.id}
@@ -583,12 +584,12 @@
       {#each shown as agent, i (agent.id)}
         {#if pinned && i === pinned}<span class="divider" aria-hidden="true"></span>{/if}
         {#if editing === agent.id}
-          <div class="agent {look(agent)}" data-item={agent.id} data-keep={sort.by !== 'none' && !agent.pinned ? '' : undefined} aria-current={agent.id === current?.id ? 'true' : undefined}>
+          <div class="agent {look(agent)} {look(agent) === 'working' ? `live-${settings.agent_effect}` : ''}" data-item={agent.id} data-keep={sort.by !== 'none' && !agent.pinned ? '' : undefined} aria-current={agent.id === current?.id ? 'true' : undefined}>
             {@render card(agent)}
           </div>
         {:else}
           <button
-            class="agent {look(agent)}"
+            class="agent {look(agent)} {look(agent) === 'working' ? `live-${settings.agent_effect}` : ''}"
             class:picked={chosen.includes(agent.id)}
             class:fresh={agent.status === 'done' && agent.unread}
             data-item={agent.id}

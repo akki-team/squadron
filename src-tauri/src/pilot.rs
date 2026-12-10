@@ -11,8 +11,8 @@ use std::sync::{Arc, Mutex};
 use tokio::sync::oneshot;
 
 pub const INSTRUCTIONS: &str = "You run inside Squadron, the desktop app where the user drives several Claude Code agents. \
-These tools act on Squadron itself: its projects and agents, the Kanban cards, and the layout of its buttons and menus. \
-When the user asks to change Squadron (move or hide a button, add a card, start an agent), use these tools and never edit Squadron's source code. \
+These tools act on Squadron itself: its projects and agents, the Kanban cards, the color and logo of projects and groups, and the layout of its buttons and menus. \
+When the user asks to change Squadron (move or hide a button, add a card, start an agent, give a project or a group a logo), use these tools and never edit Squadron's source code. \
 You can prepare and start new agents as the user would, and send an instruction to another agent with message_agent: the user approves each message. You never answer another agent's questions or permission requests in the user's place. \
 When your task moves into a git worktree that you made yourself (a script, git worktree add), call set_worktree so Squadron shows its branch. Going into another agent's worktree to look at it, or cd for a command, is not working there: leave your worktree as it is. \
 To start an agent in a worktree a script made, pass its path to start_agent. \
@@ -96,6 +96,21 @@ struct AddProject {
     path: String,
     /// The project name shown in the tab bar. The folder name when left empty.
     name: Option<String>,
+}
+
+#[derive(Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct SetLook {
+    /// The project to restyle, by name or path. Give either project or group.
+    project: Option<String>,
+    /// The group to restyle, by name or id. Give either project or group.
+    group: Option<String>,
+    /// A #RRGGBB color. An empty string removes a group's color. Omit to keep the color.
+    color: Option<String>,
+    /// One of rocket, cart, briefcase, home, code, globe, box, bolt, flask, book, star, heart, cloud, users, phone. An empty string goes back to the colored square of a project or the initials of a group. Omit to keep the icon.
+    icon: Option<String>,
+    /// The absolute path of a PNG, JPEG, GIF or WebP image used as the logo, in place of the icon. Its dominant color becomes the color unless color is given.
+    image: Option<String>,
 }
 
 #[derive(Deserialize, Serialize, schemars::JsonSchema)]
@@ -462,6 +477,16 @@ impl Pilot {
         Parameters(args): Parameters<AddProject>,
     ) -> String {
         self.forward(&parts, "add_project", json!(args)).await
+    }
+
+    /// Sets the color and the logo (an icon or an image) of a project or a group, as the user does in the project settings or the group's Color, icon and name menu. The logo shows in the tab bar, the Projects panel, Overview, Kanban and New agent.
+    #[tool]
+    async fn set_look(
+        &self,
+        Extension(parts): Extension<http::request::Parts>,
+        Parameters(args): Parameters<SetLook>,
+    ) -> String {
+        self.forward(&parts, "set_look", json!(args)).await
     }
 
     /// Moves a Kanban card to another column.

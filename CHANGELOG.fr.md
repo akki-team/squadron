@@ -1,5 +1,41 @@
 # Nouveautés
 
+## 0.86.0 · 2026-12-10
+
+### Agents
+- « Nouvel agent » s’ouvre en brouillon dans la conversation, avec un micro de dictée, au lieu d’une fenêtre.
+- Quand un agent demande à en lancer un autre, la demande attend en carte dans sa conversation au lieu d’une fenêtre qui prend le focus.
+- La liste des agents montre chaque agent dans une carte encadrée, son icône d’état dans une pastille ronde, et le bouton + Agent se place au bout de son en-tête.
+- Les pull requests en brouillon restent hors de vos revues jusqu’à ce qu’elles soient prêtes, et les agents de revue republient en nouveau commentaire ce qui reste d’un fil en partie corrigé ou périmé.
+- Un agent reste « en cours », et non « non lu », quand un message en attente suit un /compact terminé.
+
+### Recherche
+- Spotlight reste rapide avec beaucoup de conversations, et la première recherche est aussi rapide que les suivantes.
+- La recherche dans une conversation ne bouge plus pendant la frappe, part des messages à l’écran et saute d’un résultat à l’autre instantanément.
+
+### Zone de saisie
+- Maintenir Ctrl Maj Espace sous Linux continue la dictée quand la touche se répète, et la relâcher n’ouvre plus Spotlight ni ne coupe le dernier mot.
+- La barre de dictée indique que le micro s’ouvre jusqu’à ce qu’il entende du son.
+
+### Interface
+- Les projets ouverts d’un groupe se rassemblent dans un seul onglet de l’en-tête, avec une couleur, une icône ou une image par groupe. Un bouton ⋯ sur l’en-tête d’un groupe ouvre son menu.
+- Les menus du clic droit s’ouvrent sous Wayland.
+- Les infobulles sont dessinées par Squadron, avec les raccourcis affichés en touches.
+- Le logo S plié remplace le triangle cuivre : il se remplit pendant le chargement et se redessine pendant que Squadron cherche des mises à jour.
+- Réglages › Dépannage ouvre une issue GitHub préremplie, avec des diagnostics masqués et les issues similaires.
+
+### Sécurité
+- Squadron demande avant que les agents appliquent les réglages Claude Code propres à un projet, et de nouveau quand ils changent.
+- Les cartes de permission Bash montrent la commande exacte ligne par ligne, et elles comme les lignes d’outils signalent les caractères bidi et de largeur nulle.
+- Les fenêtres d’approbation s’ouvrent avec le focus sur le choix sûr.
+- Les clés SSH ne vont qu’à un agent vérifié ou de confiance, et les agents de revue ne peuvent plus sortir du dossier des revues.
+- Les pages des artifacts et des extensions sont servies depuis une adresse locale privée, et les onglets du navigateur n’atteignent plus l’intérieur de Squadron.
+
+### Extensions
+- Un interrupteur « Mise à jour automatique » dans les Options de chaque extension installe les nouvelles versions en arrière-plan et vous prévient.
+- API 1.31 : les extensions reçoivent la langue de l’interface de Squadron, `squadron.language()` dans les pages et `host::lang()` dans le WASM.
+- API 1.32 : `permissions.account-hosts` permet à un compte lié à un hôte d’envoyer aussi ses champs aux autres hôtes approuvés du même service.
+
 ## 0.85.0 · 2026-12-08
 
 ### Interface

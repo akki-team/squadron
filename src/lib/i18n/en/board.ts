@@ -53,8 +53,6 @@ export default {
   draftDone: 'First message ready',
   draftFailed: 'The extension could not prepare the first message.',
   draftRegenerate: 'Regenerate',
-  clearDraft: 'Clear',
-  clearConfirm: 'Clear the prompt?',
   expandPrompt: 'Expand',
   collapsePrompt: 'Collapse',
   promptLines: { one: '{count} line', other: '{count} lines' },

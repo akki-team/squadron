@@ -14,6 +14,8 @@ export type TabEffect = 'pulse' | 'snake'
 
 export type ProjectsEffect = 'snake' | 'bar' | 'pulse'
 
+export type AgentEffect = 'snake' | 'sweep' | 'ping' | 'off'
+
 export type ChipsMotion = 'off' | 'fade' | 'down' | 'up'
 
 export type TabRing = 'off' | 'shake' | 'sound'
@@ -35,6 +37,7 @@ export type Config = {
   defaults: Options
   tab_effect: TabEffect
   projects_effect: ProjectsEffect
+  agent_effect: AgentEffect
   tab_ring: TabRing
   tab_order: TabOrder
   tab_hours: number
@@ -104,6 +107,7 @@ export const settings = $state<Config>({
   defaults: { model: 'opus', effort: 'high', mode: 'auto' },
   tab_effect: 'pulse',
   projects_effect: 'snake',
+  agent_effect: 'snake',
   tab_ring: 'shake',
   tab_order: 'manual',
   tab_hours: 4,

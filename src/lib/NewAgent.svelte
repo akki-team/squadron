@@ -138,7 +138,6 @@
   let renaming = $state(false)
   let tuning = $state(false)
   let goalOpen = $state(untrack(() => !!goal))
-  let confirming = $state(false)
   const heading = `board.draftHeading${1 + Math.floor(Math.random() * 8)}` as Key
   const lineage = $derived(chain(projects.groups, groupOf(projects.groups, project)))
   const logo = $derived(lineage.length ? logoFor(projects.groups, lineage[0], project) : null)
@@ -202,22 +201,6 @@
     if (goalOpen) tick().then(() => document.getElementById('done-when')?.focus())
   }
 
-  function clear() {
-    if (!confirming) {
-      confirming = true
-      return
-    }
-    confirming = false
-    reset()
-  }
-
-  function reset() {
-    name = text = goal = ''
-    applied = { name, text, goal }
-    files = []
-    attachError = ''
-    message.focus()
-  }
   let attachError = $state('')
   let prefilled = $state(false)
   let reading = $state<string | null>(null)
@@ -420,7 +403,7 @@
       <div class="middle">
         <div class="hero">
           <h2>
-            {#if logo && (logo.image || logo.icon || logo.color)}<GroupTile group={logo} size={32} />{:else}<span class="square" style:background={project.color} aria-hidden="true"></span>{/if}
+            {#if project.icon || project.image}<GroupTile group={project} size={32} />{:else if logo && (logo.image || logo.icon || logo.color)}<GroupTile group={logo} size={32} />{:else}<span class="square" style:background={project.color} aria-hidden="true"></span>{/if}
             {t(heading, { project: project.name })}
           </h2>
           <p>{t('board.draftIn', { project: project.name })}{#if project.branch} · <code>{project.branch}</code>{/if}</p>
@@ -528,18 +511,13 @@
               />
               {#if running && !text}<div class="skeleton" aria-hidden="true"><span></span><span></span></div>{/if}
             </div>
-            {#if !tied && (text || goal || files.length)}
-              <button type="button" class="btn-icon" class:confirming aria-label={t(confirming ? 'board.clearConfirm' : 'board.clearDraft')} title={t(confirming ? 'board.clearConfirm' : 'board.clearDraft')} onclick={clear} onmouseleave={() => (confirming = false)}
-                ><Icon name="retry" size={14} /></button
-              >
-            {/if}
             <DictationMic onclick={dictate} />
             <button type="button" class="btn-icon" aria-label={t('board.attach')} title={t('board.attachTitle')} onclick={browseFiles}>
               <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
                 ><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9" /></svg
               >
             </button>
-            <button class="btn btn-primary send">{t('board.startAgent')}<span class="keys">{#each hint('start').split(' ') as key, i (i)}<kbd>{key}</kbd>{/each}</span></button>
+            <button class="btn btn-primary send">{t('board.startAgent')}<span class="keys">{#each hint('start').split(' ') as key, i (i)}<kbd>{key === 'Enter' ? '↵' : key}</kbd>{/each}</span></button>
           </div>
           <DictationHint project={project.name} />
           {#if fixing}
@@ -901,12 +879,6 @@
     min-height: 38px;
     padding: 9px 0;
     overflow-y: auto;
-  }
-
-  .btn-icon.confirming {
-    background: var(--err-bg);
-    box-shadow: inset 0 0 0 1px var(--err-border);
-    color: var(--err-text);
   }
 
   .send {

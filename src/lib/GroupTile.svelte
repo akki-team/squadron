@@ -3,7 +3,7 @@
   import { GROUP_ICONS, initials } from './grouptabs'
   import type { Group } from './projects.svelte'
 
-  let { group, size = 20, children }: { group: Group; size?: number; children?: Snippet } = $props()
+  let { group, size = 20, children }: { group: Pick<Group, 'name' | 'color' | 'icon' | 'image'>; size?: number; children?: Snippet } = $props()
 </script>
 
 <span class="tile" class:plain={!group.color} class:pic={!!group.image} style:--g={group.color || null} style:--size="{size}px" aria-hidden="true">

@@ -417,6 +417,12 @@ fn edit_project(
         if let Some(color) = changes.color {
             project.color = color;
         }
+        if let Some(icon) = changes.icon {
+            project.icon = icon;
+        }
+        if let Some(image) = changes.image {
+            project.image = projects::check_image(image)?;
+        }
         if let Some(pinned) = changes.pinned {
             project.pinned = pinned;
             if pinned {
@@ -517,6 +523,7 @@ struct Config {
     defaults: claude::Options,
     tab_effect: String,
     projects_effect: String,
+    agent_effect: String,
     tab_ring: String,
     tab_order: String,
     tab_hours: u32,
@@ -592,6 +599,7 @@ impl Default for Config {
             },
             tab_effect: "pulse".into(),
             projects_effect: "snake".into(),
+            agent_effect: "snake".into(),
             tab_ring: "shake".into(),
             tab_order: "manual".into(),
             tab_hours: 4,
@@ -711,6 +719,9 @@ impl Settings {
                 "Unknown projects effect: {}",
                 config.projects_effect
             ));
+        }
+        if !["snake", "sweep", "ping", "off"].contains(&config.agent_effect.as_str()) {
+            return Err(format!("Unknown agent effect: {}", config.agent_effect));
         }
         if !["off", "fade", "down", "up"].contains(&config.chips_motion.as_str()) {
             return Err(format!("Unknown chip transition: {}", config.chips_motion));
