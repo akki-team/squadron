@@ -18,7 +18,7 @@ import worktreeEnter from '../../src-tauri/tests/fixtures/worktree_enter.jsonl?r
 import worktreeFlag from '../../src-tauri/tests/fixtures/worktree_flag.jsonl?raw'
 import advisorPlain from '../../src-tauri/tests/fixtures/advisor_plain.jsonl?raw'
 import advisorRedacted from '../../src-tauri/tests/fixtures/advisor_redacted.jsonl?raw'
-import { apply, calls, continuable, exited, holding, fail, flaggedWorktree, newAgent, prompt, replayLog, starting, subagentOf, tucked, userMessage, peerMessage, type Agent, type Entry } from './stream'
+import { apply, calls, continuable, exited, holding, fail, flaggedWorktree, newAgent, prompt, queue, replayLog, starting, subagentOf, tucked, userMessage, peerMessage, type Agent, type Entry } from './stream'
 
 function replay(agent: Agent, stream: string) {
   for (const line of stream.trim().split('\n')) apply(agent, JSON.parse(line))
@@ -345,6 +345,20 @@ describe('stream', () => {
     expect(prompt('', [{ path: '', line: 0, removed: false, code: '', note: 'Bigger', page }])).toBe(
       'My notes on the artifact “Plan” (plan/index.html in $SQUADRON_ARTIFACTS), numbered:\n1. Bigger — h1 “Plan”, `body > h1`\n   `<h1>Plan</h1>`',
     )
+  })
+
+  it('keeps working when a queued message waits behind a finished compaction', () => {
+    const agent = newAgent('a', '/project', 'a', { model: 'haiku', effort: 'low', mode: 'default' })
+    userMessage(agent, '/compact')
+    agent.status = 'working'
+    userMessage(agent, 'Say bye')
+    queue(agent.entries.at(-1)!, 'u2')
+    apply(agent, { type: 'system', subtype: 'compact_boundary', compact_metadata: { pre_tokens: 1000, post_tokens: 100 } })
+    apply(agent, { type: 'result', subtype: 'success', is_error: false, num_turns: 0, total_cost_usd: 0.01, usage: {} })
+    expect(agent.status).toBe('working')
+    apply(agent, { type: 'squadron_read', uuid: 'u2' })
+    apply(agent, { type: 'result', subtype: 'success', is_error: false, num_turns: 1, total_cost_usd: 0.02, usage: {} })
+    expect(agent.status).toBe('done')
   })
 
   it('follows slash commands, compaction, clear and remote control', () => {
