@@ -120,7 +120,7 @@
   }
   const shown = (p: Pull) => !ignored(project.path, p)
   const waiting = $derived(found?.review.filter((p) => waitsFor(project.path, p)) ?? [])
-  const reviewed = $derived(found?.review.filter((p) => shown(p) && !waitsFor(project.path, p)) ?? [])
+  const reviewed = $derived(found?.review.filter((p) => shown(p) && !p.draft && !waitsFor(project.path, p)) ?? [])
   const watched = $derived(found?.others.filter((p) => shown(p) && reviewerOf(project.path, p)) ?? [])
   const others = $derived(settings.pulls_others ? (found?.others.filter((p) => shown(p) && !p.draft && !reviewerOf(project.path, p)) ?? []) : [])
   const watchNeeds = (p: Pull) => reviewerOf(project.path, p)?.status !== 'working' && (!p.reviewed || moved(project.path, p))

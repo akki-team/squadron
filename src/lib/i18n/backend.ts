@@ -68,6 +68,10 @@ export const backend: Partial<Record<Locale, Table>> = {
       'Unknown revision.': 'Révision inconnue.',
     },
     patterns: [
+      [/^(.*) is not owned by root, or other users can change it: Squadron does not run it\.$/s, '$1 n’appartient pas à root, ou d’autres utilisateurs peuvent le modifier : Squadron ne le lance pas.'],
+      [/^(.*) is not installed on this computer\.$/s, '$1 n’est pas installé sur cet ordinateur.'],
+      [/^Squadron cannot check which program serves the SSH agent at (.*)\.$/s, 'Squadron ne peut pas vérifier quel programme sert l’agent SSH à $1.'],
+      [/^The SSH agent at (.*) is not Squadron's own or runs under another account: Squadron does not send it the key\.$/s, 'L’agent SSH à $1 n’est pas celui de Squadron ou tourne sous un autre compte : Squadron ne lui envoie pas la clé.'],
       [/^Message not delivered to Claude Code: (.*)$/s, 'Message non transmis à Claude Code : $1'],
       [/^Claude Code could not start: (.*)$/s, 'Claude Code n’a pas pu démarrer : $1'],
       [/^Unknown model: (.*)$/s, 'Modèle inconnu : $1'],

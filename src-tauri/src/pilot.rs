@@ -194,11 +194,11 @@ enum ThreadState {
 struct JudgeThread {
     /// The id of the thread, as read_pull_comments gives it.
     thread: String,
-    /// fixed: the code now does what the thread asked. answered: the author replied with a reason that holds, the code may stay. open: still to do.
+    /// fixed: the code now does all the thread asked. answered: the author replied with a reason that holds, the code may stay. open: something is left, even when part of it is fixed.
     state: ThreadState,
     /// The commit that fixes it, when state is fixed.
     commit: Option<String>,
-    /// One sentence the user reads next to the thread: what you checked and what you found.
+    /// One sentence only the user reads next to the thread, never the author: what you checked and what you found.
     note: String,
 }
 
@@ -343,7 +343,7 @@ struct AskValues {
 #[derive(Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct RunSudo {
-    /// The command to run as root, without sudo in front, such as `apt-get install -y libssl-dev`. Squadron runs it with sh -c in your working folder. It must not wait for input: pass -y or the like.
+    /// The command to run as root, without sudo in front, such as `apt-get install -y libssl-dev`. Squadron runs it with sh -c in your working folder, with the system PATH only (/usr/bin, /bin…): give the full path of a program installed elsewhere, such as under ~/.nvm or /opt/homebrew. It must not wait for input: pass -y or the like.
     command: String,
     /// One short line telling the user why the command must run as root.
     reason: String,
@@ -544,7 +544,7 @@ impl Pilot {
         self.forward(&parts, "set_progress", json!(args)).await
     }
 
-    /// Adds a comment to the user's draft review of the pull request you were asked to review, on a line the diff shows or, without path and line, on the whole pull request. A comment on a line that already has one replaces it. The user reads, edits and posts the review: nothing reaches Bitbucket, GitHub, GitLab or Azure DevOps without them.
+    /// Adds a comment to the user's draft review of the pull request you were asked to review, on a line the diff shows or, without path and line, on the whole pull request. A comment on a line that already has one replaces it. The user reads, edits and posts the review: nothing reaches Bitbucket, GitHub, GitLab or Azure DevOps without them. On a new round, it is also where what is left of a partly fixed or outdated thread goes, on the line where that code is now.
     #[tool]
     async fn add_review_comment(
         &self,
@@ -555,7 +555,7 @@ impl Pilot {
             .await
     }
 
-    /// Tells the user what you found on a thread already posted on the pull request you review: fixed by a commit, answered by the author with a reason that holds, or still open. The user decides: they read your note next to the thread, then resolve it or not when they finish the round. Call it again on the same thread to change your mind.
+    /// Tells the user what you found on a thread already posted on the pull request you review: fixed by a commit, answered by the author with a reason that holds, or still open. The user decides: they read your note next to the thread, then resolve it or not when they finish the round. Call it again on the same thread to change your mind. Only the user reads your note, never the author: what is still wrong goes in a new comment with add_review_comment.
     #[tool]
     async fn judge_review_thread(
         &self,
@@ -677,7 +677,7 @@ impl Pilot {
         self.forward(&parts, "run_sudo", json!(args)).await
     }
 
-    /// Loads an SSH key into the SSH agent when ssh or git asks for its passphrase. The user types the passphrase in Squadron, which unlocks the key itself: the passphrase never reaches you. The key then stays loaded until the user logs out: run your command again.
+    /// Loads an SSH key into the SSH agent when ssh or git asks for its passphrase. The user types the passphrase in Squadron, which unlocks the key itself: the passphrase never reaches you. The key then stays loaded until Squadron quits or the user logs out: run your command again.
     #[tool]
     async fn add_ssh_key(
         &self,
