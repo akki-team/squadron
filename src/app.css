@@ -177,6 +177,49 @@ pre,
   background: transparent;
 }
 
+.hover-tip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 360px;
+  padding: 5px 9px;
+  border-radius: 4px;
+  background: var(--menu);
+  color: var(--text);
+  font: 500 12px/1.4 var(--sans);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  box-shadow:
+    0 0 0 1px var(--border-strong),
+    0 8px 20px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 80ms;
+}
+
+.hover-tip.on {
+  opacity: 1;
+  visibility: visible;
+}
+
+.hover-tip.keyed {
+  padding-right: 6px;
+}
+
+.hover-tip kbd {
+  flex: none;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--surface-3);
+  color: var(--text-dim);
+  font: 500 11px var(--mono);
+}
+
 .sr-only {
   position: absolute;
   width: 1px;

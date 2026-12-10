@@ -2,6 +2,7 @@
   import { invoke } from '@tauri-apps/api/core'
   import Dialog from './Dialog.svelte'
   import AboutSquadron from './AboutSquadron.svelte'
+  import AkkiLogo from './AkkiLogo.svelte'
   import QuickStart from './QuickStart.svelte'
   import Troubleshooting from './Troubleshooting.svelte'
   import ClaudeSettings from './ClaudeSettings.svelte'
@@ -260,6 +261,10 @@
     </footer>
   {/if}
   </div>
+  </div>
+  <div class="maker">
+    {t('settings.madeBy')}
+    <button class="akki" aria-label="akki.fr" title="akki.fr" onclick={() => invoke('open_link', { url: 'https://www.akki.fr' }).catch(() => {})}><AkkiLogo height={18} /></button>
   </div>
 </Dialog>
 
@@ -560,5 +565,31 @@
 
   footer .btn {
     height: 40px;
+  }
+
+  .maker {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    height: 52px;
+    padding: 0 24px;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+
+  .akki {
+    display: flex;
+    color: var(--text-2);
+  }
+
+  .akki:hover {
+    color: var(--text-strong);
+  }
+
+  .akki :global(svg) {
+    transform: translateY(-1px);
   }
 </style>

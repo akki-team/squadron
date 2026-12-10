@@ -13,7 +13,6 @@ import ExtensionBanners from './lib/ExtensionBanners.svelte'
   import Confirm from './lib/Confirm.svelte'
   import Viewer from './lib/Viewer.svelte'
   import AskpassDialog from './lib/AskpassDialog.svelte'
-  import StartAgentDialog from './lib/StartAgentDialog.svelte'
   import TaskDialog from './lib/TaskDialog.svelte'
   import { writeDossier } from './lib/dossier.svelte'
   import { loadSettings, settings, shortcut } from './lib/settings.svelte'
@@ -301,7 +300,6 @@ import './lib/extensionWindows.svelte'
 <Confirm />
 <Viewer />
 <AskpassDialog />
-<StartAgentDialog />
 <TourOverlay />
 <Welcome />
 <Splash />
