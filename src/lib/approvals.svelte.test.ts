@@ -3,24 +3,25 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(async () => null) }))
 vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn(async () => () => {}) }))
-vi.mock('./agents.svelte', () => ({ find: () => undefined }))
+vi.mock('./agents.svelte', () => ({ find: () => undefined, settleStart: vi.fn() }))
 vi.mock('./projects.svelte', () => ({ projects: { list: [] } }))
 vi.mock('./stream', () => ({ calls: () => [] }))
 
-const { SETTLE_MS, questions, starts, ask, message, askStart } = await import('./asking.svelte')
+const { SETTLE_MS, questions, ask, message } = await import('./asking.svelte')
+const { settleStart } = await import('./agents.svelte')
 const { asked } = await import('./askpass.svelte')
 const Confirm = (await import('./Confirm.svelte')).default
-const StartAgentDialog = (await import('./StartAgentDialog.svelte')).default
+const StartAgentCard = (await import('./StartAgentCard.svelte')).default
 const AskpassDialog = (await import('./AskpassDialog.svelte')).default
 const { invoke } = await import('@tauri-apps/api/core')
 
-const start = { caller: 'Lead', from: { name: 'p', color: '#888' }, to: { name: 'p', color: '#888' }, name: 'Helper', mode: 'auto' as const, model: 'opus', effort: 'high', prompt: 'Do it', goal: '' }
+const start = { id: 's', agent: 'a', tool_name: 'squadron:start_agent', tool_use_id: null, input: { caller: 'Lead', from: { name: 'p', color: '#888' }, to: { name: 'q', color: '#999' }, name: 'Helper', mode: 'auto', model: 'opus', effort: 'high', prompt: 'Do it', goal: '' } }
 const question = (id: string) => ({ id, agent: 'a', prompt: 'Continue? ', command: '' })
 
 let app: ReturnType<typeof mount> | undefined
 
-function show(component: typeof Confirm) {
-  app = mount(component, { target: document.body })
+function show(component: any, props: Record<string, unknown> = {}) {
+  app = mount(component, { target: document.body, props })
   flushSync()
 }
 
@@ -38,7 +39,6 @@ afterEach(() => {
   if (app) unmount(app)
   app = undefined
   questions.length = 0
-  starts.length = 0
   asked.list = []
   vi.useRealTimers()
 })
@@ -92,23 +92,21 @@ describe('Confirm', () => {
   })
 })
 
-describe('StartAgentDialog', () => {
-  it('opens on Refuse and ignores Enter until settled', async () => {
-    const answer = askStart(start)
-    show(StartAgentDialog)
-    expect(document.activeElement?.textContent).toMatch(/Refuse/)
-    enter()
-    expect(starts).toHaveLength(1)
-    vi.advanceTimersByTime(SETTLE_MS)
-    enter()
-    expect(await answer).toBe(true)
+describe('StartAgentCard', () => {
+  it('leaves the focus where it is and starts at once', () => {
+    const input = document.body.appendChild(document.createElement('textarea'))
+    input.focus()
+    show(StartAgentCard, { agent: { id: 'a' }, ask: start })
+    expect(document.activeElement).toBe(input)
+    button(/Start it/).click()
+    expect(settleStart).toHaveBeenLastCalledWith({ id: 'a' }, start, true)
+    input.remove()
   })
 
-  it('refuses at once', async () => {
-    const answer = askStart(start)
-    show(StartAgentDialog)
+  it('refuses without an instruction', () => {
+    show(StartAgentCard, { agent: { id: 'a' }, ask: start })
     button(/Refuse/).click()
-    expect(await answer).toBe(false)
+    expect(settleStart).toHaveBeenLastCalledWith({ id: 'a' }, start, '')
   })
 })
 

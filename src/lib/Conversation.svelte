@@ -5,7 +5,7 @@
   import { ticketBlocks } from './ticketBlocks'
   import TicketChip from './TicketChip.svelte'
   import { SvelteSet } from 'svelte/reactivity'
-  import { clock, forkPoint, readNow, SSH_KEY, SUDO, TRUST, VALUES } from './agents.svelte'
+  import { clock, forkPoint, readNow, SSH_KEY, START, SUDO, TRUST, VALUES } from './agents.svelte'
   import { namesOf } from './catalogs.svelte'
   import Attachment from './Attachment.svelte'
   import FileCard from './FileCard.svelte'
@@ -27,6 +27,7 @@ import { fences } from './codepaste'
   import Markdown from './Markdown.svelte'
   import NoticeCard, { cardOf } from './NoticeCard.svelte'
   import PermissionCard from './PermissionCard.svelte'
+  import StartAgentCard from './StartAgentCard.svelte'
   import PlanCard from './PlanCard.svelte'
   import QuestionCard from './QuestionCard.svelte'
   import ValuesCard from './ValuesCard.svelte'
@@ -556,6 +557,8 @@ import { fences } from './codepaste'
     <SecretCard {agent} {ask} />
   {:else if ask.tool_name === TRUST}
     <TrustCard {agent} {ask} />
+  {:else if ask.tool_name === START}
+    <StartAgentCard {agent} {ask} />
   {:else}
     <PermissionCard {agent} {ask} onlog={onsubagent} {onpreview} />
   {/if}
