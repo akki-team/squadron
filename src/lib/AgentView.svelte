@@ -647,7 +647,9 @@
   let totalMatches = $state(0)
   let matchIndex = $state(-1)
   let field = $state<HTMLInputElement>()
+  let bar = $state<HTMLElement>()
   let matches: StaticRange[] = []
+  let typing: ReturnType<typeof setTimeout> | undefined
   const findAsked = ui.finding
 
   $effect(() => closeFind)
@@ -663,16 +665,45 @@
     CSS.highlights.set('squadron-find-current', new Highlight(...(matchIndex >= 0 ? [matches[matchIndex]] : [])))
   }
 
+  function rectOf(match: StaticRange) {
+    const range = document.createRange()
+    range.setStart(match.startContainer, match.startOffset)
+    range.setEnd(match.endContainer, match.endOffset)
+    return range.getBoundingClientRect()
+  }
+
+  function firstInView() {
+    const top = bar!.getBoundingClientRect().bottom
+    let lo = 0
+    let hi = matches.length
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1
+      if (rectOf(matches[mid]).bottom <= top) lo = mid + 1
+      else hi = mid
+    }
+    return lo < matches.length ? lo : 0
+  }
+
   function revealMatch() {
     paintMatches()
-    const el = matches[matchIndex]?.startContainer.parentElement
-    if (!el) return
-    for (let d = el.closest('details'); d; d = d.parentElement?.closest('details') ?? null) d.open = true
-    el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    const match = matches[matchIndex]
+    if (!match) return
+    for (let d = match.startContainer.parentElement?.closest('details'); d; d = d.parentElement?.closest('details') ?? null) d.open = true
+    const at = rectOf(match)
+    const view = scroller.getBoundingClientRect()
+    const top = bar!.getBoundingClientRect().bottom
+    if (at.height && (at.top < top || at.bottom > view.bottom)) scroller.scrollTop += at.top - (top + view.bottom) / 2
+  }
+
+  function schedule() {
+    clearTimeout(typing)
+    typing = setTimeout(search, 150)
   }
 
   // shortcut: matches don't refresh while the agent streams new text; retype or press Enter to refresh
   function search() {
+    clearTimeout(typing)
+    typing = undefined
     matches = []
     const q = query.trim().toLowerCase()
     if (q) {
@@ -686,7 +717,7 @@
       }
     }
     totalMatches = matches.length
-    matchIndex = totalMatches ? 0 : -1
+    matchIndex = totalMatches ? firstInView() : -1
     revealMatch()
   }
 
@@ -697,6 +728,8 @@
   }
 
   function closeFind() {
+    clearTimeout(typing)
+    typing = undefined
     finding = false
     query = ''
     matches = []
@@ -1259,19 +1292,19 @@
       <div class="stack">
         <div class="middle">
           {#if finding}
-            <div class="find" role="search">
+            <div class="find" role="search" bind:this={bar}>
               <input
                 bind:this={field}
                 bind:value={query}
-                oninput={search}
+                oninput={schedule}
                 placeholder={t('agent.findPlaceholder')}
                 spellcheck="false"
                 onkeydown={(e) => {
                   if (e.key === 'Escape') (e.stopPropagation(), e.preventDefault(), closeFind())
-                  else if (e.key === 'Enter') (e.preventDefault(), go(e.shiftKey ? -1 : 1))
+                  else if (e.key === 'Enter') (e.preventDefault(), typing ? search() : go(e.shiftKey ? -1 : 1))
                 }}
               />
-              <span class="count">{totalMatches ? t('agent.findCount', { index: matchIndex + 1, total: totalMatches }) : query ? t('agent.findNone') : ''}</span>
+              <span class="found">{totalMatches ? t('agent.findCount', { index: matchIndex + 1, total: totalMatches }) : query ? t('agent.findNone') : ''}</span>
               <button type="button" disabled={!totalMatches} aria-label={t('agent.findPrevious')} onclick={() => go(-1)}>‹</button>
               <button type="button" disabled={!totalMatches} aria-label={t('agent.findNext')} onclick={() => go(1)}>›</button>
               <button type="button" class="close" aria-label={t('common.close')} title={t('common.close')} onclick={closeFind}>×</button>
@@ -1792,7 +1825,7 @@
     outline: none;
   }
 
-  .find .count {
+  .find .found {
     flex: none;
     min-width: 46px;
     font-size: 12px;
