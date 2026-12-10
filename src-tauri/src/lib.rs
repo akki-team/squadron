@@ -550,6 +550,7 @@ struct Config {
     notify_when: String,
     notify_off: Vec<String>,
     banners_off: Vec<String>,
+    extensions_auto_update: Vec<String>,
     extension_places_off: std::collections::BTreeMap<String, Vec<String>>,
     notify_sound: Vec<String>,
     notify_turn_secs: u32,
@@ -624,6 +625,7 @@ impl Default for Config {
             notify_when: "background".into(),
             notify_off: Vec::new(),
             banners_off: Vec::new(),
+            extensions_auto_update: Vec::new(),
             extension_places_off: Default::default(),
             notify_sound: ["question", "permission", "plan", "password"]
                 .map(String::from)
