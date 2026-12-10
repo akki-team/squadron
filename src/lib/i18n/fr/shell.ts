@@ -406,7 +406,7 @@ export default {
   pilotStartTo: 'vers',
   pilotStartMessage: 'Premier message',
   pilotStartGoal: 'Fini quand : {goal}',
-  pilotStartKeys: 'Échap refuse · ↵ lance',
+  pilotStartKeys: 'Échap refuse',
   pilotStartOk: 'Le lancer',
   pilotStartRefuse: 'Refuser',
   markRead: 'Marquer comme lu',

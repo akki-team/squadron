@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Marked from './Marked.svelte'
   import { removeRule, type Project } from './projects.svelte'
   import { t } from './i18n/index.svelte'
   import { ruleLabel, ruleTool } from './rules'
@@ -13,7 +14,7 @@
     <li>
       <button class="rule" class:whole={whole === rule} aria-expanded={whole === rule} onclick={() => (whole = whole === rule ? null : rule)}>
         <span class="tool">{ruleTool(rule)}</span>
-        <code>{ruleLabel(rule)}</code>
+        <code><Marked text={ruleLabel(rule)} /></code>
       </button>
       <button class="remove" aria-label={t('common.remove')} title={t('common.remove')} onclick={() => act(() => removeRule(project.path, rule))}>×</button>
     </li>
