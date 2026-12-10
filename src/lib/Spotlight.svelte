@@ -33,6 +33,7 @@
     verbsFor,
     verbsOf,
     waits,
+    wordStart,
     type Focus,
     type Listed,
     type PullAct,
@@ -107,10 +108,9 @@
     const mine = within ? pool.filter((e) => e.agent.project === within) : pool
     if (!q) return mine.filter((e) => !e.archived).sort((a, b) => b.agent.since - a.agent.since).slice(0, 12).map((e) => ({ ...e, excerpt: '' }))
     const out: (Hit & { named: boolean })[] = []
-    const inWords = seek(q, true)
     for (const e of mine) {
       const named = `${e.agent.name} ${projectOf(e.agent.project)?.name ?? ''}`.toLowerCase().includes(q)
-      const at = q.length > 1 ? e.hay.search(inWords) : -1
+      const at = q.length > 1 ? wordStart(e.hay, q) : -1
       if (named || at >= 0) out.push({ ...e, named, excerpt: at >= 0 ? snippet(e.text, at, q.length) : '' })
     }
     return out.sort((a, b) => Number(b.named) - Number(a.named) || Number(a.archived) - Number(b.archived) || b.agent.since - a.agent.since)
