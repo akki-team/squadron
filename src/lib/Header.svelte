@@ -253,7 +253,7 @@
     .join(' · ')}
   {#if mine || theirs}<span class="badge" class:both={mine && theirs} class:outline={!mine} role="img" aria-label={tip} title={tip}>{mine + theirs}</span>{/if}
   {#if broken || elsewhere}<span class="badge error" class:both={broken && elsewhere} class:outline={!broken} role="img" aria-label={tip} title={tip}>!</span>{/if}
-  {#if unread(cur.path)}{@render finished(unread(cur.path))}{/if}
+  {#if total([cur, ...others], unread)}{@render finished(total([cur, ...others], unread))}{/if}
   {#if needsYou(cur.path)}{@render pulls(cur)}{/if}
 {/snippet}
 
