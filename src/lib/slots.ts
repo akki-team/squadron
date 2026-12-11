@@ -55,6 +55,7 @@ export const SLOTS: Record<Slot, { title: Key; hint: Key; items: [string, Key, K
       ['extensions', 'settings.tabExtensions', 'settings.itemExtensionsHint'],
       ['updates', 'settings.itemUpdates', 'settings.itemUpdatesHint'],
       ['about', 'settings.itemAbout', 'settings.itemAboutHint'],
+      ['troubleshooting', 'trouble.tab', 'settings.itemTroubleshootingHint'],
     ],
     locked: ['settings'],
   },

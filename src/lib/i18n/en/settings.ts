@@ -333,6 +333,7 @@ export default {
   itemClaudeHint: 'As a Claude Doc or a page you share from claude.ai',
   itemSlidesHint: 'As a Claude Slides presentation you share from claude.ai',
   itemAboutHint: 'Version and release history',
+  itemTroubleshootingHint: 'Report a problem or copy your setup',
   slotItem: '{item}. Drag it, or Alt and the arrows to move it.',
   slotItemHidden: '{item}, hidden. Drag it, or Alt and the arrows to move it.',
   customizing: 'Customizing the layout · drag the buttons to reorder them, click the eye to hide one. Menus are arranged in Settings › Layout.',
