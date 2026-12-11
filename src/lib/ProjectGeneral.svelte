@@ -1,12 +1,20 @@
 <script lang="ts">
   import Icon from './Icon.svelte'
   import { open } from '@tauri-apps/plugin-dialog'
+  import type { ComponentProps } from 'svelte'
   import ColorPick from './ColorPick.svelte'
   import { GROUP_ICONS, readImage } from './grouptabs'
   import { t } from './i18n/index.svelte'
   import { editProject, home, move, type Project } from './projects.svelte'
 
   let { project, act }: { project: Project; act: (work: () => Promise<unknown>) => Promise<void> } = $props()
+
+  const backdrops = $derived([
+    { value: 'none', name: 'settings.logoBackgroundNone', fill: 'transparent', ring: 'var(--text-3)' },
+    { value: '', name: 'settings.logoBackgroundTint', fill: `color-mix(in srgb, ${project.color} 24%, var(--surface-1))`, ring: project.color },
+    { value: 'light', name: 'settings.logoBackgroundLight', fill: 'var(--text)' },
+    { value: 'dark', name: 'settings.logoBackgroundDark', fill: 'var(--ink)', ring: 'var(--text-3)', edge: true },
+  ] satisfies ComponentProps<typeof ColorPick>['choices'])
 
   const look = (icon: string, image = '') => act(() => editProject(project.path, { icon, image }))
 
@@ -62,6 +70,15 @@
         </label>
       </div>
     </div>
+    {#if project.icon || project.image}
+      <div class="option column">
+        <span class="label">
+          <strong>{t('settings.logoBackground')}</strong>
+          <small>{t('settings.logoBackgroundHint')}</small>
+        </span>
+        <ColorPick value={project.backdrop} label={t('settings.logoBackground')} choices={backdrops} customLabel="settings.logoBackgroundCustom" onpick={(backdrop) => act(() => editProject(project.path, { backdrop }))} />
+      </div>
+    {/if}
     <label class="option">
       <span class="label">
         <strong>{t('settings.pinnedTab')}</strong>

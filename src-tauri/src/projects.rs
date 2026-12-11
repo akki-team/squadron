@@ -38,6 +38,8 @@ pub struct Project {
     pub icon: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub image: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub backdrop: String,
     #[serde(default)]
     pub pinned: bool,
     #[serde(
@@ -95,6 +97,7 @@ pub struct Edit {
     pub color: Option<String>,
     pub icon: Option<String>,
     pub image: Option<String>,
+    pub backdrop: Option<String>,
     pub pinned: Option<bool>,
     pub tab_closed_at: Option<u64>,
     pub runs: Option<bool>,
@@ -225,6 +228,17 @@ pub fn edit_group(
         group.parent = parent;
     }
     Ok(())
+}
+
+pub fn check_backdrop(backdrop: String) -> Result<String, String> {
+    let hex = backdrop
+        .strip_prefix('#')
+        .is_some_and(|h| matches!(h.len(), 3 | 6) && h.chars().all(|c| c.is_ascii_hexdigit()));
+    if hex || matches!(backdrop.as_str(), "" | "none" | "light" | "dark") {
+        Ok(backdrop)
+    } else {
+        Err("Unknown logo background.".into())
+    }
 }
 
 pub fn check_image(image: String) -> Result<String, String> {
@@ -361,6 +375,7 @@ pub struct Folder {
     pub color: String,
     pub icon: String,
     pub image: String,
+    pub backdrop: String,
     pub pinned: bool,
     pub tab_closed_at: u64,
     pub group: String,
@@ -389,6 +404,7 @@ impl Folder {
             color: project.color.clone(),
             icon: project.icon.clone(),
             image: project.image.clone(),
+            backdrop: project.backdrop.clone(),
             pinned: project.pinned,
             tab_closed_at: project.tab_closed_at,
             group: project.group.clone(),
@@ -633,6 +649,7 @@ mod tests {
             color: "#A78BFA".into(),
             icon: "rocket".into(),
             image: "data:image/png;base64,AA".into(),
+            backdrop: "light".into(),
             pinned: true,
             tab_closed_at: 0,
             group: "g1".into(),
@@ -693,6 +710,16 @@ mod tests {
             name: id.into(),
             parent: parent.into(),
             ..Group::default()
+        }
+    }
+
+    #[test]
+    fn accepts_only_known_logo_backgrounds() {
+        for ok in ["", "none", "light", "dark", "#fff", "#E8E1FF"] {
+            assert_eq!(check_backdrop(ok.into()).as_deref(), Ok(ok));
+        }
+        for bad in ["red", "#12345", "#ggg", "url(x)", "#fff;color:red"] {
+            assert!(check_backdrop(bad.into()).is_err());
         }
     }
 

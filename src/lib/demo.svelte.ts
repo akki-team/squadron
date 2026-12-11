@@ -58,6 +58,7 @@ export function demoProject(name: string): Project {
     color: '#E0B65B',
     icon: '',
     image: '',
+    backdrop: '',
     pinned: false,
     tab_closed_at: 0,
     group: '',

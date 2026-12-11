@@ -423,6 +423,9 @@ fn edit_project(
         if let Some(image) = changes.image {
             project.image = projects::check_image(image)?;
         }
+        if let Some(backdrop) = changes.backdrop {
+            project.backdrop = projects::check_backdrop(backdrop)?;
+        }
         if let Some(pinned) = changes.pinned {
             project.pinned = pinned;
             if pinned {
