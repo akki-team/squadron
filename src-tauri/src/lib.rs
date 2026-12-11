@@ -3756,6 +3756,8 @@ pub fn run() {
             troubleshoot::diagnostics,
             troubleshoot::log_webview_error,
             troubleshoot::similar_issues,
+            troubleshoot::can_report,
+            troubleshoot::report_issue,
             suggest_title,
             read_dossier,
             write_dossier,

@@ -85,6 +85,22 @@ pub async fn similar_issues(words: String) -> Result<Vec<Issue>, String> {
         .items)
 }
 
+const REMOTE: &str = "github.com/akki-team/squadron";
+
+#[tauri::command]
+pub fn can_report(app: tauri::AppHandle) -> bool {
+    crate::provider::can_report(&app, REMOTE)
+}
+
+#[tauri::command]
+pub async fn report_issue(
+    app: tauri::AppHandle,
+    title: String,
+    body: String,
+) -> Result<crate::provider::Reported, String> {
+    crate::provider::report(&app, REMOTE, title, body).await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

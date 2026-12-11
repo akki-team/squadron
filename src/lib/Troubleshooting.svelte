@@ -13,7 +13,8 @@
   import { projects } from './projects.svelte'
   import { settings } from './settings.svelte'
   import { t } from './i18n/index.svelte'
-  import { errorsOf, issueBody, issueUrl, marked, masker, maskedCount, REPO, today } from './troubleshoot'
+  import Markdown from './Markdown.svelte'
+  import { errorsOf, issueBody, issueUrl, marked, masker, maskedCount, plain, REPO, today } from './troubleshoot'
 
   type Issue = { number: number; title: string; state: string; html_url: string; comments: number }
 
@@ -28,6 +29,7 @@
     invoke<string>('claude_version', { path: settings.claude }).then((v) => (claude = v.split(' ')[0])).catch(() => {})
     invoke<{ system: string; log: string[] }>('diagnostics').then((d) => ((system = d.system), (log = d.log))).catch(() => {})
     homeDir().then((h) => (home = h)).catch(() => {})
+    invoke<boolean>('can_report').then((v) => (ready = v)).catch(() => {})
     if (!catalog.entries) void loadCatalog()
   })
 
@@ -65,7 +67,12 @@
   let withErrors = $state(true)
   let withLog = $state(false)
   let previewing = $state(false)
+  let view = $state<'rendered' | 'raw'>('rendered')
   let sent = $state(false)
+  let ready = $state(false)
+  let posting = $state(false)
+  let failed = $state('')
+  let posted = $state<{ number: number; url: string } | null>(null)
 
   let similar = $state<Issue[]>([])
   $effect(() => {
@@ -89,10 +96,28 @@
   const body = $derived(issueBody(report))
   const hidden = $derived(maskedCount(body))
 
-  function send() {
+  function browse() {
     void open(issueUrl(title, report))
     sent = true
     setTimeout(() => (sent = false), 2200)
+  }
+
+  async function post() {
+    posting = true
+    try {
+      posted = await invoke<{ number: number; url: string }>('report_issue', { title, body: plain(body) })
+    } catch (e) {
+      failed = String(e)
+    } finally {
+      posting = false
+    }
+  }
+
+  function another() {
+    posted = null
+    failed = ''
+    title = ''
+    what = ''
   }
 </script>
 
@@ -112,69 +137,124 @@
 
 <h3>{t('trouble.report')}</h3>
 <div class="options" class:locked>
-  {#if locked}
-    <div class="gate">
+  {#if posted}
+    <div class="card">
       <div class="ghead">
         <span class="mark"><HostLogo host="github" size={18} /></span>
-        <span class="label"><strong>{t('trouble.gateTitle')}</strong><small>{t('trouble.gateText')}</small></span>
-      </div>
-      {@render step(1, signedUp, t('trouble.stepAccount'), t('trouble.stepAccountHint'), t('trouble.opened'), account)}
-      {@render step(2, !!extension, t('trouble.stepInstall'), t('trouble.stepInstallHint'), t('trouble.installed'), install)}
-      {@render step(3, false, t('trouble.stepAdd'), t('trouble.stepAddHint'), '', add)}
-    </div>
-  {/if}
-  <fieldset disabled={locked}>
-    <div class="form">
-      <label class="f">{t('trouble.title')}<input class="field" bind:value={title} placeholder={t('trouble.titlePlaceholder')} spellcheck="false" /></label>
-      {#if similar.length}
-        <div class="similar">
-          <div class="shead"><Icon name="info" />{t('trouble.similar', { count: similar.length })}</div>
-          {#each similar as issue (issue.number)}
-            <div class="issue">
-              <span class="state" class:closed={issue.state === 'closed'}></span>
-              <span class="num">#{issue.number}</span>
-              <span class="t">{issue.title}</span>
-              <small>{issue.state === 'closed' ? `${t('trouble.closed')}, ` : ''}{t('trouble.comments', { count: issue.comments })}</small>
-              <button class="btn btn-ghost" onclick={() => open(issue.html_url)}><Icon name="external" />{t('trouble.open')}</button>
-            </div>
-          {/each}
-        </div>
-      {/if}
-      <label class="f">{t('trouble.what')}<textarea class="field" bind:value={what} placeholder={t('trouble.whatPlaceholder')}></textarea></label>
-    </div>
-    <div class="incl">
-      <label class="option">
-        <span class="label"><strong>{t('trouble.includeSystem')}</strong><small>{t('trouble.includeSystemHint')}</small></span>
-        <input class="switch" type="checkbox" role="switch" bind:checked={withSystem} />
-      </label>
-      <label class="option">
-        <span class="label"><strong>{t('trouble.includeErrors')}</strong><small>{recent.length ? t('trouble.includeErrorsHint', { count: recent.length }) : t('trouble.noErrors')}</small></span>
-        <input class="switch" type="checkbox" role="switch" bind:checked={withErrors} disabled={!recent.length} />
-      </label>
-      <label class="option">
-        <span class="label"><strong>{t('trouble.includeLog')}</strong><small>{log.length ? t('trouble.includeLogHint', { count: log.length }) : t('trouble.noLog')}</small></span>
-        <input class="switch" type="checkbox" role="switch" bind:checked={withLog} disabled={!log.length} />
-      </label>
-    </div>
-    <div class="preview">
-      <button class="ptoggle" aria-expanded={previewing} onclick={() => (previewing = !previewing)}>
-        <span class="chevron" class:down={previewing}><Icon name="chevron" size={12} /></span>{t('trouble.preview')}
-        <span class="count"><Icon name="eye" />{hidden ? t('trouble.masked', { count: hidden }) : t('trouble.nothingMasked')}</span>
-      </button>
-      {#if previewing}<pre>{@html marked(body)}</pre>{/if}
-    </div>
-    <div class="send">
-      <span class="note">
-        <Icon name="info" />
-        <span>
-          {t('trouble.publicNote', { repo: REPO })}
-          {#if !locked && login}{t('trouble.as')} <span class="who"><HostLogo host="github" size={12} />{login}</span>{:else}{t('trouble.withAccount')}{/if}
+        <span class="label">
+          <strong class="ptitle">{title}</strong>
+          <small class="pmeta"><Icon name="check" size={12} /><span><span class="num">#{posted.number}</span> {login ? t('trouble.postedBy', { repo: REPO, login }) : t('trouble.posted', { repo: REPO })}</span></small>
         </span>
-      </span>
-      {#if sent}<span class="toast"><Icon name="check" />{t('trouble.opened')}</span>{/if}
-      <button class="btn btn-primary" disabled={!title.trim()} onclick={send}><Icon name="external" />{t('trouble.openIssue')}</button>
+      </div>
+      <div class="cacts">
+        <button class="btn btn-primary" onclick={() => posted && open(posted.url)}><Icon name="external" />{t('trouble.openIssue')}</button>
+        <button class="btn btn-ghost" onclick={another}>{t('trouble.another')}</button>
+      </div>
     </div>
-  </fieldset>
+  {:else}
+    {#if locked}
+      <div class="gate">
+        <div class="ghead">
+          <span class="mark"><HostLogo host="github" size={18} /></span>
+          <span class="label"><strong>{t('trouble.gateTitle')}</strong><small>{t('trouble.gateText')}</small></span>
+        </div>
+        {@render step(1, signedUp, t('trouble.stepAccount'), t('trouble.stepAccountHint'), t('trouble.opened'), account)}
+        {@render step(2, !!extension, t('trouble.stepInstall'), t('trouble.stepInstallHint'), t('trouble.installed'), install)}
+        {@render step(3, false, t('trouble.stepAdd'), t('trouble.stepAddHint'), '', add)}
+      </div>
+    {/if}
+    <fieldset disabled={locked}>
+      <div class="form">
+        <label class="f">{t('trouble.title')}<input class="field" bind:value={title} placeholder={t('trouble.titlePlaceholder')} spellcheck="false" /></label>
+        {#if similar.length}
+          <div class="similar">
+            <div class="shead"><Icon name="info" />{t('trouble.similar', { count: similar.length })}</div>
+            {#each similar as issue (issue.number)}
+              <div class="issue">
+                <span class="state" class:closed={issue.state === 'closed'}></span>
+                <span class="num">#{issue.number}</span>
+                <span class="t">{issue.title}</span>
+                <small>{issue.state === 'closed' ? `${t('trouble.closed')}, ` : ''}{t('trouble.comments', { count: issue.comments })}</small>
+                <button class="btn btn-ghost" onclick={() => open(issue.html_url)}><Icon name="external" />{t('trouble.open')}</button>
+              </div>
+            {/each}
+          </div>
+        {/if}
+        <label class="f">{t('trouble.what')}<textarea class="field" bind:value={what} placeholder={t('trouble.whatPlaceholder')}></textarea></label>
+      </div>
+      <div class="incl">
+        <label class="option">
+          <span class="label"><strong>{t('trouble.includeSystem')}</strong><small>{t('trouble.includeSystemHint')}</small></span>
+          <input class="switch" type="checkbox" role="switch" bind:checked={withSystem} />
+        </label>
+        <label class="option">
+          <span class="label"><strong>{t('trouble.includeErrors')}</strong><small>{recent.length ? t('trouble.includeErrorsHint', { count: recent.length }) : t('trouble.noErrors')}</small></span>
+          <input class="switch" type="checkbox" role="switch" bind:checked={withErrors} disabled={!recent.length} />
+        </label>
+        <label class="option">
+          <span class="label"><strong>{t('trouble.includeLog')}</strong><small>{log.length ? t('trouble.includeLogHint', { count: log.length }) : t('trouble.noLog')}</small></span>
+          <input class="switch" type="checkbox" role="switch" bind:checked={withLog} disabled={!log.length} />
+        </label>
+      </div>
+      <div class="preview">
+        <div class="phead">
+          <button class="ptoggle" aria-expanded={previewing} onclick={() => (previewing = !previewing)}>
+            <span class="chevron" class:down={previewing}><Icon name="chevron" size={12} /></span>{t('trouble.preview')}
+          </button>
+          {#if previewing}
+            <div class="seg" role="group" aria-label={t('trouble.preview')}>
+              <button aria-pressed={view === 'rendered'} onclick={() => (view = 'rendered')}>{t('trouble.rendered')}</button>
+              <button aria-pressed={view === 'raw'} onclick={() => (view = 'raw')}>{t('trouble.markdown')}</button>
+            </div>
+          {/if}
+          <span class="count"><Icon name="eye" />{hidden ? t('trouble.masked', { count: hidden }) : t('trouble.nothingMasked')}</span>
+        </div>
+        {#if previewing && view === 'raw'}<pre>{@html marked(body)}</pre>{/if}
+        {#if previewing && view === 'rendered'}
+          <div class="rendered">
+            <h4>What happened</h4>
+            {#if report.what.trim()}<Markdown text={plain(report.what)} />{:else}<p>…</p>{/if}
+            {#if report.system?.length}
+              <h4>Environment</h4>
+              <ul>{#each report.system as line, i (i)}<li>{line}</li>{/each}</ul>
+            {/if}
+            {#if report.errors?.length}
+              <h4>Recent errors</h4>
+              {#each report.errors as error, i (i)}<pre class="code">{@html marked(error)}</pre>{/each}
+            {/if}
+            {#if report.log?.length}
+              <h4>App log (last {report.log.length} lines)</h4>
+              <details>
+                <summary><span class="chevron"><Icon name="chevron" size={12} /></span>{t('trouble.details')}</summary>
+                <pre class="code">{@html marked(report.log.join('\n'))}</pre>
+              </details>
+            {/if}
+          </div>
+        {/if}
+      </div>
+      <div class="send">
+        {#if failed}
+          <span class="note err"><Icon name="alert" /><span>{t('trouble.postFailed', { error: failed })}</span></span>
+        {:else}
+          <span class="note">
+            <Icon name="info" />
+            <span>
+              {ready ? t('trouble.postNote', { repo: REPO }) : t('trouble.publicNote', { repo: REPO })}
+              {#if !locked && login}{t('trouble.as')} <span class="who"><HostLogo host="github" size={12} />{login}</span>{:else}{t('trouble.withAccount')}{/if}
+            </span>
+          </span>
+        {/if}
+        {#if sent}<span class="toast"><Icon name="check" />{t('trouble.opened')}</span>{/if}
+        {#if ready && !failed}
+          <button class="btn btn-primary" disabled={!title.trim() || posting} onclick={post}>
+            {#if posting}<Icon name="spinner" />{t('trouble.posting')}{:else}<HostLogo host="github" size={14} />{t('trouble.postIssue')}{/if}
+          </button>
+        {:else}
+          <button class="btn btn-primary" disabled={!title.trim()} onclick={browse}><Icon name="external" />{t('trouble.openIssue')}</button>
+        {/if}
+      </div>
+    </fieldset>
+  {/if}
 </div>
 {#if installing && entry}<InstallDialog {entry} onclose={() => (installing = false)} />{/if}
 
@@ -508,7 +588,42 @@
     outline-offset: 2px;
   }
 
+  .phead {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-right: 14px;
+  }
+
+  .phead:hover {
+    background: var(--surface-2);
+  }
+
+  .seg {
+    display: flex;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 4px;
+    background: var(--surface-2);
+    box-shadow: inset 0 0 0 1px var(--border-strong);
+  }
+
+  .seg button {
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 3px;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .seg button[aria-pressed='true'] {
+    background: var(--surface-4);
+    color: var(--text);
+    font-weight: 600;
+  }
+
   .ptoggle {
+    flex: 1;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -518,10 +633,6 @@
     color: var(--text-muted);
     font-size: 12.5px;
     text-align: left;
-  }
-
-  .ptoggle:hover:not(:disabled) {
-    background: var(--surface-2);
   }
 
   .chevron {
@@ -535,7 +646,6 @@
   }
 
   .count {
-    margin-left: auto;
     display: flex;
     align-items: center;
     gap: 6px;
@@ -554,6 +664,84 @@
     color: var(--text-3);
     white-space: pre-wrap;
     user-select: text;
+  }
+
+  .rendered {
+    padding: 14px 18px;
+    max-height: 420px;
+    overflow: auto;
+    background: var(--bg-app);
+    border-top: 1px solid var(--border);
+    font-size: 13.5px;
+    line-height: 1.6;
+    user-select: text;
+  }
+
+  .rendered > :first-child {
+    margin-top: 0;
+  }
+
+  .rendered > :last-child {
+    margin-bottom: 0;
+  }
+
+  .rendered h4 {
+    margin: 14px 0 6px;
+    font-size: 15.5px;
+    font-weight: 700;
+    line-height: 1.4;
+  }
+
+  .rendered p,
+  .rendered ul,
+  .rendered details,
+  .rendered .code {
+    margin: 0 0 10px;
+  }
+
+  .rendered ul {
+    padding-left: 18px;
+  }
+
+  .rendered li + li {
+    margin-top: 2px;
+  }
+
+  .rendered .code {
+    max-height: none;
+    padding: 12px 14px;
+    border-top: none;
+    border-radius: 4px;
+    background: var(--bg-main);
+    box-shadow: inset 0 0 0 1px var(--border);
+    overflow-x: auto;
+    font: 12.5px/1.55 var(--mono);
+    color: var(--text-2);
+    white-space: pre;
+  }
+
+  .rendered summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: fit-content;
+    padding: 2px 0;
+    cursor: pointer;
+    list-style: none;
+    color: var(--text-muted);
+    font-size: 13px;
+  }
+
+  .rendered summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .rendered details[open] summary {
+    margin-bottom: 8px;
+  }
+
+  .rendered details[open] .chevron {
+    transform: none;
   }
 
   pre :global(mark) {
@@ -583,6 +771,56 @@
     flex: none;
   }
 
+  .note.err {
+    color: var(--err-text);
+  }
+
+  .card {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-bottom: 18px;
+  }
+
+  .label .ptitle {
+    font-size: 15px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pmeta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .pmeta > :global(svg) {
+    color: var(--done);
+  }
+
+  .card .num {
+    font: 12.5px var(--mono);
+    color: var(--text-muted);
+  }
+
+  .cacts {
+    display: flex;
+    gap: 10px;
+    padding: 0 14px;
+  }
+
+  .cacts .btn,
+  .send .btn-primary {
+    height: 36px;
+    gap: 8px;
+    padding: 0 16px;
+  }
+
+  .btn-primary :global(svg) {
+    color: inherit;
+  }
+
   .who {
     display: inline-flex;
     align-items: center;
@@ -609,9 +847,4 @@
     color: var(--done-text);
   }
 
-  .send .btn-primary {
-    height: 36px;
-    gap: 8px;
-    padding: 0 16px;
-  }
 </style>
