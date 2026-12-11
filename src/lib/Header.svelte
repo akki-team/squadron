@@ -163,15 +163,17 @@
     search = ''
   }
 
-  function removeTab(path: string) {
-    if (path === projects.current) {
+  async function removeTab(...paths: string[]) {
+    if (paths.includes(projects.current)) {
       const flat = visible.flatMap((item) => (item.kind === 'group' ? item.projects : [item.project]))
-      const at = flat.findIndex((p) => p.path === path)
-      const next = flat[at + 1] ?? flat[at - 1]
+      const at = flat.findIndex((p) => p.path === projects.current)
+      const away = (p: Project) => !paths.includes(p.path)
+      const next = flat.slice(at + 1).find(away) ?? flat.slice(0, at).findLast(away)
       if (next) choose(next.path)
       else (projects.usage = false), (projects.overview = true)
     }
-    editProject(path, { tab_closed_at: Date.now() })
+    const now = Date.now()
+    for (const path of paths) await editProject(path, { tab_closed_at: now })
   }
 
   function closeMenus(event: MouseEvent) {
@@ -467,6 +469,17 @@
             <button class="gchev" aria-haspopup="menu" aria-expanded={groupOpen === g.id} aria-label={t('shell.groupAll', { name: g.name })} title={t('shell.groupAll', { name: g.name })} onclick={() => toggleGroup(g.id)}>
               {@render chevron()}
             </button>
+            <span
+              class="close"
+              role="button"
+              tabindex="-1"
+              data-keep
+              aria-label={t('shell.removeNamedFromTabBar', { name: g.name })}
+              title={t('shell.removeFromTabBar')}
+              onclick={(e) => (e.stopPropagation(), removeTab(...item.projects.map((p) => p.path)))}
+              onkeydown={(e) => e.key === 'Enter' && (e.stopPropagation(), removeTab(...item.projects.map((p) => p.path)))}
+              ><Icon name="close" size={8} /></span
+            >
           </div>
           {#if groupOpen === g.id}{@render groupMenu(item)}{/if}
         {/if}
