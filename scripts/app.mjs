@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { createWriteStream, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createWriteStream, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { freemem, tmpdir, totalmem } from 'node:os'
 import { basename, join, resolve } from 'node:path'
@@ -27,20 +27,28 @@ const holder = (file) => {
     return []
   }
 }
+export const limits = (total, env) => ({
+  slots: Number(env.SQUADRON_DEV_SLOTS) || Math.max(1, Math.floor(total / 8 / GB)),
+  minFree: Number(env.SQUADRON_DEV_MIN_FREE_GB) * GB || Math.min(4 * GB, total / 4),
+})
 export const takeSlot = (dir, slots, owner) => {
   mkdirSync(dir, { recursive: true, mode: 0o700 })
-  const held = []
   for (let n = 0; n < slots; n++) {
     const file = join(dir, String(n))
     try {
       writeFileSync(file, `${process.pid} ${owner}`, { flag: 'wx' })
-      return { file }
+      return file
     } catch {}
-    const [pid, name] = holder(file)
-    if (pid && alive(Number(pid))) held.push(name)
-    else rmSync(file, { force: true }), n--
+    const [pid] = holder(file)
+    if (!pid || !alive(Number(pid))) rmSync(file, { force: true }), n--
   }
-  return { held }
+}
+export const running = (dir) => {
+  mkdirSync(dir, { recursive: true, mode: 0o700 })
+  return readdirSync(dir)
+    .map((f) => holder(join(dir, f)))
+    .filter(([pid]) => pid && alive(Number(pid)))
+    .map(([, name]) => name)
 }
 
 const free = (port) =>
@@ -54,20 +62,30 @@ const free = (port) =>
 if (process.argv[1] === import.meta.filename) {
   const name = instanceOf(root)
   const headless = process.argv.includes('--headless')
-  if (headless) {
-    const slots = Number(process.env.SQUADRON_DEV_SLOTS) || Math.max(1, Math.floor(totalmem() / 8 / GB))
-    const minFree = (Number(process.env.SQUADRON_DEV_MIN_FREE_GB) || 4) * GB
+  const check = process.argv.includes('--check')
+  if (headless || check) {
+    const { slots, minFree } = limits(totalmem(), process.env)
+    const dir = driveDir('slots.d')
+    const state = () => {
+      const held = running(dir)
+      const mem = freemem()
+      const ok = held.length < slots && mem >= minFree
+      const text = `${held.length}/${slots} headless apps running${held.length ? ` (${held.join(', ')})` : ''}, ${(mem / GB).toFixed(1)} GB free of ${(minFree / GB).toFixed(1)} GB needed (SQUADRON_DEV_SLOTS, SQUADRON_DEV_MIN_FREE_GB)`
+      return { ok, text, key: `${held} ${mem >= minFree}` }
+    }
+    if (check) {
+      const { ok, text } = state()
+      console.log(`Squadron dev "${name}": ${ok ? 'can launch now' : 'would wait'}, ${text}`)
+      process.exit(ok ? 0 : 1)
+    }
     for (let said = ''; ; await new Promise((done) => setTimeout(done, 5000))) {
-      const low = freemem() < minFree
-      const slot = low ? { held: [] } : takeSlot(driveDir('slots.d'), slots, name)
-      if (slot.file) {
-        process.on('exit', () => rmSync(slot.file, { force: true }))
+      const slot = freemem() >= minFree && takeSlot(dir, slots, name)
+      if (slot) {
+        process.on('exit', () => rmSync(slot, { force: true }))
         break
       }
-      const why = low
-        ? `${(freemem() / GB).toFixed(1)} GB free, waiting for ${minFree / GB} GB (SQUADRON_DEV_MIN_FREE_GB)`
-        : `${slots} headless apps already running (${slot.held.join(', ')}), waiting for one to stop (SQUADRON_DEV_SLOTS)`
-      if (why !== said) console.log(`Squadron dev "${name}": ${(said = why)}`)
+      const { text, key } = state()
+      if (key !== said) (said = key), console.log(`Squadron dev "${name}": waiting, ${text}`)
     }
   }
   let port = 5173
