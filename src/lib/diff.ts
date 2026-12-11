@@ -117,7 +117,12 @@ export function hunks(call: ToolCall): Hunk[] {
   return []
 }
 
+const counted = new WeakMap<object, { add: number; del: number }>()
+
 export function counts(call: ToolCall) {
+  const key = call.result
+  const known = key && counted.get(key)
+  if (known) return known
   let add = 0
   let del = 0
   for (const hunk of hunks(call))
@@ -125,7 +130,9 @@ export function counts(call: ToolCall) {
       if (line.startsWith('+')) add++
       else if (line.startsWith('-')) del++
     }
-  return { add, del }
+  const out = { add, del }
+  if (key) counted.set(key, out)
+  return out
 }
 
 export type FileChanges = { path: string; baseline: string | null; calls: ToolCall[]; add: number; del: number }

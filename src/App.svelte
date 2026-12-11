@@ -4,6 +4,7 @@
   import { emitTo, listen } from '@tauri-apps/api/event'
   import { getCurrentWebview } from '@tauri-apps/api/webview'
   import { getCurrentWindow } from '@tauri-apps/api/window'
+  import { WebviewWindow } from '@tauri-apps/api/webviewWindow'
   import AddProject from './lib/AddProject.svelte'
   import EmptyProjects from './lib/EmptyProjects.svelte'
   import Header from './lib/Header.svelte'
@@ -84,8 +85,9 @@ import './lib/extensionWindows.svelte'
 
   const boardState = () => ({ projects: $state.snapshot(projects.list).filter((p) => !isDemo(p.path)), current: projects.current, agents: mirrored.filter((a) => !isDemo(a.id)) })
 
+  let boardOpen = $state(false)
   $effect(() => {
-    emitTo('board', 'board-state', boardState())
+    if (boardOpen) emitTo('board', 'board-state', boardState())
   })
 
   const followed = $derived(boot.settings && boot.projects ? followKey() : '')
@@ -111,7 +113,13 @@ import './lib/extensionWindows.svelte'
     }
   })
 
-  listen('board-ready', () => emitTo('board', 'board-state', boardState()))
+  listen('board-ready', async () => {
+    const board = await WebviewWindow.getByLabel('board')
+    if (!board) return
+    if (!boardOpen) board.once('tauri://destroyed', () => (boardOpen = false))
+    boardOpen = true
+    emitTo('board', 'board-state', boardState())
+  })
   listen<{ name: keyof Actions; args: unknown[] }>('board-do', ({ payload }) =>
     (actions[payload.name] as (...args: unknown[]) => void)(...payload.args),
   )
