@@ -158,7 +158,6 @@ export default {
   branchTitle: 'Branche de la copie de travail du projet',
   worktreeTag: 'worktree',
   reviewTitle: 'Ouvrir la relecture de la pull request #{number}, où {agent} dépose ses remarques',
-  reviewing: 'Relecture de {number}',
   mcpChip: 'MCP',
   mcpTitle: 'Connecteurs MCP disponibles dans cette conversation',
   mcpFilterPlaceholder: 'Filtrer un connecteur…',

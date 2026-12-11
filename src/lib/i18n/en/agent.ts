@@ -156,7 +156,6 @@ export default {
   branchTitle: 'Branch of the project checkout',
   worktreeTag: 'worktree',
   reviewTitle: 'Open the review of pull request #{number}, where {agent} drops its remarks',
-  reviewing: 'Reviewing {number}',
   mcpChip: 'MCP',
   mcpTitle: 'MCP connectors available in this conversation',
   mcpFilterPlaceholder: 'Filter a connector…',
