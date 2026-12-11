@@ -254,7 +254,11 @@
     .join(' · ')}
   {#if mine || theirs}<span class="badge" class:both={mine && theirs} class:outline={!mine} role="img" aria-label={tip} title={tip}>{mine + theirs}</span>{/if}
   {#if broken || elsewhere}<span class="badge error" class:both={broken && elsewhere} class:outline={!broken} role="img" aria-label={tip} title={tip}>!</span>{/if}
-  {#if unread(cur.path)}{@render finished(unread(cur.path))}{/if}
+  {@const done = total([cur, ...others], unread)}
+  {@const doneTip = [cur, ...others].flatMap((p) => (unread(p.path) ? [t('shell.groupFinishedTip', { name: p.name, count: unread(p.path) })] : [])).join(' · ')}
+  {#if done}<span class="badge done" class:own={unread(cur.path)} class:faded={!unread(cur.path)} role="img" aria-label={doneTip} title={doneTip}
+      ><svg width="11" height="11" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L19 7" /></svg>{done}</span
+    >{/if}
   {#if needsYou(cur.path)}{@render pulls(cur)}{/if}
 {/snippet}
 
@@ -1233,6 +1237,14 @@
     background: transparent;
     box-shadow: inset 0 0 0 1px var(--ok);
     color: var(--ok);
+  }
+
+  .badge.done.own {
+    background: var(--ok-bg);
+  }
+
+  .badge.done.faded {
+    opacity: 0.55;
   }
 
   .badge.done svg,
