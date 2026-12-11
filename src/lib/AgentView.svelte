@@ -61,7 +61,7 @@
   import { open as chooseFiles } from '@tauri-apps/plugin-dialog'
   import { getCurrentWebview } from '@tauri-apps/api/webview'
   import OptionsFields from './OptionsFields.svelte'
-  import { lists, lookUpAgent, lookUpLists, needsYou, openReview, progress, pullOf, pullToOpen, reviews, stateLabel } from './pulls.svelte'
+  import { lists, lookUpAgent, lookUpLists, needsYou, openReview, pullOf, pullToOpen, reviews, summary, tone } from './pulls.svelte'
   import OpenPull from './OpenPull.svelte'
   import { catalogOf, commandsOf } from './catalogs.svelte'
   import { find as findCommand, options, parse, type Command } from './commands'
@@ -163,33 +163,6 @@
 
   const pull = $derived(pullOf(agent))
   const toOpen = $derived(pullToOpen(agent))
-  const pullTone = $derived(
-    !pull
-      ? ''
-      : pull.state === 'merged'
-        ? 'merged'
-        : pull.state !== 'open'
-          ? ''
-          : pull.conflicts || pull.changes_requested || pull.checks === 'failing'
-            ? 'bad'
-            : (pull.reviewers.length && pull.reviewers.every((r) => r.verdict === 'approved')) || (!pull.reviewers.length && pull.approvals)
-              ? 'good'
-              : '',
-  )
-  const pullFacts = $derived(
-    pull
-      ? [
-          pull.title,
-          stateLabel(pull),
-          pull.changes_requested ? t('agent.changesRequested') : pull.reviewers.length || pull.approvals ? progress(pull) : '',
-          pull.conflicts ? t('agent.conflicts') : '',
-          pull.checks ? t(pull.checks === 'passing' ? 'agent.buildsPassing' : pull.checks === 'failing' ? 'agent.buildsFailing' : 'agent.buildsPending') : '',
-          pull.comments ? t('agent.comments', { count: pull.comments }) : '',
-        ]
-          .filter(Boolean)
-          .join(' · ')
-      : '',
-  )
   let openingPull = $state(false)
   const own = $derived(!!pull && !!lists[agent.project]?.mine.some((p) => p.number === pull.number))
   $effect(() => {
@@ -1235,10 +1208,10 @@
                 class="chip pull"
                 data-item={id}
                 aria-pressed={panel === 'diff' && diffSource === 'pull'}
-                title={t('agent.pullTitle', { title: pullFacts })}
+                title={t('agent.pullTitle', { title: summary(pull) })}
                 onclick={() => ((diffSource = 'pull'), setPanel(agent.project, 'diff'))}
               >
-                <Icon name="pull" size={15} /><span class="mono">#{pull.number}</span><span class="dot {pullTone}"></span>
+                <Icon name="pull" size={15} /><span class="mono">#{pull.number}</span><span class="dot {tone(pull)}"></span>
               </button>
             {:else if id === 'pull' && toOpen}
               <button class="chip" data-item={id} title={t('review.openPullTitle')} onclick={() => (openingPull = true)}>

@@ -54,6 +54,29 @@ export function progress(pull: Pull) {
       : t('review.noReviewer')
 }
 
+export const tone = (pull: Pull) =>
+  pull.state === 'merged'
+    ? 'merged'
+    : pull.state !== 'open'
+      ? ''
+      : pull.conflicts || pull.changes_requested || pull.checks === 'failing'
+        ? 'bad'
+        : (pull.reviewers.length && pull.reviewers.every((r) => r.verdict === 'approved')) || (!pull.reviewers.length && pull.approvals)
+          ? 'good'
+          : ''
+
+export const summary = (pull: Pull) =>
+  [
+    pull.title,
+    stateLabel(pull),
+    pull.changes_requested ? t('agent.changesRequested') : pull.reviewers.length || pull.approvals ? progress(pull) : '',
+    pull.conflicts ? t('agent.conflicts') : '',
+    pull.checks ? t(pull.checks === 'passing' ? 'agent.buildsPassing' : pull.checks === 'failing' ? 'agent.buildsFailing' : 'agent.buildsPending') : '',
+    pull.comments ? t('agent.comments', { count: pull.comments }) : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+
 export function standing(pull: Pull): [string, string] {
   if (pull.changes_requested) return ['act-fix', t('review.changesRequested')]
   if (pull.reviewers.length && pull.reviewers.every((r) => r.verdict === 'approved')) return ['act-merge', t('review.approved')]
