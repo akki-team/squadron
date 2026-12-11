@@ -142,8 +142,8 @@ const tools: Record<string, (caller: Agent, args: Record<string, any>) => unknow
     const home = projects.list.find((p) => p.path === caller.project)!
     const outcome = await askStart(caller, {
         caller: caller.name,
-        from: { name: home.name, color: home.color },
-        to: { name: project.name, color: project.color },
+        from: { name: home.name, color: home.color, path: home.path },
+        to: { name: project.name, color: project.color, path: project.path },
         name,
         mode: options.mode,
         persona: options.agent,

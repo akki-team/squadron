@@ -7,12 +7,20 @@
   import { settleStart } from './agents.svelte'
   import type { StartRequest } from './asking.svelte'
   import { effortLabel, modelLabel } from './format'
+  import GroupTile from './GroupTile.svelte'
+  import { projects } from './projects.svelte'
   import { t } from './i18n/index.svelte'
   import type { Agent, Ask } from './stream'
 
   let { agent, ask }: { agent: Agent; ask: Ask } = $props()
 
   const request = $derived(ask.input as StartRequest)
+  const from = $derived(logo(request.from.path))
+  const to = $derived(logo(request.to.path))
+
+  function logo(path?: string) {
+    return projects.list.find((p) => p.path === path && (p.icon || p.image))
+  }
   const MODES = {
     default: ['settings.modeDefault', 'settings.modeDefaultHint'],
     plan: ['settings.modePlan', 'settings.modePlanHint'],
@@ -31,7 +39,7 @@
 
   <div class="band">
     <div class="side" style:--project={request.from.color}>
-      <span class="tile">{request.from.name.slice(0, 1).toUpperCase()}</span>
+      {#if from}<span class="tile logo"><GroupTile group={from} size={38} /></span>{:else}<span class="tile">{request.from.name.slice(0, 1).toUpperCase()}</span>{/if}
       <span class="label"><b>{request.from.name}</b><span>{request.caller}</span></span>
     </div>
     <svg class="path" viewBox="0 0 100 12" preserveAspectRatio="none" aria-label={t('shell.pilotStartTo')}>
@@ -44,7 +52,7 @@
       <line x1="2" y1="6" x2="98" y2="6" stroke="url(#start-{ask.id})" vector-effect="non-scaling-stroke" />
     </svg>
     <div class="side to" style:--project={request.to.color}>
-      <span class="tile new">{request.to.name.slice(0, 1).toUpperCase()}</span>
+      {#if to}<span class="tile new logo"><GroupTile group={to} size={38} /></span>{:else}<span class="tile new">{request.to.name.slice(0, 1).toUpperCase()}</span>{/if}
       <span class="label"><b>{request.to.name}</b><span>{t('shell.pilotStartNew')}</span></span>
     </div>
   </div>
@@ -145,6 +153,11 @@
     color: var(--project);
     font-size: 16px;
     font-weight: 700;
+  }
+
+  .tile.logo {
+    background: none;
+    box-shadow: none;
   }
 
   .tile.new {

@@ -21,7 +21,7 @@ export const message = async (text: string, options?: Options | string) => {
   await show(text, options, false)
 }
 
-type Place = { name: string; color: string }
+type Place = { name: string; color: string; path?: string }
 
 export type StartRequest = {
   caller: string
