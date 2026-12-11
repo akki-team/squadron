@@ -12,7 +12,7 @@
   import { brand, named } from './extension-pages.svelte'
   import ExtensionLogo from './ExtensionLogo.svelte'
   import { fill, type Chip, type Draft, type DraftStatus, type Label } from './newAgentDraft'
-  import { agentTypes, catalogs, models, type Definition } from './catalogs.svelte'
+  import { agentTypes, catalogs, models, newest, type Definition } from './catalogs.svelte'
   import { families, find as findCommand, options as argumentsOf } from './commands'
   import Trans from './Trans.svelte'
   import Icon from './Icon.svelte'
@@ -263,7 +263,7 @@
   )
   const commands = $derived(
     catalogs[project.path]?.commands.filter((c) => !c.builtin) ??
-      (Object.values(catalogs).at(-1)?.commands ?? skills.map((name) => ({ name, description: '' }))).filter((c) =>
+      (newest()[0]?.commands ?? skills.map((name) => ({ name, description: '' }))).filter((c) =>
         skills.some((s) => s === c.name || s.endsWith(`:${c.name}`)),
       ),
   )
