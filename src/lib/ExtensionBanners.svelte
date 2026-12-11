@@ -90,7 +90,7 @@
 
 {#snippet more(b: Banner)}
   <button class="ib more" class:open={menu === b.extension} title={t('extensions.bannerMore')} aria-label={t('extensions.bannerMore')} aria-expanded={menu === b.extension} onclick={() => (menu = menu === b.extension ? null : b.extension)}>
-    <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></svg>
+    <Icon name="more" />
   </button>
 {/snippet}
 
@@ -99,7 +99,7 @@
     <button class="closetxt" onclick={() => closeBanner(b)}>{say(b.close, locale())}</button>
   {:else}
     <button class="ib" title={t('extensions.bannerClose')} aria-label={t('extensions.bannerClose')} onclick={() => closeBanner(b)}>
-      <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      <Icon name="close" />
     </button>
   {/if}
 {/snippet}
@@ -324,7 +324,7 @@
     color: var(--text-dim);
   }
 
-  .ib svg {
+  .ib :global(svg.icon) {
     fill: none;
     stroke: currentColor;
     stroke-width: 2;

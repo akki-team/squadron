@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte'
   import { ABILITY_ORDER, abilities, namespace, type Ability } from './agenttools'
   import { agentTypes, definition, type Definition } from './catalogs.svelte'
   import { t } from './i18n/index.svelte'
@@ -73,7 +74,7 @@
     >
     <span id="agent-type" class="option-key">{t('persona.field')}</span>
     <span class="option-value" class:persona={!!agent}>{agent ?? t('persona.noneShort')}</span>
-    <svg class="option-updown" width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 9l4-4 4 4M16 15l-4 4-4-4" /></svg>
+    <Icon name="updown" class="option-updown" size={12} />
   </button>
   {#if agent && (selected?.description || can)}
     <div class="about">

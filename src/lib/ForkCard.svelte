@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte'
   import { workOf } from './artifacts.svelte'
   import { modelLabel } from './format'
   import { t } from './i18n/index.svelte'
@@ -23,9 +24,9 @@
   <div class="head">
     <span class="who" aria-hidden="true">
       {#if state === 'fin'}
-        <svg width="14" height="14" viewBox="0 0 24 24" style="stroke-width: 3"><path d="M5 12.5l4.5 4.5L19 7" /></svg>
+        <Icon name="check" style="stroke-width: 3" />
       {:else if state === 'err'}
-        <svg width="12" height="12" viewBox="0 0 24 24" style="stroke-width: 3"><path d="M5 5l14 14M19 5 5 19" /></svg>
+        <Icon name="close" size={12} style="stroke-width: 3" />
       {:else}
         <svg width="16" height="16" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2.2" /><circle cx="18" cy="17" r="2.2" /><path d="M6 7.5v3.5a4 4 0 0 0 4 4h5.5" /></svg>
       {/if}
@@ -126,7 +127,8 @@
     color: var(--tone);
   }
 
-  .who svg {
+  .who svg,
+  .who :global(svg.icon) {
     fill: none;
     stroke: currentColor;
     stroke-width: 2;

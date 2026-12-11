@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte'
   import { invoke } from '@tauri-apps/api/core'
   import { structuredPatch } from 'diff'
   import { allow, deny, toolLabel } from './agents.svelte'
@@ -88,9 +89,9 @@
   <div class="head">
     <span class="icon" aria-hidden="true">
       {#if bash}
-        <svg width="16" height="16" viewBox="0 0 24 24"><path d="M4 17l6-6-6-6M12 19h8" /></svg>
+        <Icon name="terminal" size={16} />
       {:else if edit}
-        <svg width="16" height="16" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>
+        <Icon name="rename" size={16} />
       {:else}
         <svg width="16" height="16" viewBox="0 0 24 24"><path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4" /></svg>
       {/if}

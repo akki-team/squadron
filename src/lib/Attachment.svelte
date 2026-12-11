@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import Icon from './Icon.svelte'
   import { invoke } from '@tauri-apps/api/core'
 
   const previews = new Map<string, Promise<string>>()
@@ -109,11 +110,11 @@
   </button>
   {#if look === 'card' && !src}
     <button type="button" class="btn btn-primary" onclick={open}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M8 7h9v9" /></svg>
+      <Icon name="open" />
       {t('common.open')}
     </button>
     <button type="button" class="btn btn-ghost" title={t('agent.showInFolder', { name })} onclick={reveal}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
+      <Icon name="folder" />
       {t('agent.folder')}
     </button>
   {/if}
@@ -148,7 +149,8 @@
     color: var(--text-strong);
   }
 
-  .open svg {
+  .open svg,
+  .open :global(svg.icon) {
     flex: none;
     fill: none;
     stroke: currentColor;
@@ -250,7 +252,7 @@
     font-size: 12.5px;
   }
 
-  .framed .btn svg {
+  .framed .btn :global(svg.icon) {
     width: 12px;
     height: 12px;
     fill: none;
@@ -272,7 +274,8 @@
     color: var(--kind);
   }
 
-  .tile svg {
+  .tile svg,
+  .tile :global(svg.icon) {
     width: 16px;
     height: 16px;
     fill: none;

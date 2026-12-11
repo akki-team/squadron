@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte'
   import { untrack } from 'svelte'
   import { invoke } from '@tauri-apps/api/core'
   import { COLUMNS, type Card, type Column } from './board'
@@ -148,7 +149,7 @@
                 {/each}
               </div>
               <label class="field search">
-                <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
+                <Icon name="search" />
                 <input bind:value={query} placeholder={t('board.subtasksSearch')} aria-label={t('board.subtasksSearch')} />
               </label>
             </div>
@@ -511,7 +512,7 @@
     padding: 0 10px;
   }
 
-  .search svg {
+  .search :global(svg.icon) {
     flex: none;
     fill: none;
     stroke: currentColor;

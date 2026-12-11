@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte'
   import { untrack, type Snippet } from 'svelte'
   import { AUTO } from './autoLaunch'
   import { models } from './catalogs.svelte'
@@ -56,7 +57,7 @@
       openKey = openKey === key ? null : key
     }}>
       <dt>{label}</dt>
-      <dd>{#if selected === AUTO}<span class="spark" aria-hidden="true">✦</span>{/if}{value}<svg class="chev" width="10" height="10" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg></dd>
+      <dd>{#if selected === AUTO}<span class="spark" aria-hidden="true">✦</span>{/if}{value}<Icon name="chevron-up" class="chev" size={10} /></dd>
     </button>
     {#if openKey === key}
       <div class="option-menu" role="listbox" aria-label={label} style:position="fixed" style:left="{anchor.left}px" style:right="auto" style:bottom="{anchor.bottom}px">
@@ -107,7 +108,7 @@
         selected={options.advisor ?? ''}
         onpick={(v) => (options.advisor = v || undefined)}
       >
-        {#snippet icon()}<svg width="14" height="14" viewBox="0 0 24 24"><path d="M12 3l2.4 5.6L20 11l-5.6 2.4L12 19l-2.4-5.6L4 11l5.6-2.4z" /></svg>{/snippet}
+        {#snippet icon()}<Icon name="sparkle" />{/snippet}
       </OptionRow>
       <OptionRow label={t('settings.permissionMode')} value={t(TITLES[options.mode])} tone="tone-{options.mode}" choices={modeChoices} selected={options.mode} onpick={(v) => (options.mode = v as Options['mode'])}>
         {#snippet icon()}<svg width="14" height="14" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z" /></svg>{/snippet}
@@ -157,7 +158,7 @@
     color: var(--background);
   }
 
-  .chev {
+  dd :global(.chev) {
     fill: none;
     stroke: currentColor;
     stroke-width: 2;
@@ -167,8 +168,8 @@
     opacity: 0;
   }
 
-  .field-trigger:hover .chev,
-  .pick.open .chev {
+  .field-trigger:hover :global(.chev),
+  .pick.open :global(.chev) {
     opacity: 1;
   }
 
@@ -213,7 +214,8 @@
     gap: 7px;
   }
 
-  .launch svg {
+  .launch svg,
+  .launch :global(svg.icon) {
     fill: none;
     stroke: currentColor;
     stroke-width: 1.8;

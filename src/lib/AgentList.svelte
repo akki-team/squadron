@@ -339,7 +339,7 @@
     {:else}
       {#if agent.unread}<span class="unread" role="img" aria-label={t('shell.unread')} title={t('shell.unread')}></span>{/if}
       <span class="name">{agent.name}</span>
-      {#if agent.pinned}<svg class="pinned" width="11" height="11" viewBox="0 0 24 24" role="img" aria-label={t('shell.pinned')}><path d="M9 4h6l-1 6 4 4H6l4-4zM12 14v6" /></svg>{/if}
+      {#if agent.pinned}<Icon name="pin" size={11} role="img" aria-label={t('shell.pinned')} style="color: var(--project, currentColor)" />{/if}
       {#if agent.review}{@const verdict = verdictOf(agent)}{#if verdict}<span class="verdict {verdict[0]}">{verdict[1]}</span>{/if}{/if}
     {/if}
   </span>
@@ -462,7 +462,7 @@
       <strong title={project.name}>{project.name}</strong>
       {#if !project.trusted}<RestrictedChip path={project.path} />{/if}
       <button class="fold bar-pin" aria-pressed={docked} aria-label={t(docked ? 'shell.unpinBar' : 'shell.pinBar')} title={t(docked ? 'shell.unpinBar' : 'shell.pinBar')} onclick={pinBar}>
-        <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 6 4 4H6l4-4zM12 14v6" /></svg>
+        <Icon name="pin" />
       </button>
     </div>
     <div class="under">
@@ -508,7 +508,7 @@
         {/if}
       </span>
       <button class="fold" aria-label={t('shell.archivedAgents')} title={t('shell.archivedAgentsOf', { name: project.name })} onclick={() => (showArchived = true)}>
-        <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v4H3zM5 8v12h14V8M10 12h4" /></svg>
+        <Icon name="archive" />
       </button>
       <button
         class="fold"
@@ -544,7 +544,7 @@
       <span class="line">
         <span class="name">{draft.trim() || t('common.newAgent')}</span>
         <button class="discard" aria-label={t('shell.discardDraft')} title={t('shell.discardDraft')} onclick={ondiscard}>
-          <svg width="10" height="10" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" /></svg>
+          <Icon name="close" size={10} />
         </button>
       </span>
       <span class="state">{t('shell.draftKept')}</span>
@@ -758,14 +758,6 @@
     color: var(--accent);
   }
 
-  .pinned {
-    flex: none;
-    fill: none;
-    stroke: var(--project, currentColor);
-    stroke-width: 2.2;
-    stroke-linejoin: round;
-  }
-
 
   .menu .danger {
     color: var(--err-text);
@@ -800,7 +792,7 @@
     margin-left: auto;
   }
 
-  .bar-pin svg {
+  .bar-pin :global(svg.icon) {
     fill: none;
     stroke: currentColor;
     stroke-width: 2;
@@ -987,7 +979,7 @@
     color: var(--text-2);
   }
 
-  .discard svg {
+  .discard :global(svg.icon) {
     fill: none;
     stroke: currentColor;
     stroke-width: 2.4;
@@ -1214,7 +1206,8 @@
     color: var(--text-strong);
   }
 
-  .fold svg {
+  .fold svg,
+  .fold :global(svg.icon) {
     fill: none;
     stroke: currentColor;
     stroke-width: 2;
@@ -1444,7 +1437,8 @@
     line-height: 1.5;
   }
 
-  .empty svg {
+  .empty svg,
+  .empty :global(svg.icon) {
     fill: none;
     stroke: var(--text-faint);
     stroke-width: 1.6;

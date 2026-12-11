@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte'
   import type { Card } from './board'
   import { t } from './i18n/index.svelte'
   import { codeOf, nameOf } from './taskref'
@@ -57,7 +58,7 @@
 
 <div class="picker">
   <div class="field box">
-    <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
+    <Icon name="search" />
     {#if chosen}
       <span class="chosen">
         {#if codeOf(chosen.title)}<span class="code">{codeOf(chosen.title)}</span>{/if}<span class="name">{nameOf(chosen.title)}</span>
@@ -119,7 +120,7 @@
     padding: 0 6px 0 12px;
   }
 
-  .box svg {
+  .box :global(svg.icon) {
     flex: none;
     fill: none;
     stroke: currentColor;

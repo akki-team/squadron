@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte'
   import Avatar from './Avatar.svelte'
   import type { Reviewer } from './pulls.svelte'
   import { t, type Key } from './i18n/index.svelte'
@@ -21,9 +22,9 @@
       {#if r.verdict !== 'waiting'}
         <span class="mark" aria-hidden="true">
           {#if r.verdict === 'approved'}
-            <svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+            <Icon name="check" />
           {:else if r.verdict === 'changes_requested'}
-            <svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" /></svg>
+            <Icon name="close" />
           {:else}
             <svg viewBox="0 0 24 24"><path d="M6 12h12" /></svg>
           {/if}
@@ -90,7 +91,8 @@
     background: var(--err);
   }
 
-  .mark svg {
+  .mark svg,
+  .mark :global(svg.icon) {
     width: 9px;
     height: 9px;
     fill: none;

@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import Icon from './Icon.svelte'
   import { invoke } from '@tauri-apps/api/core'
   import type { App } from './settings.svelte'
 
@@ -42,7 +43,7 @@
     <button class="btn btn-secondary main" class:alone={apps.length < 2} title={chosen.command} onclick={() => run(chosen)}>{t('shell.openIn', { name: chosen.name })}</button>
     {#if apps.length > 1}
       <button class="btn btn-secondary more" aria-label={t('shell.chooseApp')} aria-haspopup="menu" aria-expanded={menu} onclick={() => (menu = !menu)}>
-        <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+        <Icon name="chevron" size={12} />
       </button>
     {/if}
     {#if menu}
@@ -83,7 +84,7 @@
     border-radius: 0 4px 4px 0;
   }
 
-  .more svg {
+  .more :global(svg.icon) {
     fill: none;
     stroke: currentColor;
     stroke-width: 2;

@@ -222,9 +222,7 @@
       title={t('shell.agentsInError', { count: failed(project.path) })}>!</span
     >{/if}
   {#if !project.exists}
-    <svg class="warn" width="14" height="14" viewBox="0 0 24 24" role="img" aria-label={t('shell.folderNotFound')}
-      ><path d="M12 3l9 16H3zM12 10v4M12 17h.01" /></svg
-    >
+    <Icon name="warning" style="color: var(--err)" role="img" aria-label={t('shell.folderNotFound')} />
   {/if}
 {/snippet}
 
@@ -277,7 +275,7 @@
 {/snippet}
 
 {#snippet chevron()}
-  <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+  <Icon name="chevron" size={12} />
 {/snippet}
 
 {#snippet groupMenu(item: Extract<TabItem, { kind: 'group' }>)}
@@ -308,7 +306,7 @@
       <span class="rule" aria-hidden="true"></span>
     {/if}
     <label class="search">
-      <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
+      <Icon name="search" />
       <input bind:value={groupSearch} placeholder={t('shell.groupSearch', { name: g.name })} aria-label={t('shell.groupSearch', { name: g.name })} />
     </label>
     <div class="tree">
@@ -316,7 +314,7 @@
         {#if row.kind === 'group'}
           {@const sub = projects.groups.find((x) => x.id === row.id)}
           <button class="sub" style:padding-left="{10 + row.depth * 16}px" aria-expanded={!row.folded} onclick={() => (groupFolded[row.id] = !groupFolded[row.id])}>
-            <svg class="fold" class:folded={row.folded} width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+            <Icon name="chevron" class={['fold', {folded: row.folded}]} size={12} />
             {#if sub && (sub.image || sub.icon || sub.color)}<GroupTile group={sub} size={16} />{/if}
             <span class="grow">{row.name}</span>
             <span class="count">{members(row.id).length}</span>
@@ -345,7 +343,7 @@
 {/snippet}
 
 {#snippet pin()}
-  <svg class="pinned" width="11" height="11" viewBox="0 0 24 24" role="img" aria-label={t('shell.pinned')}><path d="M9 4h6l-1 6 4 4H6l4-4zM12 14v6" /></svg>
+  <Icon name="pin" size={11} role="img" aria-label={t('shell.pinned')} style="color: var(--project, currentColor); opacity: 0.9" />
 {/snippet}
 
 <header use:dragRegion bind:clientWidth={headerWidth} class:build-dev={import.meta.env.DEV}>
@@ -360,9 +358,7 @@
       >
         <SquadronLogo size={20} busy={update.checking} />
         {#if import.meta.env.DEV}<span class="dev" title={import.meta.env.VITE_SQUADRON_INSTANCE}>dev{#if import.meta.env.VITE_SQUADRON_INSTANCE} · {import.meta.env.VITE_SQUADRON_INSTANCE}{/if}</span>{/if}
-        <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"
-          ><path d="M6 9l6 6 6-6" /></svg
-        >
+        <Icon name="chevron" size={12} />
       </button>
       {#if menuOpen}
         <div class="menu" role="menu" aria-label={t('shell.squadronMenu')}>
@@ -439,7 +435,7 @@
             title={t('shell.removeFromTabBar')}
             onclick={(e) => (e.stopPropagation(), removeTab(project.path))}
             onkeydown={(e) => e.key === 'Enter' && (e.stopPropagation(), removeTab(project.path))}
-            ><svg width="8" height="8" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" /></svg></span
+            ><Icon name="close" size={8} /></span
           >
         </button>
         {:else}
@@ -478,16 +474,12 @@
           {/if}
           {#if hidden.some((p) => unread(p.path))}{@render finished(hidden.reduce((n, p) => n + unread(p.path), 0))}{/if}
           {#if hidden.some((p) => failed(p.path))}<span class="badge error" role="img" aria-label={t('shell.someAgentsInError')}>!</span>{/if}
-          <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"
-            ><path d="M6 9l6 6 6-6" /></svg
-          >
+          <Icon name="chevron" size={12} />
         </button>
         {#if moreOpen}
           <div class="menu right" role="menu" aria-label={t('shell.otherProjects')}>
             <label class="search">
-              <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"
-                ><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg
-              >
+              <Icon name="search" />
               <input bind:value={search} placeholder={t('shell.searchProject')} aria-label={t('shell.searchProject')} />
             </label>
             {#each found as project (project.path)}
@@ -498,7 +490,7 @@
                 </button>
                 {#if !project.pinned}
                   <button class="pin" aria-label={t('shell.pinNamed', { name: project.name })} title={t('shell.pinToTabBar')} onclick={() => editProject(project.path, { pinned: true })}>
-                    <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 6 4 4H6l4-4zM12 14v6" /></svg>
+                    <Icon name="pin" size={13} />
                   </button>
                 {/if}
               </span>
@@ -525,9 +517,7 @@
           aria-label={t('shell.pullsForYou', { count: pullTotal })}
           onclick={pullsButton}
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"
-            ><circle cx="6" cy="6" r="2" /><circle cx="6" cy="18" r="2" /><circle cx="18" cy="18" r="2" /><path d="M6 8v8M18 16V9a3 3 0 0 0-3-3h-4M13 3l-3 3 3 3" /></svg
-          >
+          <Icon name="pull" />
           <span class="prlabel">{t('shell.pullRequests')}</span>
           <span class="badge">{pullTotal}</span>
         </button>
@@ -538,7 +528,7 @@
               <button role="menuitem" style:--project={project.color} title={t('shell.pullsOfProject', { name: project.name })} onclick={() => openPulls(project.path)}>
                 <ProjectMark {project} size={16}><span class="dot" aria-hidden="true"></span></ProjectMark><span class="grow">{project.name}</span>
                 <span class="count">{t('shell.pullCount', { count })}</span>
-                <svg class="go" width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+                <Icon name="next" class="go" size={12} />
               </button>
             {/each}
           </div>
@@ -553,11 +543,11 @@
   {#if context && target}
     <div class="menu context" role="menu" aria-label={t('shell.actionsOf', { name: target.name })} data-menu use:inView={context}>
       <button role="menuitem" onclick={() => (editProject(target.path, { pinned: !target.pinned }), (context = null))}>
-        <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 6 4 4H6l4-4zM12 14v6" /></svg>
+        <Icon name="pin" />
         {target.pinned ? t('shell.unpinFromTabBar') : t('shell.pinToTabBar')}
       </button>
       <button role="menuitem" onclick={() => (closed ? editProject(target.path, { tab_closed_at: 0 }) : removeTab(target.path), (context = null))}>
-        <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" /></svg>
+        <Icon name="close" />
         {closed ? t('shell.showInTabBar') : t('shell.removeFromTabBar')}
       </button>
       <button role="menuitem" onclick={() => ((ui.settingsProject = target.path), (context = null), (ui.settings = 'projects'))}>{t('shell.projectSettings')}</button>
@@ -664,11 +654,11 @@
     color: var(--text-dim);
   }
 
-  .menu .go {
+  .menu :global(.go) {
     color: var(--text-faint);
   }
 
-  .menu button:hover .go {
+  .menu button:hover :global(.go) {
     color: var(--text-strong);
   }
 
@@ -687,7 +677,8 @@
     color: var(--text-strong);
   }
 
-  .brand svg {
+  .brand svg,
+  .brand :global(svg.icon) {
     color: var(--text-dim);
   }
 
@@ -718,21 +709,13 @@
       0 14px 36px rgba(0, 0, 0, 0.5);
   }
 
-  .pinned {
-    flex: none;
-    fill: none;
-    stroke: var(--project, currentColor);
-    stroke-width: 2.2;
-    stroke-linejoin: round;
-    opacity: 0.9;
-  }
-
   .menu.context {
     position: fixed;
     width: 220px;
   }
 
-  .menu.context svg {
+  .menu.context svg,
+  .menu.context :global(svg.icon) {
     fill: none;
     stroke: currentColor;
     stroke-width: 2;
@@ -900,7 +883,8 @@
     color: var(--text-dim);
   }
 
-  .close svg {
+  .close svg,
+  .close :global(svg.icon) {
     fill: none;
     stroke: currentColor;
     stroke-width: 2.4;
@@ -1159,13 +1143,13 @@
     font-weight: 600;
   }
 
-  .fold {
+  .sub :global(.fold) {
     flex: none;
     color: var(--text-dim);
     transition: transform 0.15s;
   }
 
-  .fold.folded {
+  .sub :global(.fold.folded) {
     transform: rotate(-90deg);
   }
 
@@ -1213,7 +1197,8 @@
     color: var(--text-strong);
   }
 
-  .pin svg {
+  .pin svg,
+  .pin :global(svg.icon) {
     fill: none;
     stroke: currentColor;
     stroke-width: 2;
@@ -1227,7 +1212,8 @@
     color: var(--accent-soft);
   }
 
-  .badge.pulls svg {
+  .badge.pulls svg,
+  .badge.pulls :global(svg.icon) {
     fill: none;
     stroke: currentColor;
     stroke-width: 2.4;
@@ -1240,7 +1226,8 @@
     color: var(--ok);
   }
 
-  .badge.done svg {
+  .badge.done svg,
+  .badge.done :global(svg.icon) {
     fill: none;
     stroke: currentColor;
     stroke-width: 3;
@@ -1257,10 +1244,6 @@
 
   .menu .badge {
     margin-right: 0;
-  }
-
-  .warn {
-    color: var(--err);
   }
 
   .more {

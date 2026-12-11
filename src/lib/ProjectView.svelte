@@ -161,7 +161,7 @@
       <section class="missing" role="alert" aria-labelledby="missing">
         <div class="title">
           <span class="icon" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24"><path d="M12 3l9 16H3zM12 10v4M12 17h.01" /></svg>
+            <Icon name="warning" size={16} />
           </span>
           <h1 id="missing">{t('shell.folderMissing', { name: project.name })}</h1>
         </div>
@@ -216,7 +216,7 @@
         <div class="center">
           <div class="box">
             <span class="plus" aria-hidden="true">
-              <svg width="24" height="24" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
+              <Icon name="plus" size={24} />
             </span>
             <h1>{t('shell.startFirstAgent', { name: project.name })}</h1>
             <p>{t('shell.startFirstAgentText')}</p>
@@ -480,15 +480,7 @@
     box-shadow: inset 0 0 0 1px rgba(224, 138, 91, 0.5);
   }
 
-  svg {
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-
-  .plus svg {
+  .plus :global(svg.icon) {
     stroke: var(--accent-soft);
   }
 

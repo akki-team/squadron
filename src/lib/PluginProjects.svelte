@@ -96,7 +96,7 @@
   {@const above = inherited(row.id)}
   <div class={depth < 0 ? 'bh' : 'row g'} style:--depth={Math.max(depth, 0)}>
     <button class="fold" aria-expanded={!row.folded} onclick={() => (folded[row.id] = !row.folded)}>
-      <svg class="chev" class:open={!row.folded} width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+      <Icon name="next" class={['chev', {open: !row.folded}]} size={12} />
       <span class="nm">{row.name}</span>
       <span class="n">{n ? `${n}/${paths.length}` : paths.length}</span>
     </button>
@@ -142,7 +142,7 @@
       </div>
     {/if}
     <label class="search">
-      <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+      <Icon name="search" />
       <input placeholder={t('plugins.filterProjects', { count: all.length })} aria-label={t('plugins.filterProjectsLabel')} spellcheck="false" bind:value={query} />
     </label>
     <div class="tree">
@@ -191,15 +191,6 @@
     margin: 0 0 2px;
     color: var(--text-dim);
     font-size: 13px;
-  }
-
-  svg {
-    flex: none;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
   }
 
   .note {
@@ -403,12 +394,12 @@
     color: var(--text-faint);
   }
 
-  .chev {
+  .fold :global(.chev) {
     color: var(--text-faint);
     transition: transform 0.12s;
   }
 
-  .chev.open {
+  .fold :global(.chev.open) {
     transform: rotate(90deg);
   }
 

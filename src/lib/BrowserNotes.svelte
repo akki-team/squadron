@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import Icon from './Icon.svelte'
   export type Picked = { ref: string; selector: string; role: string; name: string; html: string; rect: [number, number, number, number] }
   export type Note = { path: [number, number][]; picked?: Picked | null; comment: string }
 </script>
@@ -211,7 +212,7 @@
   <div class="tab">
     {#if notes.length}<span class="count">{notes.length}</span>{/if}
     <button class="icon" aria-label={t('browser.openNotes')} title={t('browser.openNotes')} onclick={() => (folded = false)}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+      <Icon name="prev" />
     </button>
   </div>
 {:else}
@@ -221,7 +222,7 @@
       <strong>{t('browser.notesTitle')}</strong>
       <span class="total">{notes.length || ''}</span>
       <button class="icon" aria-label={t('browser.foldNotes')} title={t('browser.foldNotes')} onclick={fold}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+        <Icon name="next" />
       </button>
       <button class="icon" aria-label={t('browser.closeNotes')} title={t('browser.closeNotes')} onclick={onclose}>×</button>
     </div>
@@ -374,7 +375,7 @@
     color: var(--text-strong);
   }
 
-  .icon svg {
+  .icon :global(svg.icon) {
     width: 14px;
     height: 14px;
     fill: none;

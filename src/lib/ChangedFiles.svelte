@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import Icon from './Icon.svelte'
   export type Person = { name: string; avatar: string }
   export type Note = { key: string; line: number; removed: boolean; mine: boolean; author: Person; others: Person[]; text: string; current: boolean }
   export type TreeFile = { path: string; add: number; del: number; other?: boolean; notes?: Note[]; viewed?: boolean }
@@ -85,7 +86,7 @@
   {#each node.dirs as dir (dir.path)}
     {@const open = !closed.includes(dir.path) || !!filter.trim()}
     <button class="dir" style:--depth={depth} aria-expanded={open} title={dir.path} onclick={() => toggle(dir.path)}>
-      <svg class="chevron" width="10" height="10" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+      <Icon name="next" class="chevron" size={10} />
       <span class="name">{dir.name}</span>
     </button>
     {#if open}{@render branch(dir, depth + 1)}{/if}
@@ -94,7 +95,7 @@
     <button class="file" class:other={file.other} class:viewed={file.viewed} style:--depth={depth} aria-current={file.path === selected ? 'true' : undefined} title={file.path} onclick={() => onpick(file.path)}>
       <span class="name">{label(file.path)}</span>
       {#if file.viewed}
-        <svg class="seen" width="11" height="11" viewBox="0 0 24 24" aria-label={t('review.viewed')}><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+        <Icon name="check" class="seen" size={11} aria-label={t('review.viewed')} />
       {/if}
       <span class="add">+{file.add}</span>{#if file.del}<span class="del">−{file.del}</span>{/if}
     </button>
@@ -108,7 +109,7 @@
                 {#if me}
                   <span class="self"><Avatar name={me.name} src={me.avatar} size={16} /></span>
                 {:else}
-                  <span class="me" aria-hidden="true"><svg width="9" height="9" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" /></svg></span>
+                  <span class="me" aria-hidden="true"><Icon name="comment" size={9} /></span>
                 {/if}
                 <strong>{t('common.you')}</strong>
               {:else}
@@ -182,7 +183,7 @@
     color: var(--text-muted);
   }
 
-  .chevron {
+  .dir :global(.chevron) {
     flex: none;
     fill: none;
     stroke: currentColor;
@@ -190,7 +191,7 @@
     transition: transform 0.12s;
   }
 
-  .dir[aria-expanded='true'] .chevron {
+  .dir[aria-expanded='true'] :global(.chevron) {
     transform: rotate(90deg);
   }
 
@@ -211,7 +212,7 @@
     color: var(--text-faint);
   }
 
-  .seen {
+  .file :global(.seen) {
     flex: none;
     fill: none;
     stroke: var(--ok);
@@ -336,7 +337,7 @@
     color: var(--accent-ink);
   }
 
-  .me svg {
+  .me :global(svg.icon) {
     fill: currentColor;
   }
 
@@ -383,7 +384,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .chevron,
+    .dir :global(.chevron),
     .bar span {
       transition: none;
     }

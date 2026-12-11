@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte'
   import { SETTLE_MS } from './asking.svelte'
   import { asked, reply } from './askpass.svelte'
   import { find } from './agents.svelte'
@@ -32,7 +33,7 @@
     <form method="dialog" onsubmit={(e) => (e.preventDefault(), answer(true))}>
       <div class="head">
         <span class="icon" aria-hidden="true">
-          <svg width="16" height="16" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2" /><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3" /></svg>
+          <Icon name="lock" size={16} />
         </span>
         <div>
           <h1 id="askpass-title">{t('shell.questionAsked')}</h1>
@@ -86,7 +87,7 @@
     color: var(--accent);
   }
 
-  .icon svg {
+  .icon :global(svg.icon) {
     fill: none;
     stroke: currentColor;
     stroke-width: 1.8;

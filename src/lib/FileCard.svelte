@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import Icon from './Icon.svelte'
   export const TONES = { sheet: '#4cbf85', pdf: '#e5655a', doc: '#6ea8f0', archive: '#e0b65b', code: '#b79cf0', file: 'var(--text-dim)' }
 </script>
 
@@ -98,19 +99,19 @@
   <div class="actions">
     <button type="button" class="btn btn-primary" onclick={() => (root ? revealFile(project, path) : launch())}>
       {root ? t('conversation.goToFile') : t('common.open')}
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M8 7h9v9" /></svg>
+      <Icon name="open" />
     </button>
     <button type="button" class="btn btn-ghost" aria-expanded={open} onclick={toggle}>
       {open ? t('conversation.hideContent') : t('conversation.showContent')}
-      <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+      <Icon name="chevron" class="chevron" />
     </button>
     <button type="button" class="btn btn-ghost folder" title={t('conversation.showInFolder')} aria-label={t('conversation.showInFolder')} onclick={locate}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
+      <Icon name="folder" />
       <span class="label">{t('conversation.showInFolder')}</span>
     </button>
     <button type="button" class="btn btn-ghost float" title={t('conversation.openInWindow')} aria-label={t('conversation.openInWindow')} onclick={float}>
       <span class="label">{t('conversation.openInWindow')}</span>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="14" height="14" rx="2" /><path d="M10 3h11v11" /></svg>
+      <Icon name="window" />
     </button>
   </div>
   {#if failed}
@@ -176,7 +177,8 @@
     color: var(--kind);
   }
 
-  .tile svg {
+  .tile svg,
+  .tile :global(svg.icon) {
     width: 16px;
     height: 16px;
     fill: none;
@@ -224,7 +226,7 @@
     font-size: 12.5px;
   }
 
-  .btn svg {
+  .btn :global(svg.icon) {
     width: 12px;
     height: 12px;
     fill: none;
@@ -256,7 +258,7 @@
     color: var(--text-strong);
   }
 
-  .btn[aria-expanded='true'] .chevron {
+  .btn[aria-expanded='true'] :global(.chevron) {
     transform: rotate(180deg);
   }
 

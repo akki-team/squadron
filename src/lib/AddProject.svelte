@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte'
   import { open } from '@tauri-apps/plugin-dialog'
   import { untrack } from 'svelte'
   import Dialog from './Dialog.svelte'
@@ -110,7 +111,7 @@
             </span>
           {:else if info?.git}
             <span class="good">
-              <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6" /></svg>
+              <Icon name="check" />
               {#if info.branch}<Trans k="board.gitFoundBranch">{#snippet branch()}<code>{info?.branch}</code>{/snippet}</Trans>{:else}{t('board.gitFound')}{/if}
             </span>
           {:else if info}

@@ -445,7 +445,7 @@ import { fences } from './codepaste'
     {/each}
   {:else if entry.kind === 'turn'}
     <span class="turn">
-      <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6" /></svg>
+      <Icon name="check" size={12} />
       {t('conversation.turnDone', { index: entry.index, input: tokens(entry.input), output: tokens(entry.output), duration: duration(entry.ms) })}
       {#if entry.advised}<span class="advised">· {t('conversation.turnAdvised', { count: entry.advised.calls, input: tokens(entry.advised.input), output: tokens(entry.advised.output) })}</span>{/if}
     </span>
@@ -514,9 +514,7 @@ import { fences } from './codepaste'
     <ErrorCard {agent} {entry} />
   {:else if entry.kind === 'decision'}
     <div class="decision {entry.tone}">
-      <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
-        {#if entry.tone === 'ok'}<path d="M4 12l5 5L20 6" />{:else}<path d="M6 6l12 12M18 6L6 18" />{/if}
-      </svg>
+      <Icon name={entry.tone === 'ok' ? 'check' : 'close'} />
       <strong>{entry.title}</strong>
       <span class="detail"><Marked text={entry.detail} /></span>
       {#if entry.questions?.length}
@@ -570,9 +568,7 @@ import { fences } from './codepaste'
 
 {#if working}
   <span class="turn live">
-    <svg class="spin" width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"
-      ><circle cx="12" cy="12" r="9" stroke-dasharray="40 20" /></svg
-    >
+    <Icon name="spinner" size={12} />
     {t('conversation.turnLive', { input: tokens(agent.live.input), output: tokens(agent.live.outputDone + agent.live.output), duration: duration(Math.max(0, clock.now - agent.live.started)) })}
   </span>
 {/if}
@@ -1056,7 +1052,7 @@ import { fences } from './codepaste'
     stroke-linejoin: round;
   }
 
-  .turn svg {
+  .turn :global(svg.icon) {
     color: var(--done);
   }
 
@@ -1064,12 +1060,8 @@ import { fences } from './codepaste'
     color: var(--advisor);
   }
 
-  .live svg {
+  .live :global(svg.icon) {
     color: var(--ok);
-  }
-
-  .spin {
-    animation: spin 1.4s linear infinite;
   }
 
   .interrupted {
@@ -1083,7 +1075,8 @@ import { fences } from './codepaste'
     font-size: 12.5px;
   }
 
-  .interrupted svg {
+  .interrupted svg,
+  .interrupted :global(svg.icon) {
     fill: var(--text-2);
     stroke: none;
   }
@@ -1107,7 +1100,7 @@ import { fences } from './codepaste'
     font-size: 12.5px;
   }
 
-  .decision svg {
+  .decision :global(svg.icon) {
     color: var(--ok);
     stroke-width: 2.6;
   }
@@ -1123,7 +1116,7 @@ import { fences } from './codepaste'
     box-shadow: inset 0 0 0 1px #4a2e29;
   }
 
-  .decision.bad svg,
+  .decision.bad :global(svg.icon),
   .decision.bad strong {
     color: var(--err-text);
   }

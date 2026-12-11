@@ -34,7 +34,7 @@
 <section class="card" aria-label={changed ? t('trust.changedTitle', { project: name }) : t('trust.title', { project: name })}>
   <div class="head">
     <span class="icon" aria-hidden="true">
-      <svg width="16" height="16" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" /></svg>
+      <Icon name="restricted" size={16} />
     </span>
     <span class="what">
       <strong>{changed ? t('trust.changedTitle', { project: name }) : t('trust.title', { project: name })}</strong>
@@ -97,13 +97,6 @@
     border-radius: 6px;
     background: var(--accent);
     color: var(--accent-ink);
-  }
-
-  svg {
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2.2;
-    stroke-linejoin: round;
   }
 
   .what {

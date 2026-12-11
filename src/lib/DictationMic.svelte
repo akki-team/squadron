@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte'
   import { ui } from './actions.svelte'
   import { dictation, setDictation } from './dictation.svelte'
   import { t } from './i18n/index.svelte'
@@ -33,7 +34,7 @@
     {#if dictation.phase === 'busy'}
       <span class="wheel"></span>
     {:else}
-      <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
+      <Icon name="mic" size={15} />
     {/if}
   </button>
   {#if open}
@@ -55,7 +56,7 @@
     position: relative;
   }
 
-  .mic svg {
+  .mic :global(svg.icon) {
     fill: none;
     stroke: currentColor;
     stroke-width: 2;

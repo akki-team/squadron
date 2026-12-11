@@ -10,6 +10,15 @@ const sources = readdirSync('src/lib', { recursive: true, encoding: 'utf8' })
 const root = css.slice(css.indexOf(':root'), css.indexOf('\n}', css.indexOf(':root')))
 const tokens = new Set(root.match(/--[a-z0-9-]+(?=:)/g))
 const values = new Set(root.match(/#[0-9a-f]{3,6}\b/gi)?.map((h) => h.toLowerCase()))
+const glyphs = new Map<string, Set<string>>()
+const mark = (glyph: string, file: string) => glyphs.set(glyph, (glyphs.get(glyph) ?? new Set()).add(file))
+for (const [file, text] of sources.filter(([f]) => f.endsWith('.svelte')))
+  for (const [, inner] of text.matchAll(/<svg\b[^>]*>([\s\S]*?)<\/svg\s*>/g)) {
+    const drawing = inner.replace(/\s+/g, ' ').replace(/>\s*</g, '><').trim()
+    if (drawing && !drawing.includes('{')) mark(drawing, file)
+    for (const [, d] of inner.matchAll(/\sd="([^"{]+)"/g)) mark(d.trim(), file)
+  }
+const shared = [...glyphs].filter(([, files]) => files.size > 1)
 const hex = /#(?:[0-9a-f]{6}|[0-9a-f]{3})\b/gi
 
 describe('DESIGN.md', () => {
@@ -27,5 +36,9 @@ describe('DESIGN.md', () => {
       (text.match(hex) ?? []).map((h) => h.toLowerCase()).filter((h) => !values.has(h) && !known.includes(h)).map((h) => `${file} ${h}`),
     )
     expect(stray).toEqual([])
+  })
+
+  it('draws each glyph in one component only', () => {
+    expect(shared.map(([d, files]) => `${d} in ${[...files].join(', ')}`)).toEqual([])
   })
 })

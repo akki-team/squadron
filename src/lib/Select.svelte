@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import Icon from './Icon.svelte'
   export type Option = { value: string; label: string; detail?: string; disabled?: boolean }
 </script>
 
@@ -76,7 +77,7 @@
     onkeydown={keys}
   >
     <span class="text">{current?.label ?? value}</span>
-    <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+    <Icon name="chevron" size={12} />
   </button>
   {#if open}
     <div class="list" id="{id}-list" role="listbox" aria-label={label} bind:this={list}>
@@ -94,7 +95,7 @@
           onmousedown={(e) => e.preventDefault()}
           onclick={() => pick(option)}
         >
-          <span class="name">{option.label}{#if option.value === value}<svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>{/if}</span>
+          <span class="name">{option.label}{#if option.value === value}<Icon name="check" size={12} />{/if}</span>
           {#if option.detail}<span class="detail">{option.detail}</span>{/if}
         </button>
       {/each}
@@ -155,16 +156,7 @@
     white-space: nowrap;
   }
 
-  svg {
-    flex: none;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-
-  .trigger svg {
+  .trigger :global(svg.icon) {
     opacity: 0.7;
   }
 

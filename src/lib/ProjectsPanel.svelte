@@ -375,7 +375,7 @@
 {/snippet}
 
 {#snippet chevron(open: boolean)}
-  <svg class="chev" class:open width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+  <Icon name="next" class={['chev', {open}]} size={12} />
 {/snippet}
 
 {#snippet renaming(row: GroupRow)}
@@ -423,7 +423,7 @@
           {@render tail(row.folded || searching ? sum : { working: sum.working, waiting: 0, failed: 0 })}
         </button>
         <button class="more" aria-haspopup="menu" aria-expanded={menu?.row?.kind === 'group' && menu.row.id === row.id} aria-label={t('shell.actionsOf', { name: row.name })} title={t('shell.actionsOf', { name: row.name })} onclick={(e) => more(e, row)}>
-          <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></svg>
+          <Icon name="more" />
         </button>
       </div>
     {/if}
@@ -450,7 +450,7 @@
       <ProjectMark project={row.project}><span class="dot" aria-hidden="true"></span></ProjectMark>
       <span class="nm">{row.project.name}</span>
       {#if row.project.pinned}
-        <svg class="pinned" width="11" height="11" viewBox="0 0 24 24" role="img" aria-label={t('shell.pinned')}><path d="M9 4h6l-1 6 4 4H6l4-4zM12 14v6" /></svg>
+        <Icon name="pin" size={11} role="img" aria-label={t('shell.pinned')} style="color: var(--project, currentColor); opacity: 0.9" />
       {/if}
       {#if !row.project.trusted}<span class="restricted" role="img" aria-label={t('trust.restrictedTip')} title={t('trust.restrictedTip')}><Icon name="restricted" size={12} /></span>{/if}
       {@render tail(stat(row.project.path))}
@@ -484,7 +484,7 @@
   </div>
 
   <label class="search">
-    <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
+    <Icon name="search" />
     <input bind:value={query} placeholder={t('shell.searchProject')} aria-label={t('shell.searchProject')} spellcheck="false" onkeydown={field} />
     <kbd>{hint('projects')}</kbd>
   </label>
@@ -520,7 +520,7 @@
                 {@render tail(inside(head.id))}
               </button>
               <button class="more" aria-haspopup="menu" aria-expanded={menu?.row?.kind === 'group' && menu.row.id === head.id} aria-label={t('shell.actionsOf', { name: head.name })} title={t('shell.actionsOf', { name: head.name })} onclick={(e) => more(e, head)}>
-                <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></svg>
+                <Icon name="more" />
               </button>
             </div>
           {/if}
@@ -543,7 +543,7 @@
 
   <div class="adds">
     <button class="add" onclick={() => ((ui.projects = false), (ui.adding = ''))}>
-      <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+      <Icon name="plus" />
       {t('shell.addProject')}
     </button>
     <button class="add" onclick={() => create('')}>
@@ -560,7 +560,7 @@
     <span class="card back"></span>
     <span class="card">
       {#if drag.group}
-        <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
+        <Icon name="folder" />
       {:else}
         <span class="dot"></span>
       {/if}
@@ -578,11 +578,11 @@
   <div class="menu" class:wide={row?.kind === 'group'} role="menu" style:left="{menu.x}px" style:top="{menu.y}px">
     {#if row?.kind === 'project'}
       <button role="menuitem" onclick={() => pin(paths)}>
-        <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 6 4 4H6l4-4zM12 14v6" /></svg>
+        <Icon name="pin" />
         {row.project.pinned ? t('shell.unpinFromTabBar') : t('shell.pinToTabBar')}
       </button>
       <button role="menuitem" onclick={() => hide(paths)}>
-        <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" /></svg>
+        <Icon name="close" />
         {closed(row.project) ? t('shell.showInTabBar') : t('shell.removeFromTabBar')}
       </button>
       <span class="rule" aria-hidden="true"></span>
@@ -592,7 +592,7 @@
       {/if}
       {#each flat.filter((g) => !paths.every((p) => projects.list.find((x) => x.path === p)?.group === g.id)) as group (group.id)}
         <button role="menuitem" style:padding-left="{10 + group.depth * 14}px" onclick={() => relocate(paths, group.id)}>
-          <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
+          <Icon name="folder" />
           {group.name}
         </button>
       {/each}
@@ -603,11 +603,11 @@
       {/if}
     {:else if row}
       <button role="menuitem" onclick={() => create(row.id)}>
-        <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+        <Icon name="plus" />
         {t('shell.groupNewIn')}
       </button>
       <button role="menuitem" onclick={() => rename(row.id, row.name)}>
-        <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" /></svg>
+        <Icon name="rename" />
         {t('shell.groupRename')}
       </button>
       {@const group = projects.groups.find((g) => g.id === row.id)}
@@ -626,12 +626,12 @@
       </label>
       <span class="rule" aria-hidden="true"></span>
       <button role="menuitem" disabled={!group || kin[0] === group} onclick={() => step(row.id, -1)}>
-        <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" /></svg>
+        <Icon name="arrow-up" />
         {t('shell.groupMoveUp')}
         <kbd class="key">Alt ↑</kbd>
       </button>
       <button role="menuitem" disabled={!group || kin[kin.length - 1] === group} onclick={() => step(row.id, 1)}>
-        <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6" /></svg>
+        <Icon name="arrow-down" />
         {t('shell.groupMoveDown')}
         <kbd class="key">Alt ↓</kbd>
       </button>
@@ -647,7 +647,7 @@
           menu = null
           act(() => removeGroup(id))
         }}>
-        <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+        <Icon name="trash" />
         {t('shell.groupDelete')}
       </button>
     {:else}
@@ -951,14 +951,14 @@
     flex: 0 1 auto;
   }
 
-  .chev {
+  .panel :global(.chev) {
     width: 12px;
     height: 12px;
     color: var(--text-faint);
     transition: transform 0.12s;
   }
 
-  .chev.open {
+  .panel :global(.chev.open) {
     transform: rotate(90deg);
   }
 
@@ -1052,11 +1052,6 @@
     height: 9px;
     border-radius: 2px;
     background: var(--project, var(--text-faint));
-  }
-
-  .pinned {
-    stroke: var(--project, currentColor);
-    opacity: 0.9;
   }
 
   .tail {
@@ -1220,7 +1215,8 @@
     color: var(--text-strong);
   }
 
-  .menu svg {
+  .menu svg,
+  .menu :global(svg.icon) {
     color: var(--text-dim);
   }
 
@@ -1238,7 +1234,7 @@
   }
 
   .menu .danger,
-  .menu .danger svg,
+  .menu .danger :global(svg.icon),
   .menu .danger:hover {
     color: var(--err-text);
   }

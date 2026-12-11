@@ -99,11 +99,11 @@
 {#snippet icon(status: Run['status'])}
   {#if status === 'running'}
     <span class="spinner" aria-hidden="true"></span>
+  {:else if status === 'success' || status === 'failure'}
+    <Icon name={status === 'success' ? 'check' : 'close'} size={11} />
   {:else}
     <svg width="11" height="11" viewBox="0 0 24 24" aria-hidden="true">
       {#if status === 'queued'}<circle cx="12" cy="12" r="8" /><path d="M12 8v4l2.5 2" />
-      {:else if status === 'success'}<path d="M5 12.5l4.5 4.5L19 7.5" />
-      {:else if status === 'failure'}<path d="M7 7l10 10M17 7L7 17" />
       {:else}<circle cx="12" cy="12" r="8" /><path d="M7 17L17 7" />{/if}
     </svg>
   {/if}
@@ -142,7 +142,7 @@
         <button class="btn btn-ghost out" onclick={() => invoke('open_link', { url: run.url })}>{t('runs.openOn', { host: host(run) })}</button>
         <div class="anchor" data-menu>
           <button class="icon" aria-label={t('runs.more', { name: run.name })} aria-haspopup="menu" aria-expanded={menu === run.id} onclick={() => (menu = menu === run.id ? null : run.id)}>
-            <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>
+            <Icon name="more" size={13} />
           </button>
           {#if menu === run.id}
             <div class="menu" role="menu">
@@ -154,7 +154,7 @@
         </div>
         {#if !active(run)}
           <button class="icon" title={t('runs.dismiss')} aria-label={t('runs.dismiss')} onclick={() => dismiss(project, run)}>
-            <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" /></svg>
+            <Icon name="close" size={13} />
           </button>
         {/if}
       </div>

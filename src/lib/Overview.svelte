@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte'
   import ProjectMark from './ProjectMark.svelte'
   import Marked from './Marked.svelte'
   import { agents, calling, clock, ofProject, selected, show, waitingAgents, waitingDetail } from './agents.svelte'
@@ -132,9 +133,7 @@
                   title={t('shell.pullsOfProject', { name: group.project.name })}
                   onclick={() => showPulls(group.project.path)}
                 >
-                  <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"
-                    ><circle cx="6" cy="6" r="2" /><circle cx="6" cy="18" r="2" /><circle cx="18" cy="18" r="2" /><path d="M6 8v8M18 16V9a3 3 0 0 0-3-3h-4M13 3l-3 3 3 3" /></svg
-                  >
+                  <Icon name="pull" size={13} />
                   {waiting ? t('shell.pullsForYou', { count: waiting }) : t('shell.pullCount', { count: open_pulls(group.project.path) })}
                 </button>
               {/if}
@@ -308,7 +307,7 @@
     vertical-align: middle;
   }
 
-  .pulls svg {
+  .pulls :global(svg.icon) {
     fill: none;
     stroke: currentColor;
     stroke-width: 2;
