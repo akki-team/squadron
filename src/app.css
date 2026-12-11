@@ -422,6 +422,7 @@ pre,
 .live-sweep::after {
   background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--ok) 12%, transparent) 50%, transparent 70%);
   background-size: 250% 100%;
+  background-repeat: no-repeat;
   animation: shine 2.4s linear infinite;
 }
 
