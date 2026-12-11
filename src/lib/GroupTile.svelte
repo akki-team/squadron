@@ -3,10 +3,12 @@
   import { GROUP_ICONS, initials } from './grouptabs'
   import type { Group } from './projects.svelte'
 
-  let { group, size = 20, children }: { group: Pick<Group, 'name' | 'color' | 'icon' | 'image'>; size?: number; children?: Snippet } = $props()
+  let { group, size = 20, children }: { group: Pick<Group, 'name' | 'color' | 'icon' | 'image'> & { backdrop?: string }; size?: number; children?: Snippet } = $props()
+
+  const solid = $derived(group.backdrop?.startsWith('#') ? group.backdrop : null)
 </script>
 
-<span class="tile" class:plain={!group.color} class:pic={!!group.image} style:--g={group.color || null} style:--size="{size}px" aria-hidden="true">
+<span class="tile" class:plain={!group.color} class:pic={!!group.image} data-bg={solid ? 'solid' : group.backdrop || null} style:--g={group.color || null} style:--solid={solid} style:--size="{size}px" aria-hidden="true">
   {#if group.image}
     <img src={group.image} alt="" />
   {:else if group.icon && GROUP_ICONS[group.icon]}
@@ -38,8 +40,19 @@
     color: var(--text-2);
   }
 
-  .tile.pic.plain {
+  .tile.pic.plain,
+  .tile[data-bg='none'] {
     background: transparent;
+  }
+
+  .tile[data-bg='light'],
+  .tile[data-bg='solid'] {
+    background: var(--solid, var(--text));
+    color: var(--ink);
+  }
+
+  .tile[data-bg='dark'] {
+    background: var(--ink);
   }
 
   img {

@@ -16,6 +16,7 @@ export type Project = {
   color: string
   icon: string
   image: string
+  backdrop: string
   pinned: boolean
   tab_closed_at: number
   group: string
@@ -131,6 +132,7 @@ export async function editProject(path: string, changes: {
     color?: string
     icon?: string
     image?: string
+    backdrop?: string
     pinned?: boolean
     tab_closed_at?: number
     archived?: boolean
