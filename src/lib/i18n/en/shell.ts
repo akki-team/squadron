@@ -35,6 +35,7 @@ export default {
   groupNoMatch: 'No project matches.',
   groupWaitingTip: { one: '{name}: {count} waiting for you', other: '{name}: {count} waiting for you' },
   groupErrorTip: '{name}: error',
+  groupFinishedTip: { one: '{name}: {count} finished', other: '{name}: {count} finished' },
   groupLook: 'Color, icon and name…',
   groupInTabBar: 'Group in the tab bar',
   groupInTabBarOn: 'Two open projects share one tab',

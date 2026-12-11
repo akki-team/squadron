@@ -37,6 +37,7 @@ export default {
   groupNoMatch: 'Aucun projet ne correspond.',
   groupWaitingTip: { one: '{name} : {count} vous attend', other: '{name} : {count} vous attendent' },
   groupErrorTip: '{name} : erreur',
+  groupFinishedTip: { one: '{name} : {count} terminé', other: '{name} : {count} terminés' },
   groupLook: 'Couleur, icône et nom…',
   groupInTabBar: 'Regrouper dans la barre d’onglets',
   groupInTabBarOn: 'Deux projets ouverts partagent un onglet',
