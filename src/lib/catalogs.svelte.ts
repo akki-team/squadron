@@ -28,13 +28,16 @@ export function remember(project: string, response: Record<string, any>) {
       localStorage.setItem('squadron.account', JSON.stringify(response.account))
     } catch {}
   }
-  delete catalogs[project]
-  catalogs[project] = {
+  const catalog = {
     commands: response.commands ?? [],
     models: response.models ?? [],
     styles: response.available_output_styles ?? [],
     agents: response.agents ?? [],
   }
+  const same = JSON.stringify($state.snapshot(catalogs[project])) === JSON.stringify(catalog)
+  delete catalogs[project]
+  catalogs[project] = catalog
+  if (same) return
   try {
     localStorage.setItem(KEY, JSON.stringify($state.snapshot(catalogs)))
   } catch {}
