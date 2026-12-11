@@ -7,7 +7,7 @@
   import { calling, clock, ofProject, retire, unread, waiting as agentsWaiting, waitingAgents } from './agents.svelte'
   import { needsYou, pullWait } from './pulls.svelte'
   import { tucked } from './stream'
-  import { contained, inBar, rows, tabClosed, within } from './groups'
+  import { ALWAYS, contained, inBar, rows, tabClosed, within } from './groups'
   import { chain, logoFor, nameFor, tabItems, type TabItem } from './grouptabs'
   import GroupTile from './GroupTile.svelte'
     import { getVersion } from '@tauri-apps/api/app'
@@ -138,6 +138,7 @@
   }
 
   const members = (id: string) => contained(projects.groups, projects.list, id)
+  const lively = (p: Project) => working(p.path) || inBar(p, projects.current, activity(p.path), minute, settings.tab_hours === ALWAYS ? 48 : settings.tab_hours)
   const loud = (id: string) => members(id).filter((p) => waiting(p.path) || failed(p.path) || unread(p.path))
 
   function openGroup(item: Extract<TabItem, { kind: 'group' }>) {
@@ -282,7 +283,8 @@
   {@const g = item.group}
   {@const all = members(g.id)}
   {@const noisy = loud(g.id)}
-  {@const list = rows(subtree(g.id), all, groupFolded, groupSearch)}
+  {@const top = groupSearch.trim() ? [] : rows(subtree(g.id), all.filter(lively), {}, '').flatMap((row) => (row.kind === 'project' ? [row.project] : []))}
+  {@const list = rows(subtree(g.id), all.filter((p) => !top.includes(p)), groupFolded, groupSearch)}
   <div class="menu gmenu" role="menu" aria-label={g.name} data-keep>
     <div class="ghead">
       <GroupTile group={logoFor(projects.groups, g, item.projects.find((p) => p.path === projects.current))} size={30} />
@@ -310,6 +312,10 @@
       <input bind:value={groupSearch} placeholder={t('shell.groupSearch', { name: g.name })} aria-label={t('shell.groupSearch', { name: g.name })} />
     </label>
     <div class="tree">
+      {#each top as project (project.path)}
+        {@render treeProject(project, 0, project.group === g.id ? '' : (chain(projects.groups, project.group).at(-1)?.name ?? ''))}
+      {/each}
+      {#if top.length && list.length}<span class="rule" aria-hidden="true"></span>{/if}
       {#each list as row (row.kind === 'group' ? row.id : row.project.path)}
         {#if row.kind === 'group'}
           {@const sub = projects.groups.find((x) => x.id === row.id)}
@@ -321,25 +327,28 @@
             {#if row.folded}{@render urgent(members(row.id))}{/if}
           </button>
         {:else}
-          {@const project = row.project}
-          <button
-            role="menuitem"
-            class={glow(working(project.path))}
-            class:calm={!tabs.includes(project) && !waiting(project.path) && !failed(project.path) && !unread(project.path)}
-            style:--project={project.color}
-            style:padding-left="{10 + row.depth * 16}px"
-            aria-current={project.path === projects.current ? 'page' : undefined}
-            onclick={() => choose(project.path)}
-          >
-            <ProjectMark {project} size={16}><span class="dot" aria-hidden="true"></span></ProjectMark><span class="grow">{project.name}</span>
-            {@render light(project)}
-          </button>
+          {@render treeProject(row.project, row.depth, '')}
         {/if}
-      {:else}
-        <span class="empty">{t('shell.groupNoMatch')}</span>
       {/each}
+      {#if !top.length && !list.length}<span class="empty">{t('shell.groupNoMatch')}</span>{/if}
     </div>
   </div>
+{/snippet}
+
+{#snippet treeProject(project: Project, depth: number, place: string)}
+  <button
+    role="menuitem"
+    class={glow(working(project.path))}
+    class:calm={!tabs.includes(project) && !waiting(project.path) && !failed(project.path) && !unread(project.path)}
+    style:--project={project.color}
+    style:padding-left="{10 + depth * 16}px"
+    aria-current={project.path === projects.current ? 'page' : undefined}
+    onclick={() => choose(project.path)}
+  >
+    <ProjectMark {project} size={16}><span class="dot" aria-hidden="true"></span></ProjectMark><span class="grow">{project.name}</span>
+    {#if place}<span class="count">{place}</span>{/if}
+    {@render light(project)}
+  </button>
 {/snippet}
 
 {#snippet pin()}
