@@ -111,6 +111,8 @@ struct SetLook {
     icon: Option<String>,
     /// The absolute path of a PNG, JPEG, GIF or WebP image used as the logo, in place of the icon. Its dominant color becomes the color unless color is given.
     image: Option<String>,
+    /// Projects only: the tile behind the icon or image, apart from the project color that still drives the tabs. One of none, tinted (the default, the project color at 24 %), light, dark, or a #RRGGBB color. Use light for a dark logo. Omit to keep it.
+    background: Option<String>,
 }
 
 #[derive(Deserialize, Serialize, schemars::JsonSchema)]
@@ -479,7 +481,7 @@ impl Pilot {
         self.forward(&parts, "add_project", json!(args)).await
     }
 
-    /// Sets the color and the logo (an icon or an image) of a project or a group, as the user does in the project settings or the group's Color, icon and name menu. The logo shows in the tab bar, the Projects panel, Overview, Kanban and New agent.
+    /// Sets the color, the logo (an icon or an image) and, for a project, the background behind the logo of a project or a group, as the user does in the project settings or the group's Color, icon and name menu. The logo shows in the tab bar, the Projects panel, Overview, Kanban and New agent.
     #[tool]
     async fn set_look(
         &self,
