@@ -323,6 +323,7 @@ export default {
   chooseApp: 'Choose the app',
   openWith: 'Open with',
   openInExternal: 'Open in external editor',
+  openFolder: 'Open the folder in the file manager',
 
   cmFind: 'Find',
   cmReplace: 'Replace',

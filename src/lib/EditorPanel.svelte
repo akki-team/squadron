@@ -356,6 +356,7 @@
         {previewing ? t('shell.code') : t('shell.preview')}
       </button>
     {/if}
+    <button class="btn btn-secondary folder" title={t('shell.openFolder')} aria-label={t('shell.openFolder')} onclick={() => invoke('open_project_folder', { project }).catch((e) => (notice = errorText(e)))}><Icon name="folder" size={16} /></button>
     <OpenWith {project} path={active?.path ?? ''} />
   {/snippet}
   <div class="body" class:dragging={!!dragging} class:nodrop={dragging?.over === null} style:--project={root?.color} bind:this={body}>
@@ -735,6 +736,12 @@
     height: 32px;
     padding: 0 12px;
     font-size: 13px;
+  }
+
+  .folder {
+    width: 32px;
+    height: 32px;
+    padding: 0;
   }
 
   .preview {

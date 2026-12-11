@@ -325,6 +325,7 @@ export default {
   chooseApp: 'Choisir l’application',
   openWith: 'Ouvrir avec',
   openInExternal: 'Ouvrir dans l’éditeur externe',
+  openFolder: 'Ouvrir le dossier dans le gestionnaire de fichiers',
 
   cmFind: 'Rechercher',
   cmReplace: 'Remplacer',
