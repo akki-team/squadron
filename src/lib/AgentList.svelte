@@ -409,9 +409,9 @@
   {@const anyPinned = picked.some((a) => a.pinned)}
   {@const readAll = picked.some((a) => a.unread)}
   {#if main || !anyPinned}
-    <button role="menuitem" onclick={() => bulk((id) => pin(id, !anyPinned))}><Icon name="pin" />{anyPinned ? t('shell.unpin') : t('shell.pinToTop')}</button>
+    <button role="menuitem" onclick={() => ((on) => bulk((id) => pin(id, on)))(!anyPinned)}><Icon name="pin" />{anyPinned ? t('shell.unpin') : t('shell.pinToTop')}</button>
   {/if}
-  <button role="menuitem" onclick={() => bulk((id) => markUnread(id, !readAll))}><Icon name={readAll ? 'check' : 'eye'} />{readAll ? t('shell.markRead') : t('shell.markUnread')}</button>
+  <button role="menuitem" onclick={() => ((on) => bulk((id) => markUnread(id, on)))(!readAll)}><Icon name={readAll ? 'check' : 'eye'} />{readAll ? t('shell.markRead') : t('shell.markUnread')}</button>
   <span class="sep" aria-hidden="true"></span>
   {#if main || anyPinned}
     <button role="menuitem" onclick={() => bulk((id) => archive(id))}><Icon name="archive" />{t('shell.archiveConversations', { count: picked.length })}</button>
