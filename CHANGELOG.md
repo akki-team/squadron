@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.89.0 · 2026-12-11
+
+### Artifacts
+- Annotation notes are kept per artifact, across closing the column, switching artifacts and restarts.
+- A History tab next to the drafts lists the notes already sent; hovering one shows its mark on the page, and one click puts it back in the drafts.
+
+### Interface
+- The window can be moved by dragging the header of Settings and other full-size dialogs, and maximized with a double-click.
+- Idle agents in the list no longer look selected: only the selected agent is filled.
+
+### Fixes
+- Scrolled sheet rows no longer show between the filter bar and the header.
+- An html mockup sized to the window no longer grows forever: its frame stops at 2000 px and scrolls beyond.
+
+### Speed
+- A code language loading no longer redraws every message, and moving a Kanban card no longer redraws every conversation.
+- Long replies and shell cards no longer trigger resize loops.
+- Squadron keeps the command catalogs of the 10 most recent projects only.
+
 ## 0.88.0 · 2026-12-11
 
 ### Agents

@@ -1,5 +1,24 @@
 # Nouveautés
 
+## 0.89.0 · 2026-12-11
+
+### Artifacts
+- Les notes d’annotation sont gardées par artifact, même après fermeture de la colonne, changement d’artifact ou redémarrage.
+- Un onglet Historique à côté des brouillons liste les notes déjà envoyées ; survoler une note montre sa marque sur la page, un clic la remet dans les brouillons.
+
+### Interface
+- La fenêtre se déplace en faisant glisser l’en-tête des Réglages et des autres dialogues plein écran, et s’agrandit d’un double-clic.
+- Les agents inactifs de la liste n’ont plus l’air sélectionnés : seul l’agent sélectionné est rempli.
+
+### Correctifs
+- Les lignes d’un tableur qu’on fait défiler n’apparaissent plus entre la barre de filtre et l’en-tête.
+- Une maquette html à la taille de la fenêtre ne grandit plus sans fin : son cadre s’arrête à 2000 px et défile au-delà.
+
+### Rapidité
+- Le chargement d’un langage de code ne redessine plus tous les messages, et déplacer une carte Kanban ne redessine plus toutes les conversations.
+- Les longues réponses et les cartes shell ne déclenchent plus de boucles de redimensionnement.
+- Squadron ne garde les catalogues de commandes que des 10 projets les plus récents.
+
 ## 0.88.0 · 2026-12-11
 
 ### Agents
