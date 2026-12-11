@@ -45,6 +45,11 @@ pub fn log_webview_error(text: String) {
     log::error!(target: "webview", "{}", text.chars().take(4000).collect::<String>());
 }
 
+#[tauri::command]
+pub fn log_slow(text: String) {
+    log::warn!(target: "slow", "{}", text.chars().take(500).collect::<String>());
+}
+
 #[derive(Serialize, Deserialize)]
 pub struct Issue {
     number: u64,

@@ -3744,6 +3744,7 @@ pub fn run() {
             min_claude_version,
             troubleshoot::diagnostics,
             troubleshoot::log_webview_error,
+            troubleshoot::log_slow,
             troubleshoot::similar_issues,
             suggest_title,
             read_dossier,
@@ -3837,7 +3838,14 @@ pub fn run() {
                         .reject("Squadron's commands only answer Squadron's own pages.");
                     return true;
                 }
-                commands(invoke)
+                let command = invoke.message.command().to_owned();
+                let start = std::time::Instant::now();
+                let answered = commands(invoke);
+                let blocked = start.elapsed().as_millis();
+                if blocked >= 100 {
+                    log::warn!(target: "slow", "main thread blocked {blocked} ms by command {command}");
+                }
+                answered
             }
         })
         .setup(|app| {
