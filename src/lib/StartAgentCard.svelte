@@ -8,6 +8,8 @@
   import type { StartRequest } from './asking.svelte'
   import { effortLabel, modelLabel } from './format'
   import GroupTile from './GroupTile.svelte'
+  import { groupOf } from './groups'
+  import { chain } from './grouptabs'
   import { projects } from './projects.svelte'
   import { t } from './i18n/index.svelte'
   import type { Agent, Ask } from './stream'
@@ -19,7 +21,12 @@
   const to = $derived(logo(request.to.path))
 
   function logo(path?: string) {
-    return projects.list.find((p) => p.path === path && (p.icon || p.image))
+    const project = projects.list.find((p) => p.path === path)
+    if (!project) return
+    if (project.icon || project.image) return project
+    return chain(projects.groups, groupOf(projects.groups, project))
+      .reverse()
+      .find((g) => g.icon || g.image)
   }
   const MODES = {
     default: ['settings.modeDefault', 'settings.modeDefaultHint'],
