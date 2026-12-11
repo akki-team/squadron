@@ -890,6 +890,7 @@
     gap: 10px;
     padding: 10px 12px;
     border-radius: 6px;
+    box-shadow: inset 0 0 0 1px var(--border);
     text-align: left;
   }
 
@@ -900,11 +901,16 @@
   }
 
   .agent:hover {
-    background: var(--surface-2);
+    background: var(--surface-1);
   }
 
   .agent[aria-current='true'] {
     background: var(--surface-4);
+    box-shadow: inset 0 0 0 1px var(--border-strong);
+  }
+
+  .agent[aria-current='true']:not(.waiting) .name {
+    color: var(--text-strong);
   }
 
   .tile {
