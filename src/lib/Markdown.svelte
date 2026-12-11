@@ -42,6 +42,8 @@
     return (theme = rules.join('\n'))
   }
 
+  const MOCKUP_MAX = 2000
+
   const MOCKUP_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; form-action 'none'"
 
   const page = (code: string) =>
@@ -192,6 +194,7 @@
     void html
     if (streaming) return
     const watching: ResizeObserver[] = []
+    let gone = false
     tick().then(() => {
       for (const slot of box?.querySelectorAll<HTMLElement>('[data-mockup]') ?? []) {
         const frame = document.createElement('iframe')
@@ -200,17 +203,23 @@
         frame.srcdoc = page(slot.parentElement?.querySelector(':scope > .source code')?.textContent ?? '')
         frame.addEventListener('load', () => {
           const doc = frame.contentDocument
-          if (!doc) return
-          const fit = () => (frame.style.height = `${doc.documentElement.scrollHeight}px`)
+          if (!doc || gone) return
+          const fit = () => {
+            const height = Math.min(doc.documentElement.scrollHeight, MOCKUP_MAX)
+            if (Math.abs(height - frame.offsetHeight) >= 2) frame.style.height = `${height}px`
+          }
           fit()
-          const watch = new ResizeObserver(fit)
+          const watch = new ResizeObserver(() => requestAnimationFrame(fit))
           watch.observe(doc.body)
           watching.push(watch)
         })
         slot.replaceChildren(frame)
       }
     })
-    return () => watching.forEach((w) => w.disconnect())
+    return () => {
+      gone = true
+      watching.forEach((w) => w.disconnect())
+    }
   })
 
   const projectCards = $derived(cards && project ? (projects.list.find((p) => p.path === project)?.cards ?? []) : [])
