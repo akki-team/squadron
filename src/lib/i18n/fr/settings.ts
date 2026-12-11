@@ -236,6 +236,8 @@ export default {
   pilotAll: 'Sur tous les projets',
   pilotAllHint: 'Sinon, seulement dans leur propre projet',
   autoContinue: 'Reprendre après une erreur',
+  pinNew: 'Épingler les nouveaux agents',
+  pinNewHint: 'Chaque agent lancé arrive épinglé en haut de la liste. Détachez-le depuis son menu.',
   autoContinueHint: 'Quand une session s’arrête sur une erreur, Squadron demande à l’agent de continuer au bout de 30 secondes, jusqu’à 3 fois de suite. Sauf erreur de connexion.',
   browser: 'Les agents peuvent utiliser le navigateur intégré',
   browserHint: 'Chaque agent dans ses propres onglets, visibles dans le panneau Navigateur. Sous Linux pour l’instant.',

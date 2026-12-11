@@ -934,6 +934,7 @@ export async function create(project: string, name: string, options: Options, te
   if (worktree) flaggedWorktree.add(agent.id)
   if (from) agent.entries.push({ kind: 'launched', at: Date.now(), by: from.by })
   if (from?.id) agent.startedBy = from.id
+  if (settings.pin_new_agents) agent.pinned = true
   if (!from?.id || find(from.id)?.project !== project) agents.current[project] = agent.id
   if (text.trim() || files.length) userMessage(agent, text, [], files)
   else {
@@ -1242,6 +1243,7 @@ export async function fork(id: string, upTo?: number) {
   copy.worktree = resumes ? snapshot.worktree : null
   if (resumes && source.isolated) copy.isolated = true
   copy.status = 'done'
+  copy.pinned = settings.pin_new_agents
   copy.action = t('shell.forkedFrom', { name: source.name })
   const message = upTo === undefined ? undefined : snapshot.entries[upTo]
   if (message?.kind === 'user') keepDraft(copy.id, { text: message.text, files: message.files ?? [], comments: message.comments ?? [] })
