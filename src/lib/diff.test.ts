@@ -15,6 +15,15 @@ describe('diff', () => {
     expect(counts(edit('2', '/p/b', { structuredPatch: [{ oldStart: 1, newStart: 1, lines: [' x', '-y', '+z', '+w'] }] }))).toEqual({ add: 2, del: 1 })
   })
 
+  it('counts a result once and again when it is replaced', () => {
+    const call = edit('1', '/p/a', { structuredPatch: [{ oldStart: 1, newStart: 1, lines: ['-y', '+z'] }] })
+    const first = counts(call)
+    expect(counts(call)).toBe(first)
+    expect(counts(call)).toEqual({ add: 1, del: 1 })
+    call.result = { text: '', error: false, data: { structuredPatch: [{ oldStart: 1, newStart: 1, lines: ['+a', '+b'] }] } }
+    expect(counts(call)).toEqual({ add: 2, del: 0 })
+  })
+
   it('keeps the first known content of each file as the baseline', () => {
     const files = changedFiles([
       edit('1', '/p/a', { originalFile: 'v1', structuredPatch: [{ oldStart: 1, newStart: 1, lines: ['-v1', '+v2'] }] }),
