@@ -9,19 +9,21 @@
   import { isPullLink } from './linked.svelte'
   import { localFile, projectFile, within } from './filelink'
 
-  const grammars = new Map<string, Language | null>()
+  const grammars = new Map<string, Language | null | undefined>()
   let loaded = $state(0)
+  let missed = false
 
   function colored(code: string, lang: string) {
     if (!grammars.has(lang)) {
       const found = LanguageDescription.matchLanguageName(languages, lang, true)
-      grammars.set(lang, null)
+      grammars.set(lang, found ? undefined : null)
       found?.load().then((support) => {
         grammars.set(lang, support.language)
         loaded++
       })
     }
     const grammar = grammars.get(lang)
+    if (grammar === undefined) missed = true
     if (!grammar) return ''
     let html = ''
     const escape = md.utils.escapeHtml
@@ -167,8 +169,10 @@
   })
 
   const html = $derived.by(() => {
-    void loaded
-    return md.render(streaming ? text.slice(0, shown) : text, { streaming })
+    missed = false
+    const out = md.render(streaming ? text.slice(0, shown) : text, { streaming })
+    if (missed) void loaded
+    return out
   })
 
   let box = $state<HTMLElement>()
@@ -214,7 +218,12 @@
   })
 
   const projectCards = $derived(cards && project ? (projects.list.find((p) => p.path === project)?.cards ?? []) : [])
-  const taskTitles = $derived(projectCards.map((c) => `${c.id} ${c.column} ${c.title}`).join('\n'))
+  const taskTitles = $derived(
+    projectCards
+      .filter((c) => text.includes(c.id) || text.includes(codeOf(c.title) || '\0'))
+      .map((c) => `${c.id} ${c.column} ${c.title}`)
+      .join('\n'),
+  )
 
   $effect(() => {
     void html
