@@ -1,5 +1,40 @@
 # Nouveautés
 
+## 0.88.0 · 2026-12-11
+
+### Agents
+- Les nouveaux agents peuvent démarrer épinglés en haut de la liste, avec un interrupteur dans Réglages › Agents.
+- Épingler, désépingler et marquer comme non lu s’appliquent à tous les agents sélectionnés, pas seulement au premier.
+- La pull request d’un agent s’affiche en pastille avec son numéro sur la ligne de son nom, teintée selon son état, avec le détail dans son info-bulle.
+- Les tâches de fond montrent les mêmes points sautillants dans la liste des agents et dans la conversation.
+
+### Projets
+- Le logo d’un projet peut se poser sans fond, sur un fond clair, sombre ou de n’importe quelle couleur, à choisir sous son icône dans les Réglages ; les agents peuvent aussi le régler.
+- La carte de démarrage d’agent montre le logo de chaque projet, ou celui de son groupe s’il n’en a pas.
+- Les onglets de groupe ont un bouton de fermeture qui retire de la barre d’onglets tous les projets ouverts du groupe.
+- L’onglet d’un groupe compte les agents terminés de tous ses projets, teinté quand le projet ouvert en a.
+- Le menu d’un groupe liste d’abord ses projets actifs et ne montre plus deux fois un projet qui vous attend.
+
+### Interface
+- L’en-tête de l’éditeur a un bouton dossier qui ouvre le dossier du projet ou du worktree dans le gestionnaire de fichiers.
+- L’écran de démarrage couvre toute la fenêtre et apparaît en fondu.
+- L’effet de balayage des agents au travail traverse la carte une fois par cycle, toutes les 1,8 s.
+
+### Dépannage
+- Le menu Squadron ouvre le Dépannage, qui publie le ticket directement sur GitHub avec votre compte et le prévisualise tel que GitHub l’affiche.
+- Le journal de l’app enregistre les gels de l’interface et les commandes lentes, pour que les signalements de lenteur portent leur cause.
+
+### Rapidité
+- Les longues réponses restent fluides pendant leur affichage : le message n’est plus redessiné ni recoloré à chaque image.
+- Les agents enregistrés ne gardent plus les captures et fichiers lus qu’ils n’affichent pas, et leurs fichiers restent légers.
+- L’activité des agents et la fenêtre Kanban travaillent moins en arrière-plan, et démarrer un agent ne réécrit plus le catalogue de commandes.
+
+### Correctifs
+- Les modèles, types d’agents et commandes de secours viennent du projet démarré le plus récemment.
+- show-agent, page-open, open-new-agent-in et save-as fonctionnent de nouveau depuis les panneaux et pages d’extension.
+- Les mises à jour macOS gardent le Squadron épinglé dans le Dock au lieu d’afficher une seconde icône.
+- Le script d’installation Linux installe l’AppImage partout et y bascule les installations .deb : les mises à jour ne demandent plus de mot de passe.
+
 ## 0.87.0 · 2026-12-10
 
 ### Agents

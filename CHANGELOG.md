@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.88.0 · 2026-12-11
+
+### Agents
+- New agents can start pinned at the top of the list, with a switch in Settings › Agents.
+- Pin, unpin and mark as unread apply to every selected agent, not only the first.
+- An agent's pull request shows as a pill with its number on the agent's name line, tinted by its state, with the details in its tooltip.
+- Background tasks show the same hopping dots in the agent list and in the conversation.
+
+### Projects
+- A project logo can sit on no background, a light or dark one or any color, chosen under its icon in Settings; agents can set it too.
+- The start-an-agent card shows each project's logo, or its group's when it has none.
+- Group tabs get a close button that removes all the group's open projects from the tab bar.
+- A group's tab counts the finished agents of all its projects, tinted when the open project has some.
+- The group menu lists its active projects first, and no longer lists twice a project that needs you.
+
+### Interface
+- The editor header has a folder button that opens the project or worktree folder in the file manager.
+- The startup screen covers the whole window and fades in.
+- The sweep effect on working agents crosses the card once per cycle, every 1.8 s.
+
+### Troubleshooting
+- The Squadron menu opens Troubleshooting, which posts the issue straight to GitHub with your account and previews it as GitHub shows it.
+- The app log records interface freezes and slow commands, so slowness reports carry their cause.
+
+### Speed
+- Long streamed replies stay smooth: the message is no longer redrawn and recolored at every frame.
+- Saved agents no longer keep screenshots and read files they do not show, so their files stay small.
+- Agent activity and the Kanban window do less work in the background, and starting an agent no longer rewrites the command catalog.
+
+### Fixes
+- Models, agent types and fallback commands come from the most recently started project.
+- show-agent, page-open, open-new-agent-in and save-as work again from extension panels and pages.
+- macOS updates keep the Squadron pinned in the Dock instead of showing a second icon.
+- The Linux install script installs the AppImage everywhere and moves .deb installs to it, so updates no longer ask for a password.
+
 ## 0.87.0 · 2026-12-10
 
 ### Agents
