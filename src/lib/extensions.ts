@@ -452,6 +452,8 @@ export const skillsOf = (extensions: Extension[]) =>
 export const panelsOf = (extensions: Extension[]): Panel[] =>
   active(extensions).flatMap((m) => (m.manifest.contributes?.panels ?? []).map((p) => ({ ...p, key: `extension:${m.manifest.id}.${p.id}` as const, extension: m.manifest.id })))
 
+export const frameOf = (src: string, base: string, extension: string) => src.startsWith(`${base}/${extension}/`)
+
 export const windowOf = (panel: Panel) => `extension-${panel.extension}:${panel.id}`
 
 export function panelOpening(panels: Panel[], extension: string, id: string, project: string | null | undefined): { panel: Panel; project?: string } | { error: string } {
