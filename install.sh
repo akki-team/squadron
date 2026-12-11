@@ -20,16 +20,11 @@ if [ "$(uname)" = Darwin ]; then
   exit 0
 fi
 
-if command -v apt >/dev/null && [ -n "$(pick deb)" ]; then
-  url=$(pick deb)
-  file=$(mktemp --suffix=.deb)
-  echo "Downloading $(basename "$url")"
-  curl -fL --progress-bar "$url" -o "$file"
-  chmod 644 "$file"
-  sudo apt install -y "$file"
-  rm -f "$file" "$HOME/.local/bin/squadron.AppImage" "$HOME/.local/share/applications/squadron.desktop"
-  echo "Squadron is installed. Open it from your applications, or run squadron"
-  exit 0
+if command -v apt-get >/dev/null && ! /sbin/ldconfig -p | grep -q 'libfuse\.so\.2'; then
+  fuse=libfuse2t64
+  apt-cache show "$fuse" >/dev/null 2>&1 || fuse=libfuse2
+  echo "Installing $fuse, which AppImages need"
+  sudo apt-get install -y "$fuse"
 fi
 
 bin="${SQUADRON_DIR:-$HOME/.local/bin}"
@@ -53,4 +48,8 @@ Terminal=false
 Categories=Development;
 StartupWMClass=squadron
 DESKTOP
+if command -v dpkg-query >/dev/null && dpkg-query -W -f='${Status}' squadron 2>/dev/null | grep -q 'ok installed'; then
+  echo "Removing the .deb package, which asks for your password at each update"
+  sudo apt-get remove -y squadron
+fi
 echo "Squadron is installed. Open it from your applications, or run $bin/squadron.AppImage"
