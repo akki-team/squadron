@@ -133,7 +133,10 @@
   }
 
   .bar {
+    position: relative;
+    z-index: 3;
     flex: none;
+    background: var(--bg-main);
     display: flex;
     align-items: center;
     gap: 12px;
