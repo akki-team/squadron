@@ -215,6 +215,12 @@ const tools: Record<string, (caller: Agent, args: Record<string, any>) => unknow
       if (icon && !GROUP_ICONS[icon]) throw new Error(`Unknown icon “${icon}”. Use one of: ${Object.keys(GROUP_ICONS).join(', ')}.`)
       Object.assign(look, { icon, image: '' })
     }
+    let backdrop: string | undefined
+    if (args.background != null) {
+      const wanted = String(args.background).trim().toLowerCase()
+      backdrop = wanted === 'tinted' ? '' : /^#[0-9a-f]{6}$/.test(wanted) ? wanted.toUpperCase() : ['none', 'light', 'dark'].includes(wanted) ? wanted : undefined
+      if (backdrop == null) throw new Error('background must be none, tinted, light, dark or a #RRGGBB color.')
+    }
     let file = String(args.image ?? '').trim()
     if (file) {
       if (args.icon != null) throw new Error('Give either icon or image.')
@@ -228,14 +234,19 @@ const tools: Record<string, (caller: Agent, args: Record<string, any>) => unknow
       })
       Object.assign(look, { icon: '', image: read.image, color: look.color ?? read.color })
     }
-    if (!Object.keys(look).length) throw new Error('Give color, icon or image.')
-    const what = [look.color != null && (look.color ? `color ${look.color}` : 'no color'), look.image ? 'the image as logo' : look.icon ? `the ${look.icon} icon` : look.icon === '' && 'no logo'].filter(Boolean).join(' and ')
+    if (!Object.keys(look).length && backdrop == null) throw new Error('Give color, icon, image or background.')
+    const what = [
+      look.color != null && (look.color ? `color ${look.color}` : 'no color'),
+      look.image ? 'the image as logo' : look.icon ? `the ${look.icon} icon` : look.icon === '' && 'no logo',
+      backdrop != null && (backdrop === 'none' ? 'no background behind its logo' : `a ${backdrop || 'tinted'} background behind its logo`),
+    ].filter(Boolean).join(' and ')
     if (args.project) {
       const project = projectFor(caller, args.project)
       if (look.color === '') throw new Error('A project always has a color.')
-      await editProject(project.path, look)
+      await editProject(project.path, backdrop == null ? look : { ...look, backdrop })
       return `${project.name} now has ${what}.`
     }
+    if (backdrop != null) throw new Error('Only a project has a background behind its logo.')
     const wanted = String(args.group).trim().toLowerCase()
     const group = projects.groups.find((g) => g.id === args.group) ?? projects.groups.find((g) => g.name.toLowerCase() === wanted)
     if (!group) throw new Error(`No group “${args.group}”. Groups: ${projects.groups.map((g) => g.name).join(', ') || 'none'}.`)
