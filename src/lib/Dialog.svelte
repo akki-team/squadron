@@ -2,6 +2,7 @@
   import type { Snippet } from 'svelte'
   import { t } from './i18n/index.svelte'
   import { tour } from './tour.svelte'
+  import { dragRegion } from './titlebar'
 
   let {
     title,
@@ -42,7 +43,7 @@
   }}
   onclose={close}
 >
-  <div class="head">
+  <div class="head" use:dragRegion>
     <div class="title">
       {@render icon?.()}
       <h1 id="dialog-title" {title}>{title}</h1>
