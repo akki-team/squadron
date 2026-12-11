@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
 import { createWriteStream, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
-import { freemem, tmpdir, totalmem } from 'node:os'
+import { availableParallelism, freemem, tmpdir, totalmem } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 
 const root = resolve(import.meta.dirname, '..')
@@ -78,6 +78,7 @@ if (process.argv[1] === import.meta.filename) {
       console.log(`Squadron dev "${name}": ${ok ? 'can launch now' : 'would wait'}, ${text}`)
       process.exit(ok ? 0 : 1)
     }
+    process.env.CARGO_BUILD_JOBS ??= String(Math.max(1, Math.floor(availableParallelism() / slots)))
     for (let said = ''; ; await new Promise((done) => setTimeout(done, 5000))) {
       const slot = freemem() >= minFree && takeSlot(dir, slots, name)
       if (slot) {
@@ -103,7 +104,7 @@ if (process.argv[1] === import.meta.filename) {
     SQUADRON_DEBUG_DIR: drive,
   }
   const tauri = ['pnpm', 'exec', 'tauri', 'dev', '--config', 'src-tauri/tauri.dev.conf.json', '--config', JSON.stringify(config)]
-  const [command, ...args] = headless ? ['xvfb-run', '-a', '-s', '-screen 0 1920x1200x24', ...tauri] : tauri
+  const [command, ...args] = headless ? ['nice', '-n', '19', 'ionice', '-c', '3', 'xvfb-run', '-a', '-s', '-screen 0 1920x1200x24', ...tauri] : tauri
   console.log(`Squadron dev "${name}": ${identifier} on http://localhost:${port}${headless ? ', headless' : ''}, driven by scripts/drive.mjs through ${drive}`)
   const log = createWriteStream(join(drive, 'log'))
   const child = spawn(command, args, { cwd: root, env, stdio: ['inherit', 'pipe', 'pipe'] })
