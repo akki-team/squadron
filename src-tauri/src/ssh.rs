@@ -408,16 +408,19 @@ mod tests {
         assert_eq!(judge(&stream, None, nobody), Peer::Unverified);
         assert_eq!(judge(&stream, Some(me), nobody), Peer::Verified);
         assert_eq!(judge(&stream, Some(me + 1), nobody), Peer::Foreign);
-        let file = dir.join("id_plain");
-        let made = Command::new("ssh-keygen")
-            .args(["-q", "-t", "ed25519", "-N", "", "-f"])
-            .arg(&file)
-            .status()
-            .unwrap();
-        assert!(made.success());
-        let key = PrivateKey::from_openssh(std::fs::read_to_string(&file).unwrap()).unwrap();
-        let refused = add(&socket, &key, false).unwrap_err();
-        assert!(refused.contains("cannot check"), "{refused}");
+        // Run as root (act), the root-owned test binary is a verified peer and add would wait forever for a reply.
+        if judge(&stream, None, 0) == Peer::Unverified {
+            let file = dir.join("id_plain");
+            let made = Command::new("ssh-keygen")
+                .args(["-q", "-t", "ed25519", "-N", "", "-f"])
+                .arg(&file)
+                .status()
+                .unwrap();
+            assert!(made.success());
+            let key = PrivateKey::from_openssh(std::fs::read_to_string(&file).unwrap()).unwrap();
+            let refused = add(&socket, &key, false).unwrap_err();
+            assert!(refused.contains("cannot check"), "{refused}");
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
