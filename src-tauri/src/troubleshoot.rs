@@ -45,6 +45,11 @@ pub fn log_webview_error(text: String) {
     log::error!(target: "webview", "{}", text.chars().take(4000).collect::<String>());
 }
 
+#[tauri::command]
+pub fn log_slow(text: String) {
+    log::warn!(target: "slow", "{}", text.chars().take(500).collect::<String>());
+}
+
 #[derive(Serialize, Deserialize)]
 pub struct Issue {
     number: u64,
@@ -83,6 +88,22 @@ pub async fn similar_issues(words: String) -> Result<Vec<Issue>, String> {
         .await
         .map_err(|e| e.to_string())?
         .items)
+}
+
+const REMOTE: &str = "github.com/akki-team/squadron";
+
+#[tauri::command]
+pub fn can_report(app: tauri::AppHandle) -> bool {
+    crate::provider::can_report(&app, REMOTE)
+}
+
+#[tauri::command]
+pub async fn report_issue(
+    app: tauri::AppHandle,
+    title: String,
+    body: String,
+) -> Result<crate::provider::Reported, String> {
+    crate::provider::report(&app, REMOTE, title, body).await
 }
 
 #[cfg(test)]

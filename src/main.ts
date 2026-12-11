@@ -6,6 +6,7 @@ import { lateMenus, links, rightClicks } from './lib/clicks'
 import { followZoom } from './lib/zoom.svelte'
 import { loadFrames } from './lib/frames'
 import { tooltips } from './lib/tooltip'
+import { watchSlowness } from './lib/slowness'
 
 document.documentElement.lang = locale()
 
@@ -27,6 +28,7 @@ if ('__TAURI_INTERNALS__' in window) {
   const report = (error: unknown) => void invoke('log_webview_error', { text: error instanceof Error ? `${error}\n${error.stack ?? ''}`.trim() : String(error) }).catch(() => {})
   addEventListener('error', (e) => report(e.error ?? e.message))
   addEventListener('unhandledrejection', (e) => report(e.reason))
+  watchSlowness(invoke, getCurrentWindow().label)
 }
 await loadFrames()
 

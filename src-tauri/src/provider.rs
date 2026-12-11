@@ -457,6 +457,46 @@ pub async fn create(
     Ok(owned(&target, pull))
 }
 
+#[derive(Deserialize, Serialize, Debug, PartialEq)]
+pub struct Reported {
+    pub number: u64,
+    pub url: String,
+}
+
+pub fn reporter(providers: &[Provider], remote: &str) -> Option<Target> {
+    remote_target(providers, remote).filter(|t| t.calls.iter().any(|c| c == "issue"))
+}
+
+fn reporting(app: &AppHandle, remote: &str) -> Option<Target> {
+    reporter(&providers(app), remote)
+}
+
+pub fn can_report(app: &AppHandle, remote: &str) -> bool {
+    reporting(app, remote).is_some()
+}
+
+pub async fn report(
+    app: &AppHandle,
+    remote: &str,
+    title: String,
+    body: String,
+) -> Result<Reported, String> {
+    let Some(target) = reporting(app, remote) else {
+        return Err(NOT_HOSTED.into());
+    };
+    let title = title.trim();
+    if title.is_empty() {
+        return Err("The title is empty.".into());
+    }
+    call(
+        app,
+        target,
+        "issue",
+        json!({ "title": title, "body": body }),
+    )
+    .await
+}
+
 pub async fn update(
     app: &AppHandle,
     dir: &Path,
@@ -559,6 +599,17 @@ mod tests {
             );
         }
         assert_eq!(normalize("not a remote"), None);
+    }
+
+    #[test]
+    fn reports_only_through_a_provider_that_answers_issue() {
+        let remote = "github.com/akki-team/squadron";
+        assert_eq!(reporter(&[github()], remote), None);
+        let mut able = github();
+        able.spec.calls = vec!["issue".into()];
+        let target = reporter(&[able], remote).unwrap();
+        assert_eq!(target.repo, "akki-team/squadron");
+        assert_eq!(reporter(&[gitlab(&[])], remote), None);
     }
 
     #[test]
