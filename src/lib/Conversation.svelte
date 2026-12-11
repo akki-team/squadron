@@ -282,21 +282,56 @@ import { fences } from './codepaste'
 
   const tall = new SvelteSet<string>()
 
+  const boxes = new Map<Element, string>()
+  const dirty = new Set<Element>()
+  let scroller: HTMLElement | null = null
+  let frame = 0
+
+  function check(el: Element) {
+    const key = boxes.get(el)
+    if (key === undefined || !scroller) return
+    if ((el as HTMLElement).offsetHeight > scroller.clientHeight * 1.5) tall.add(key)
+    else tall.delete(key)
+  }
+
+  function recheck() {
+    frame = 0
+    dirty.forEach(check)
+    dirty.clear()
+  }
+
+  const watch = new ResizeObserver((entries) => {
+    for (const { target } of entries) {
+      if (target === scroller) boxes.forEach((_, el) => dirty.add(el))
+      else dirty.add(target)
+    }
+    frame ||= requestAnimationFrame(recheck)
+  })
+
+  $effect(() => () => {
+    watch.disconnect()
+    cancelAnimationFrame(frame)
+  })
+
   function measure(el: HTMLElement, key: string) {
-    const scroller = el.closest<HTMLElement>('.scroller')
-    if (!scroller) return
-    const check = () => (el.offsetHeight > scroller.clientHeight * 1.5 ? tall.add(key) : tall.delete(key))
-    const watch = new ResizeObserver(check)
+    if (!scroller) {
+      scroller = el.closest<HTMLElement>('.scroller')
+      if (!scroller) return
+      watch.observe(scroller)
+    }
+    boxes.set(el, key)
     watch.observe(el)
-    watch.observe(scroller)
     return {
       update(next: string) {
         tall.delete(key)
         key = next
-        check()
+        boxes.set(el, key)
+        check(el)
       },
       destroy() {
-        watch.disconnect()
+        watch.unobserve(el)
+        boxes.delete(el)
+        dirty.delete(el)
         tall.delete(key)
       },
     }
