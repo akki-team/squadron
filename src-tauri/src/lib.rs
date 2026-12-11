@@ -1977,6 +1977,14 @@ fn open_with(command: String, project: PathBuf, path: PathBuf) -> Result<(), Str
 }
 
 #[tauri::command]
+fn open_project_folder(project: PathBuf) -> Result<(), String> {
+    if !project.is_dir() {
+        return Err("The project folder cannot be found.".into());
+    }
+    open_path(&project)
+}
+
+#[tauri::command]
 fn open_in_editor(project: PathBuf, path: PathBuf) -> Result<(), String> {
     let file = projects::inside(&project, &path).ok_or("File outside the project.")?;
     if runs_when_opened(&file) {
@@ -3708,6 +3716,7 @@ pub fn run() {
             term_resize,
             term_close,
             open_in_editor,
+            open_project_folder,
             detect_editors,
             open_with,
             git_changes,
