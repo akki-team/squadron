@@ -335,6 +335,7 @@ export default {
   itemClaudeHint: 'En Claude Doc ou en page, que vous partagez depuis claude.ai',
   itemSlidesHint: 'En présentation Claude Slides, que vous partagez depuis claude.ai',
   itemAboutHint: 'Version et historique des versions',
+  itemTroubleshootingHint: 'Signaler un problème ou copier votre configuration',
   slotItem: '{item}. Faites-le glisser, ou utilisez Alt et les flèches pour le déplacer.',
   slotItemHidden: '{item}, masqué. Faites-le glisser, ou utilisez Alt et les flèches pour le déplacer.',
   customizing: 'Personnalisation de la disposition · faites glisser les boutons pour les réordonner, cliquez sur l’œil pour en masquer un. Les menus se disposent dans Réglages › Disposition.',
