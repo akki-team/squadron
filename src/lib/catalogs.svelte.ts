@@ -11,6 +11,9 @@ try {
 } catch {}
 
 export const catalogs = $state<Record<string, Catalog>>(stored)
+const recent = $state(Object.keys(stored))
+
+export const newest = () => recent.toReversed().map((project) => catalogs[project])
 
 export type Account = { email?: string; organization?: string; subscriptionType?: string }
 
@@ -35,18 +38,19 @@ export function remember(project: string, response: Record<string, any>) {
     agents: response.agents ?? [],
   }
   const same = JSON.stringify($state.snapshot(catalogs[project])) === JSON.stringify(catalog)
-  delete catalogs[project]
   catalogs[project] = catalog
+  if (recent.includes(project)) recent.splice(recent.indexOf(project), 1)
+  recent.push(project)
   if (same) return
   try {
-    localStorage.setItem(KEY, JSON.stringify($state.snapshot(catalogs)))
+    localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(recent.map((p) => [p, $state.snapshot(catalogs[p])]))))
   } catch {}
 }
 
-export const models = () => Object.values(catalogs).reverse().find((c) => c.models?.length)?.models ?? []
+export const models = () => newest().find((c) => c.models?.length)?.models ?? []
 
 export const agentTypes = (project: string): AgentType[] =>
-  catalogs[project]?.agents ?? Object.values(catalogs).reverse().find((c) => c.agents?.length)?.agents ?? []
+  catalogs[project]?.agents ?? newest().find((c) => c.agents?.length)?.agents ?? []
 
 export type Definition = {
   path: string
@@ -63,7 +67,7 @@ export type Definition = {
 export const definition = (project: string, name: string) => invoke<Definition | null>('agent_definition', { project, name }).catch(() => null)
 
 export function catalogOf(agent: Agent): Catalog | undefined {
-  return catalogs[agent.project] ?? Object.values(catalogs)[0]
+  return catalogs[agent.project] ?? newest()[0]
 }
 
 export function commandsOf(agent: Agent): Command[] {
