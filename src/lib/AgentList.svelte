@@ -340,12 +340,11 @@
       {#if agent.unread}<span class="unread" role="img" aria-label={t('shell.unread')} title={t('shell.unread')}></span>{/if}
       <span class="name">{agent.name}</span>
       {#if agent.pinned}<Icon name="pin" size={11} role="img" aria-label={t('shell.pinned')} style="color: var(--project, currentColor)" />{/if}
-      {#if agent.review}{@const verdict = verdictOf(agent)}{#if verdict}<span class="verdict {verdict[0]}">{verdict[1]}</span>{/if}{/if}
+      {#if agent.review}{@const verdict = verdictOf(agent)}{#if verdict}<span class="verdict {verdict[0]}">{verdict[1]}</span>{/if}{:else}<PullTag {agent} />{/if}
     {/if}
   </span>
   <span class="state"
     >{#if agent.chips?.length}<AgentChips chips={agent.chips} turns={settings.chips_scope === 'all' || agent.id === current?.id} onmore={(anchor) => openChips(agent, anchor)} />{/if}{#if agent.options.agent}<span class="persona"><PersonaChip name={agent.options.agent} small /></span>{/if}{#if look(agent) === 'background'}<BackgroundTip {agent} label={label(agent)} />{:else}{label(agent)}{/if}</span>
-  {#if !agent.review}<PullTag {agent} gutter />{/if}
   {#if agent.status === 'error' && agent.action}
     <span class="detail">{agent.action}</span>
   {:else if agent.status === 'waiting'}

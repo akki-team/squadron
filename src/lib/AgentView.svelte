@@ -61,9 +61,8 @@
   import { open as chooseFiles } from '@tauri-apps/plugin-dialog'
   import { getCurrentWebview } from '@tauri-apps/api/webview'
   import OptionsFields from './OptionsFields.svelte'
-  import { lists, lookUpAgent, lookUpLists, needsYou, openReview, progress, pullOf, pullToOpen, reviews, stateLabel } from './pulls.svelte'
+  import { lists, lookUpAgent, lookUpLists, needsYou, openReview, pullOf, pullToOpen, reviews, summary, tone } from './pulls.svelte'
   import OpenPull from './OpenPull.svelte'
-  import Reviewers from './Reviewers.svelte'
   import { catalogOf, commandsOf } from './catalogs.svelte'
   import { find as findCommand, options, parse, type Command } from './commands'
   import { calls, known, prompt, relative, workdir, type Agent, type Comment, type Options, type Subagent, type Task, type ToolCall } from './stream'
@@ -1199,28 +1198,20 @@
               <button
                 class="chip pull"
                 data-item={id}
-                title={t('agent.reviewTitle', { number: String(agent.review.number), agent: agent.name })}
+                title={`${t('agent.reviewTitle', { number: String(agent.review.number), agent: agent.name })} · ${t('agent.remarksInReview', { count: drafts })}`}
                 onclick={() => agent.review && openReview(agent.review.project, agent.review.number)}
               >
-                <Icon name="pull" size={15} /><Trans k="agent.reviewing">{#snippet number()}<span class="mono">#{agent.review?.number}</span>{/snippet}</Trans>
-                <span class="fact">{t('agent.remarksInReview', { count: drafts })}</span><span class="go" aria-hidden="true">›</span>
+                <Icon name="pull" size={15} /><span class="mono">#{agent.review.number}</span><span class="dot review"></span>
               </button>
             {:else if id === 'pull' && pull}
               <button
                 class="chip pull"
                 data-item={id}
                 aria-pressed={panel === 'diff' && diffSource === 'pull'}
-                title={t('agent.pullTitle', { title: pull.title })}
+                title={t('agent.pullTitle', { title: summary(pull) })}
                 onclick={() => ((diffSource = 'pull'), setPanel(agent.project, 'diff'))}
               >
-                <Icon name="pull" size={15} /><span class="mono">#{pull.number}</span>
-                <span class="state {pull.draft && pull.state === 'open' ? 'draft' : pull.state}">{stateLabel(pull)}</span>
-                {#if pull.reviewers.length}<Reviewers reviewers={pull.reviewers} size={20} />{/if}
-                {#if pull.changes_requested}<span class="fact bad">{t('agent.changesRequested')}</span>
-                {:else if pull.reviewers.length || pull.approvals}<span class="fact good">{progress(pull)}</span>{/if}
-                {#if pull.conflicts}<span class="fact bad">{t('agent.conflicts')}</span>{/if}
-                {#if pull.checks}<span class="checks {pull.checks}" title={t(pull.checks === 'passing' ? 'agent.buildsPassing' : pull.checks === 'failing' ? 'agent.buildsFailing' : 'agent.buildsPending')}></span>{/if}
-                {#if pull.comments}<span class="fact">{t('agent.comments', { count: pull.comments })}</span>{/if}
+                <Icon name="pull" size={15} /><span class="mono">#{pull.number}</span><span class="dot {tone(pull)}"></span>
               </button>
             {:else if id === 'pull' && toOpen}
               <button class="chip" data-item={id} title={t('review.openPullTitle')} onclick={() => (openingPull = true)}>
@@ -1995,56 +1986,27 @@
     gap: 8px;
   }
 
-  .chip.pull .state {
-    padding: 2px 7px;
-    border-radius: 3px;
-    background: var(--surface-3);
-    color: var(--text-2);
-    font-size: 12px;
-    font-weight: 600;
-  }
-
-  .chip.pull .state.open {
-    background: var(--ok-bg);
-    color: var(--ok-text);
-  }
-
-  .chip.pull .state.merged {
-    background: color-mix(in srgb, var(--merged) 16%, transparent);
-    color: var(--merged-text);
-  }
-
-  .chip.pull :is(.state.declined, .state.closed) {
-    background: var(--err-bg);
-    color: var(--err-text);
-  }
-
-  .chip.pull .fact {
-    font-size: 12.5px;
-    color: var(--text-dim);
-  }
-
-  .chip.pull .fact.good {
-    color: var(--ok-text);
-  }
-
-  .chip.pull .fact.bad {
-    color: var(--err-text);
-  }
-
-  .checks {
+  .chip.pull .dot {
     width: 8px;
     height: 8px;
     border-radius: 50%;
     background: var(--text-faint);
   }
 
-  .checks.passing {
+  .chip.pull .dot.good {
     background: var(--ok);
   }
 
-  .checks.failing {
+  .chip.pull .dot.bad {
     background: var(--err);
+  }
+
+  .chip.pull .dot.merged {
+    background: var(--merged);
+  }
+
+  .chip.pull .dot.review {
+    background: var(--remote-dot);
   }
 
   .chip.worktree,
