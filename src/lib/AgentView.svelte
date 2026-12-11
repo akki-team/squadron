@@ -563,7 +563,8 @@
 
   function measure() {
     const placed = new Map([...column.querySelectorAll<HTMLElement>('[data-user]')].map((el) => [Number(el.dataset.user), el.offsetTop]))
-    offsets = users.map((u) => placed.get(u.entry) ?? -1)
+    const next = users.map((u) => placed.get(u.entry) ?? -1)
+    if (next.length !== offsets.length || next.some((o, k) => o !== offsets[k])) offsets = next
     const view = scroller.scrollTop + scroller.clientHeight / 3
     const end = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 4
     const first = offsets.findIndex((o) => o >= 0)
@@ -595,15 +596,20 @@
     picked = -1
   }
 
+  let following = false
+
   function scrolled() {
     if (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 40) stuck = true
     else if (Date.now() - touched < 500) stuck = false
-    measure()
+    if (following) following = false
+    else measure()
   }
 
   $effect(() => {
     const observer = new ResizeObserver(() => {
+      const top = scroller.scrollTop
       if (stuck) scroller.scrollTo({ top: scroller.scrollHeight })
+      following = scroller.scrollTop !== top
       measure()
     })
     observer.observe(column)

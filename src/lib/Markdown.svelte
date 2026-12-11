@@ -105,7 +105,7 @@
   const runButton = () => `<button type="button" class="run" data-run><svg width="11" height="11" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg><span>${t('common.run')}</span></button>`
   md.renderer.rules.fence = (tokens, idx, options, env, self) => {
     const lang = tokens[idx].info.trim().split(/\s+/)[0] || 'text'
-    const source = fence(tokens, idx, options, env, self)
+    const source = fence(tokens, idx, env?.streaming ? { ...options, highlight: null } : options, env, self)
     if (lang === 'html' && env?.streaming)
       return `<div class="code"><div class="code-head"><span>html</span></div><div class="drawing"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="track" d="M12 3 22 20H2Z"/><path class="trace" d="M12 3 22 20H2Z" pathLength="54"/><path class="core" d="M12 10.5 16 17.5H8Z"/></svg><span>${t('conversation.drawing')}</span></div></div>`
     if (lang === 'html') {
@@ -117,7 +117,7 @@
     if (lang !== 'markdown' && lang !== 'md')
       return `<div class="code"><div class="code-head"><span>${md.utils.escapeHtml(lang)}</span>${copyButton()}</div>${source}</div>`
     const tabs = `<span class="views"><button type="button" data-view="preview" aria-pressed="true">${t('conversation.preview')}</button><button type="button" data-view="source" aria-pressed="false">${t('conversation.markdown')}</button></span>`
-    return `<div class="code"><div class="code-head">${tabs}${copyButton()}</div><div class="rendered">${md.render(tokens[idx].content)}</div><div class="source" hidden>${source}</div></div>`
+    return `<div class="code"><div class="code-head">${tabs}${copyButton()}</div><div class="rendered">${md.render(tokens[idx].content, env)}</div><div class="source" hidden>${source}</div></div>`
   }
 </script>
 
@@ -145,29 +145,25 @@
   }: { text: string; streaming?: boolean; cards?: boolean; project?: string; onrun?: (command: string) => void } = $props()
 
   let shown = $state(untrack(() => text.length))
-  let frame = 0
+  let timer: ReturnType<typeof setTimeout> | undefined
+
+  function step() {
+    const left = text.length - shown
+    timer = left > 0 ? setTimeout(step, 100) : undefined
+    if (left > 0) shown += Math.ceil(left / 2)
+  }
+
+  $effect(() => () => clearTimeout(timer))
 
   $effect(() => {
     const target = text.length
     if (!streaming || untrack(() => shown) > target) {
+      clearTimeout(timer)
+      timer = undefined
       shown = target
       return
     }
-    if (frame) return
-    const step = () => {
-      const left = text.length - shown
-      if (left <= 0) {
-        frame = 0
-        return
-      }
-      shown += Math.max(1, Math.ceil(left / 10))
-      frame = requestAnimationFrame(step)
-    }
-    frame = requestAnimationFrame(step)
-    return () => {
-      cancelAnimationFrame(frame)
-      frame = 0
-    }
+    timer ??= setTimeout(step, 100)
   })
 
   const html = $derived.by(() => {
