@@ -32,4 +32,9 @@ export default {
   foldNotes: 'Rabattre les notes',
   openNotes: 'Ouvrir les notes',
   closeNotes: 'Fermer les notes : elles restent jusqu’à leur envoi',
+  drafts: 'Brouillons',
+  history: 'Historique',
+  sentBatch: 'Ajoutées au message',
+  reuseNote: 'Remettre la note {n} dans les brouillons',
+  noHistory: 'Aucune note ajoutée à un message pour l’instant.',
 }

@@ -32,4 +32,9 @@ export default {
   foldNotes: 'Fold the notes',
   openNotes: 'Open the notes',
   closeNotes: 'Close the notes: they stay until you send them',
+  drafts: 'Drafts',
+  history: 'History',
+  sentBatch: 'Added to the message',
+  reuseNote: 'Put note {n} back in the drafts',
+  noHistory: 'No note added to a message yet.',
 }

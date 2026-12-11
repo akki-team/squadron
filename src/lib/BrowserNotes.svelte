@@ -2,10 +2,13 @@
   import Icon from './Icon.svelte'
   export type Picked = { ref: string; selector: string; role: string; name: string; html: string; rect: [number, number, number, number] }
   export type Note = { path: [number, number][]; picked?: Picked | null; comment: string }
+  export type Batch = { at: number; first: number; notes: Note[] }
 </script>
 
 <script lang="ts">
   import { invoke } from '@tauri-apps/api/core'
+  import { clock } from './agents.svelte'
+  import { ago } from './format'
   import { t } from './i18n/index.svelte'
   import { layout, resizeNotes } from './layout.svelte'
   import { base64 } from './paste'
@@ -17,6 +20,7 @@
     canvas,
     shot = true,
     notes = $bindable(),
+    history = $bindable(),
     onsend,
     onclose,
     onfail,
@@ -26,6 +30,7 @@
     canvas: HTMLCanvasElement
     shot?: boolean
     notes: Note[]
+    history?: Batch[]
     onsend: (comments: Comment[], image: string, done: boolean) => void
     onclose: () => void
     onfail: (e: unknown) => void
@@ -36,6 +41,9 @@
   let sending = $state(false)
   let sent = $state(0)
   let folded = $state(false)
+  let tab = $state<'drafts' | 'history'>('drafts')
+  let lit = $state<Note | null>(null)
+  const base = $derived(history ? history.reduce((n, b) => n + b.notes.length, 0) : sent)
   let hovered = $state<Picked | null>(null)
   let aiming = false
   let shift = $state(0)
@@ -106,6 +114,7 @@
     const [x, y] = [Math.min(...xs), Math.min(...ys)]
     notes.push({ path, comment: '' })
     folded = false
+    tab = 'drafts'
     const note = notes[notes.length - 1]
     note.picked = await pick(x, y, Math.max(...xs) - x, Math.max(...ys) - y).catch((e) => (onfail(e), null))
     fields[notes.indexOf(note)]?.focus()
@@ -146,12 +155,18 @@
       g.font = 'bold 12px sans-serif'
       g.textAlign = 'center'
       g.textBaseline = 'middle'
-      g.fillText(String(sent + i + 1), x, y + 0.5)
+      g.fillText(String(base + i + 1), x, y + 0.5)
     })
     const blob = await new Promise<Blob | null>((done) => shot.toBlob(done, 'image/png'))
     if (!blob) return ''
     const name = `annotations-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.png`
     return invoke<string>('save_attachment', { name, data: await base64(blob) })
+  }
+
+  function reuse(note: Note) {
+    notes.push({ ...$state.snapshot(note) })
+    lit = null
+    tab = 'drafts'
   }
 
   async function send(done = false) {
@@ -166,10 +181,11 @@
         removed: false,
         code: '',
         note: note.comment.trim(),
-        page: { ...where, n: sent + i + 1, what: note.picked ? what(note.picked) : '', selector: note.picked?.selector ?? '', ref: note.picked?.ref ?? '', html: note.picked?.html ?? '' },
+        page: { ...where, n: base + i + 1, what: note.picked ? what(note.picked) : '', selector: note.picked?.selector ?? '', ref: note.picked?.ref ?? '', html: note.picked?.html ?? '' },
       }))
       onsend(comments, image, done)
-      sent += notes.length
+      if (history) history.unshift({ at: Date.now(), first: base + 1, notes: $state.snapshot(notes) })
+      else sent += notes.length
       notes = []
     } catch (e) {
       onfail(e)
@@ -200,9 +216,18 @@
     {/if}
     <g class="badge" transform={`translate(${pin(note).join(',')})`}>
       <circle r="11" />
-      <text dy="0.35em">{sent + i + 1}</text>
+      <text dy="0.35em">{base + i + 1}</text>
     </g>
   {/each}
+  {#if lit}
+    <g class="old">
+      {#if lit.path.length > 2}
+        <polyline points={points(lit.path)} />
+      {:else if lit.picked}
+        <rect class="box" x={lit.picked.rect[0]} y={lit.picked.rect[1]} width={lit.picked.rect[2]} height={lit.picked.rect[3]} />
+      {/if}
+    </g>
+  {/if}
   {#if drawing && drawing.length > 1}
     <polyline points={points(drawing)} />
   {/if}
@@ -226,26 +251,54 @@
       </button>
       <button class="icon" aria-label={t('browser.closeNotes')} title={t('browser.closeNotes')} onclick={onclose}>×</button>
     </div>
-    <div class="list">
-      {#each notes as note, i (note)}
-        <div class="note">
-          <div class="top">
-            <span class="n">{sent + i + 1}</span>
-            <span class="what" title={note.picked?.selector}>{what(note.picked)}</span>
-            <button class="icon" aria-label={t('browser.removeNote', { n: sent + i + 1 })} onclick={() => notes.splice(i, 1)}>×</button>
+    {#if history}
+      <div class="segments" role="group" aria-label={t('browser.notesTitle')}>
+        <button aria-pressed={tab === 'drafts'} onclick={() => (tab = 'drafts')}>{t('browser.drafts')}</button>
+        <button aria-pressed={tab === 'history'} onclick={() => (tab = 'history')}>{t('browser.history')}</button>
+      </div>
+    {/if}
+    {#if history && tab === 'history'}
+      <div class="list">
+        {#each history as batch (batch)}
+          <div class="group"><span>{t('browser.sentBatch')}</span><time>{ago(batch.at, clock.now)}</time></div>
+          {#each batch.notes as note, j (note)}
+            <div class="note sent" role="group" onpointerenter={() => (lit = note)} onpointerleave={() => (lit = null)}>
+              <div class="top">
+                <span class="n">{batch.first + j}</span>
+                <span class="what" title={note.picked?.selector}>{what(note.picked)}</span>
+                <button class="icon" aria-label={t('browser.reuseNote', { n: batch.first + j })} title={t('browser.reuseNote', { n: batch.first + j })} onclick={() => reuse(note)}>
+                  <Icon name="retry" />
+                </button>
+              </div>
+              {#if note.comment.trim()}<p class="said">{note.comment.trim()}</p>{/if}
+            </div>
+          {/each}
+        {:else}
+          <p>{t('browser.noHistory')}</p>
+        {/each}
+      </div>
+    {:else}
+      <div class="list">
+        {#each notes as note, i (note)}
+          <div class="note">
+            <div class="top">
+              <span class="n">{base + i + 1}</span>
+              <span class="what" title={note.picked?.selector}>{what(note.picked)}</span>
+              <button class="icon" aria-label={t('browser.removeNote', { n: base + i + 1 })} onclick={() => notes.splice(i, 1)}>×</button>
+            </div>
+            <textarea
+              bind:this={fields[i]}
+              bind:value={note.comment}
+              placeholder={t('browser.notePlaceholder')}
+              aria-label={t('browser.notePlaceholder')}
+              onkeydown={(e) => e.key === 'Enter' && !e.shiftKey && !e.isComposing && (e.preventDefault(), send())}
+            ></textarea>
           </div>
-          <textarea
-            bind:this={fields[i]}
-            bind:value={note.comment}
-            placeholder={t('browser.notePlaceholder')}
-            aria-label={t('browser.notePlaceholder')}
-            onkeydown={(e) => e.key === 'Enter' && !e.shiftKey && !e.isComposing && (e.preventDefault(), send())}
-          ></textarea>
-        </div>
-      {:else}
-        <p>{t('browser.notesHint')}</p>
-      {/each}
-    </div>
+        {:else}
+          <p>{t('browser.notesHint')}</p>
+        {/each}
+      </div>
+    {/if}
     <div class="foot">
       <button class="btn btn-ghost" disabled={!notes.length} onclick={() => (notes = [])}>{t('browser.clearNotes')}</button>
       <button class="btn btn-primary" disabled={!notes.length || sending} onclick={() => send(true)}>{t('browser.sendNotes')}</button>
@@ -480,6 +533,85 @@
 
   .foot .btn-primary {
     flex: 1;
+  }
+
+  .segments {
+    flex: none;
+    display: flex;
+    gap: 2px;
+    margin: 8px 8px 0;
+    padding: 3px;
+    border-radius: 4px;
+    background: var(--surface-2);
+  }
+
+  .segments button {
+    flex: 1;
+    height: 24px;
+    padding: 0 10px;
+    border-radius: 3px;
+    color: var(--text-2);
+    font-size: 12px;
+  }
+
+  .segments button[aria-pressed='true'] {
+    background: var(--text);
+    color: var(--ink);
+    font-weight: 700;
+  }
+
+  .group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
+    padding: 0 2px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-dim);
+  }
+
+  .group span {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .group time {
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: 0;
+    color: var(--text-faint);
+  }
+
+  .sent {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+
+  .sent:hover {
+    box-shadow: inset 0 0 0 1px var(--border-strong);
+  }
+
+  .sent .n {
+    background: var(--surface-4);
+    color: var(--text-strong);
+  }
+
+  .sent .said {
+    margin: 0;
+    padding: 0 2px;
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: var(--text-muted);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .old polyline,
+  .old .box {
+    stroke: var(--text-dim);
   }
 
   .tab {

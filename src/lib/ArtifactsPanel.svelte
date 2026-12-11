@@ -16,7 +16,8 @@
   import { detailOf, labelOf, shown } from './layout-slots.svelte'
   import Markdown from './Markdown.svelte'
   import Select from './Select.svelte'
-  import BrowserNotes, { type Note, type Picked } from './BrowserNotes.svelte'
+  import BrowserNotes, { type Picked } from './BrowserNotes.svelte'
+  import { notesOf, saveNotes } from './artifactNotes.svelte'
   import SidePanel from './SidePanel.svelte'
   import type { Agent, Comment } from './stream'
   import { zoom } from './zoom.svelte'
@@ -34,7 +35,7 @@
   let copied = $state('')
   let annotating = $state(false)
   let frozen = $state(false)
-  let notes = $state<Note[]>([])
+  let saved = $state<ReturnType<typeof notesOf>>()
   let canvas = $state<HTMLCanvasElement>()
   let page = $state('')
   let asks = 0
@@ -65,11 +66,16 @@
   const openId = $derived(open?.id)
 
   $effect(() => {
-    void openId
+    saved = openId ? notesOf(agent.id, openId) : undefined
     annotating = false
-    notes = []
     menu = false
     more = false
+  })
+
+  $effect(() => {
+    if (!saved) return
+    $state.snapshot(saved)
+    saveNotes()
   })
 
   const destinations = $derived(shown('artifact.actions'))
@@ -462,13 +468,14 @@
       ></iframe>
       {#if open.kind === 'html'}
         <canvas bind:this={canvas} class:on={annotating} aria-hidden="true"></canvas>
-        {#if annotating && canvas}
+        {#if annotating && canvas && saved}
           <BrowserNotes
             {canvas}
             pick={aimAt}
             shot={frozen}
             page={{ url: `${open.id}/${page || open.entry}`, title: open.title, tab: '' }}
-            bind:notes
+            bind:notes={saved.drafts}
+            bind:history={saved.sent}
             onfail={(e) => tell(errorText(e), { kind: 'error' })}
             onclose={() => (annotating = false)}
             onsend={(comments, image, done) => (onnote(comments, image ? [image] : []), windowed && copy('point', ''), done && (windowed ? (annotating = false) : onclose()))}
