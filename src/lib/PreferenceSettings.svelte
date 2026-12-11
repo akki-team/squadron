@@ -30,7 +30,7 @@
   ]
   const AGENT_EFFECTS: [AgentEffect, Key, Key, number][] = [
     ['snake', 'settings.effectSnake', 'settings.agentSnakeHint', 2.4],
-    ['sweep', 'settings.effectSweep', 'settings.agentSweepHint', 2.4],
+    ['sweep', 'settings.effectSweep', 'settings.agentSweepHint', 1.8],
     ['ping', 'settings.effectPing', 'settings.agentPingHint', 1.8],
     ['off', 'settings.effectNone', 'settings.agentNoneHint', 0],
   ]
