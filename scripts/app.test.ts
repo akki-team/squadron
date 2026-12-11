@@ -1,8 +1,8 @@
-import { appendFileSync, mkdtempSync, statSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdtempSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { instanceOf } from './app.mjs'
+import { instanceOf, takeSlot } from './app.mjs'
 import { answer, since, wrap } from './drive.mjs'
 
 describe('dev instance names', () => {
@@ -10,6 +10,18 @@ describe('dev instance names', () => {
     expect(instanceOf('/home/q/Projects/squadron/.claude/worktrees/pulls-review')).toBe('pulls-review')
     expect(instanceOf('/home/q/Projects/squadron-browser')).toBe('squadron-browser')
     expect(instanceOf('/home/q/Projects/Squadron Fix_2')).toBe('squadron-fix-2')
+  })
+})
+
+describe('headless slots', () => {
+  it('hand out free slots, refuse when live processes hold them all, and reclaim dead ones', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'slots-'))
+    expect(takeSlot(dir, 2, 'a').file).toBe(join(dir, '0'))
+    expect(takeSlot(dir, 2, 'b').file).toBe(join(dir, '1'))
+    expect(takeSlot(dir, 2, 'c')).toEqual({ held: ['a', 'b'] })
+    writeFileSync(join(dir, '1'), `${2 ** 30} b`)
+    expect(takeSlot(dir, 2, 'c').file).toBe(join(dir, '1'))
+    expect(readdirSync(dir).sort()).toEqual(['0', '1'])
   })
 })
 
