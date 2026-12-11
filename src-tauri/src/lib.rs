@@ -37,6 +37,7 @@ pub mod system;
 pub mod terminal;
 mod troubleshoot;
 pub mod trust;
+mod updates;
 pub mod usage;
 pub mod wasm;
 
@@ -3611,6 +3612,7 @@ pub fn run() {
             system_load,
             system_processes,
             package_manager_busy,
+            updates::install_update,
             title_bar_double_click,
             squadron_changelog,
             stop_turn,
