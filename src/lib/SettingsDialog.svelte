@@ -147,7 +147,7 @@
 <Dialog title={t('settings.title')} {onclose} full>
   {#snippet actions()}
     <label class="search">
-      <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
+      <Icon name="search" />
       <input
         bind:this={field}
         bind:value={query}
@@ -319,7 +319,7 @@
     color: var(--text-dim);
   }
 
-  .search svg {
+  .search :global(svg.icon) {
     flex: none;
     fill: none;
     stroke: currentColor;

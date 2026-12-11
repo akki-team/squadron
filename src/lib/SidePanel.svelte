@@ -1,4 +1,5 @@
 <script module lang="ts">
+  import Icon from './Icon.svelte'
   const live = new Set<HTMLElement>()
 </script>
 
@@ -152,7 +153,7 @@
   <div class="top">
     {#if back}
       <button class="back" aria-label={t('review.backToList')} title={t('review.backToList')} onclick={back}>
-        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6" /></svg>
+        <Icon name="back" size={18} />
       </button>
     {/if}
     <div class="title">
@@ -274,7 +275,7 @@
     color: var(--text-strong);
   }
 
-  .back svg {
+  .back :global(svg.icon) {
     fill: none;
     stroke: currentColor;
     stroke-width: 2;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte'
   import ColorPick from './ColorPick.svelte'
   import GroupTile from './GroupTile.svelte'
   import { chain, GROUP_ICONS, initials, readImage } from './grouptabs'
@@ -39,7 +40,7 @@
     <span class="sec">{t('shell.groupColor')}</span>
     <div class="colors">
       <button class="none" aria-label={t('shell.groupNoColor')} title={t('shell.groupNoColor')} aria-pressed={!group.color} onclick={() => ((guessed = false), look({ color: '' }))}>
-        <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" /></svg>
+        <Icon name="close" size={12} />
       </button>
       <ColorPick value={group.color ?? ''} label={t('shell.groupColor')} onpick={(color) => ((guessed = false), look({ color }))} />
     </div>
@@ -57,7 +58,7 @@
         <button class="ic" aria-pressed="true" title={t('shell.groupYourImage')}><img src={group.image} alt={t('shell.groupYourImage')} /></button>
       {/if}
       <label class="ic upload" title={t('shell.groupUpload')}>
-        <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14" /></svg>
+        <Icon name="upload" size={15} />
         <input type="file" accept="image/*" aria-label={t('shell.groupUpload')} onchange={upload} />
       </label>
     </div>
@@ -74,7 +75,7 @@
         <GroupTile {group} />
         {#if group.label === 'top'}<span class="gname">{chain(projects.groups, id)[0]?.name}</span>{:else if group.label === 'low'}<span class="gname">{group.name}</span>{/if}
         <span class="gcount">2</span>
-        <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+        <Icon name="chevron" size={12} />
       </span>
       <small>{t('shell.groupPreview')}</small>
     </div>
@@ -251,7 +252,7 @@
     color: var(--text-muted);
   }
 
-  .sample svg {
+  .sample :global(svg.icon) {
     color: var(--text-dim);
   }
 

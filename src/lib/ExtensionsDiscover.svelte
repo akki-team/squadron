@@ -88,13 +88,13 @@
 <div class="top">
   <div class="bar">
     <label class="search">
-      <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+      <Icon name="search" />
       <input placeholder={t('extensions.searchCatalog')} aria-label={t('extensions.searchLabel')} spellcheck="false" autocomplete="off" bind:value={query} />
     </label>
     <span class="split" data-add-menu>
       <button class="btn btn-ghost main" onclick={() => ((work.error = ''), (dialog = 'repo'))}><Icon name="branch" />{t('extensions.fromRepo')}</button>
       <button class="btn btn-ghost more" aria-label={t('extensions.moreWays')} aria-haspopup="menu" aria-expanded={menu} onclick={() => (menu = !menu)}>
-        <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+        <Icon name="chevron" size={12} />
       </button>
       {#if menu}
         <div class="menu" role="menu" aria-label={t('extensions.moreWays')}>
@@ -255,7 +255,7 @@
     box-shadow: inset 0 0 0 2px var(--border-focus);
   }
 
-  .search svg {
+  .search :global(svg.icon) {
     flex: none;
     fill: none;
     stroke: var(--text-dim);
@@ -334,7 +334,7 @@
     background: var(--surface-3);
   }
 
-  .more svg {
+  .more :global(svg.icon) {
     fill: none;
     stroke: currentColor;
     stroke-width: 2;

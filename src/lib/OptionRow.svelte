@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte'
   import type { Snippet } from 'svelte'
 
   type Choice = { value: string; label: string; detail?: string; off?: boolean; tone?: string }
@@ -24,7 +25,7 @@
     <span class="option-icon" aria-hidden="true">{@render icon()}</span>
     <span class="option-key">{label}</span>
     <span class="option-value {tone}">{value}</span>
-    <svg class="option-updown" width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 9l4-4 4 4M16 15l-4 4-4-4" /></svg>
+    <Icon name="updown" class="option-updown" size={12} />
   </button>
   {#if open}
     <div class="option-menu" role="listbox" aria-label={label}>

@@ -12,7 +12,7 @@ Reread before any mockup, artifact, html block or style change.
 - `--background*` is the blue of background tasks, not a surface background. Ink on copper is `--accent-ink`.
 - Radii: 6px for cards, 8px for dialogs and for conversation cards with a tone bar (PullCard, FileCard, LinkCard), 4px for buttons and fields.
 - Outlines as `box-shadow: inset 0 0 0 1px …`, not `border`, except zone separators.
-- Start from the CSS of the closest existing component (file named in "Components") instead of inventing. Reuse `StatusIcon`, `ModeIcon`, `Icon`, `Avatar`, `SidePanel`, `Dialog`, `Confirm`, `Select` rather than redrawing them. A component drawn inside another is imported, never copied, so that changing it changes it everywhere; a variant is a prop or a custom property the parent sets explicitly. `scripts/design.test.ts` fails when an SVG path of a component appears in a second one (its `copied` list holds the older copies, to move into `Icon` one by one).
+- Start from the CSS of the closest existing component (file named in "Components") instead of inventing. Reuse `StatusIcon`, `ModeIcon`, `Icon`, `Avatar`, `SidePanel`, `Dialog`, `Confirm`, `Select` rather than redrawing them. A component drawn inside another is imported, never copied, so that changing it changes it everywhere; a variant is a prop or a custom property the parent sets explicitly. `scripts/design.test.ts` fails when an SVG drawing or path of a component appears in a second one.
 - Use the `app.css` classes (`.btn*`, `.field`, `.option-*`, `.effect-*`, `.sr-only`) without redefining them.
 
 ## Mockups and artifacts
@@ -220,7 +220,8 @@ Background `--text`, text `--ink`. The bubble has its bottom-right corner pinche
 
 ### Icons and building blocks (to reuse)
 - **StatusIcon** (10px, `size` prop): working = `--ok` arc (30 %, round ends) turning on a `--ok` 25 % track (1.4s), background = three dots of 0.3 × size `--text-dim` hopping in turn (1.2s), `--background` inside BackgroundCard, waiting = 8px `--accent` dot + 4px halo, done = `--done` check, interrupted = `--text-2` square, error = `--err` cross.
-- **Icon**: 24 SVG with 2px `currentColor` outline, 14px by default, names in `Icon.svelte`. Prefer it to an inline SVG.
+- **Icon**: 24 SVG with 2px `currentColor` outline, 14px by default, names in `Icon.svelte`; any other attribute (`class`, `style`, `role`, `aria-label`) goes on its `<svg>`, so a parent styles it with `.parent :global(svg.icon)` or an inline `style`. `spinner` turns (1.4s). Never an inline SVG for a glyph `Icon` has: add the glyph to `Icon` instead.
+- **Ring**: 34px loading ring, `--accent` arc turning on a `--surface-4` track (1.1s, 3s under `prefers-reduced-motion`), in DiffPanel and PullsView while they fetch.
 - **ModeIcon**: diagram of a panel's placement (slide, side, bottom, full).
 - **Avatar**: 24px round `--surface-4`, initials 700 `--text-2`.
 - **PersonaChip**: 22px, radius 3px, `--persona-bg` + `--persona-line` outline, mono 500 12px `--persona`.

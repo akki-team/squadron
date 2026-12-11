@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte'
   import { KIND_ICONS, kindOf } from './Attachment.svelte'
 
   let { path, count = 0, light = false }: { path: string; count?: number; light?: boolean } = $props()
@@ -11,7 +12,7 @@
 
 <span class="chip {folder ? 'folder' : kind}" class:light title={path}>
   {#if folder}
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><path d="M3 10h18" fill="none" /></svg>
+    <Icon name="folder" />
     <span><span class="parent">{trimmed.slice(0, -name.length)}</span>{name}</span><span class="count">{count}</span>
   {:else}
     <i aria-hidden="true"><svg viewBox="0 0 24 24">{@html KIND_ICONS[kind]}</svg></i>{name}
@@ -47,7 +48,8 @@
     color: var(--kind);
   }
 
-  .chip svg {
+  .chip svg,
+  .chip :global(svg.icon) {
     width: 10px;
     height: 10px;
     fill: none;
@@ -62,7 +64,8 @@
     padding-left: 6px;
   }
 
-  .chip.folder svg {
+  .chip.folder svg,
+  .chip.folder :global(svg.icon) {
     width: 14px;
     height: 14px;
     margin-right: 1px;
@@ -118,7 +121,8 @@
     color: color-mix(in srgb, var(--accent-ink) 58%, transparent);
   }
 
-  .light.folder svg {
+  .light.folder svg,
+  .light.folder :global(svg.icon) {
     color: var(--accent-ink);
     fill-opacity: 0.2;
   }

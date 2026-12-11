@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte'
   import { invoke } from '@tauri-apps/api/core'
   import { FitAddon } from '@xterm/addon-fit'
   import { Terminal } from '@xterm/xterm'
@@ -125,7 +126,7 @@
   {/snippet}
   <div class="screen"><div class="host" bind:this={host}></div></div>
   <div class="foot">
-    <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg>
+    <Icon name="info" size={15} />
     <span>{t('shell.terminalNote')}</span>
     {#if to && onsend}
       <button class="btn btn-secondary" disabled={!selection} onclick={() => term && onsend(term.getSelection())}>
@@ -238,7 +239,7 @@
     font-size: 12.5px;
   }
 
-  .foot svg {
+  .foot :global(svg.icon) {
     flex: none;
     fill: none;
     stroke: var(--text-dim);

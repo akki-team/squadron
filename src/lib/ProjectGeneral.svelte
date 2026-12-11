@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte'
   import { open } from '@tauri-apps/plugin-dialog'
   import ColorPick from './ColorPick.svelte'
   import { GROUP_ICONS, readImage } from './grouptabs'
@@ -56,7 +57,7 @@
           <button class="ic" aria-pressed="true" title={t('shell.groupYourImage')}><img src={project.image} alt={t('shell.groupYourImage')} /></button>
         {/if}
         <label class="ic upload" title={t('shell.groupUpload')}>
-          <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14" /></svg>
+          <Icon name="upload" size={15} />
           <input type="file" accept="image/*" aria-label={t('shell.groupUpload')} onchange={upload} />
         </label>
       </div>

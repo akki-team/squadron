@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Ring from './Ring.svelte'
   import ProjectMark from './ProjectMark.svelte'
   import { tick, untrack, type Snippet } from 'svelte'
   import { invoke } from '@tauri-apps/api/core'
@@ -238,7 +239,7 @@
     <div class="heading">
       {#if onclose}
         <button class="back" aria-label={t('review.backToConversation')} title={t('review.backToConversation')} onclick={onclose}>
-          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6" /></svg>
+          <Icon name="back" size={18} />
         </button>
       {/if}
       <h1>{t('review.pullRequests')} · <ProjectMark {project} size={22}><span class="square" aria-hidden="true" style:background={project.color}></span></ProjectMark>{project.name}</h1>
@@ -259,7 +260,7 @@
       {@render noForge(covered.remote)}
     {:else if !found}
       <div class="fetching" role="status">
-        <svg class="ring" width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle class="track" cx="17" cy="17" r="14" /><circle class="arc" cx="17" cy="17" r="14" /></svg>
+        <Ring />
         <strong>{t('review.lookingForPulls')}</strong>
         <span class="why">{t('review.lookingWhy', { project: project.name })}</span>
       </div>
@@ -400,7 +401,7 @@
     {#if lead?.icon}
       <button class="btn lead agent" class:starting={lead.spinning} title={lead.title ?? lead.label} disabled={lead.spinning || (!!busy && !lead.always)} onclick={() => ((menu = ''), lead.run())}>
         <span class="sign">
-          {#if lead.spinning}<svg class="spin" width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="40 20" /></svg>
+          {#if lead.spinning}<Icon name="spinner" size={12} />
           {:else if lead.again}<svg class="again" width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" /></svg>
           {:else if lead.status}<StatusIcon status={lead.status} />
           {:else}<Icon name={lead.icon} />{/if}
@@ -412,7 +413,7 @@
       <button class="btn {firstPrimary ? 'btn-primary' : 'btn-secondary'} first" title={first.title} aria-pressed={firstPressed} disabled={!!busy && !first.always} onclick={() => ((menu = ''), first.run())}>{first.label}</button>
     {/if}
     <button class="btn {primary ? 'btn-primary' : 'btn-secondary'} main" class:alone={!more.length} title={main.title} aria-pressed={pressed} disabled={frozen || (!!busy && !main.always)} onclick={() => ((menu = ''), main.run())}>
-      {#if main.spinning}<svg class="spin" width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-dasharray="40 20" /></svg>{/if}
+      {#if main.spinning}<Icon name="spinner" size={12} />{/if}
       {main.label}
     </button>
     {#if more.length}
@@ -425,7 +426,7 @@
         aria-expanded={menu === key}
         onclick={() => (menu = menu === key ? '' : key)}
       >
-        <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+        <Icon name="chevron" size={12} />
       </button>
     {/if}
     {#if menu === key}
@@ -467,7 +468,7 @@
     {/if}
     {#if pull.comments}
       <span class="talk" title={t('review.commentCount', { count: pull.comments })}
-        ><svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" /></svg>{pull.comments}</span
+        ><Icon name="comment" size={12} />{pull.comments}</span
       >
     {/if}
   </span>
@@ -552,7 +553,8 @@
     opacity: 0.6;
   }
 
-  .refresh svg {
+  .refresh svg,
+  .refresh :global(svg.icon) {
     fill: none;
     stroke: currentColor;
     stroke-width: 2;
@@ -601,7 +603,7 @@
     color: var(--text-strong);
   }
 
-  .back svg {
+  .back :global(svg.icon) {
     fill: none;
     stroke: currentColor;
     stroke-width: 2;
@@ -858,7 +860,7 @@
     gap: 4px;
   }
 
-  .talk svg {
+  .talk :global(svg.icon) {
     fill: none;
     stroke: currentColor;
     stroke-width: 2;
@@ -955,14 +957,7 @@
     padding: 0;
   }
 
-  .spin {
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 3;
-    animation: spin 1.4s linear infinite;
-  }
-
-  .more svg {
+  .more :global(svg.icon) {
     fill: none;
     stroke: currentColor;
     stroke-width: 2;
@@ -1114,22 +1109,6 @@
     max-width: 420px;
     font-size: 12.5px;
     color: var(--text-dim);
-  }
-
-  .ring {
-    fill: none;
-    stroke-width: 3;
-    animation: spin 1.1s linear infinite;
-  }
-
-  .ring .track {
-    stroke: var(--surface-4);
-  }
-
-  .ring .arc {
-    stroke: var(--accent);
-    stroke-linecap: round;
-    stroke-dasharray: 22 66;
   }
 
   .no-forge {

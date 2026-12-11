@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import Ring from './Ring.svelte'
   import type { Person } from './ChangedFiles.svelte'
 
   const selves: Record<string, Promise<Person | null>> = {}
@@ -951,7 +952,7 @@
         <span class="why">{errorText(pullError)}</span>
         <button class="btn btn-secondary" onclick={() => attempt++}>{t('common.tryAgain')}</button>
       {:else}
-        <svg class="ring" width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle class="track" cx="17" cy="17" r="14" /><circle class="arc" cx="17" cy="17" r="14" /></svg>
+        <Ring />
         <strong>{t('review.fetching', { number: String(pull!.number) })}</strong>
         <span class="branches">{pull!.branch} → {pull!.base}</span>
         <span class="why">{t('review.fetchingWhy', { host: hostName(pull!) })}</span>
@@ -1056,7 +1057,7 @@
                 aria-label={open ? t('review.foldFile', { path: f.path }) : t('review.unfoldFile', { path: f.path })}
                 onclick={() => setOpen(f.path, !open)}
               >
-                <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+                <Icon name="next" size={12} />
               </button>
               {#if patch && typeof patch === 'object' && 'status' in patch}
                 <span class="badge" class:new={patch.status === 'NEW'} class:gone={patch.status === 'DELETED'}>{badge(patch.status)}</span>
@@ -1075,7 +1076,7 @@
                 title={seenAs === 'changed' ? t('review.changedSinceViewed') : undefined}
                 onclick={(e) => toggleViewed(f.path, e)}
               >
-                <span class="box" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></span>
+                <span class="box" aria-hidden="true"><Icon name="check" size={10} /></span>
                 {seenAs === 'changed' ? t('review.changedViewed') : t('review.viewed')}
               </button>
             </div>
@@ -1207,7 +1208,7 @@
           <strong>{t('review.viewThreads')}</strong>
           {#if pending.length}<span class="talks">{pending.length}</span>{/if}
           <button class="fold-threads" aria-label={t('review.hideThreads')} title={t('review.hideThreads')} onclick={() => setThreads(false)}>
-            <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+            <Icon name="next" />
           </button>
         </div>
         <PullThreads {pull} {folder} {reviewKey} {threads} self={me?.name ?? ''} drafts={review} onfresh={() => fresh++} ongo={goToThread} ondraft={goToDraft} ondrop={drop} onedit={(c, text) => (c.note = text)} />
@@ -1255,7 +1256,7 @@
           {#if me}
             <span class="self"><Avatar name={me.name} src={me.avatar} size={20} /></span>
           {:else}
-            <span class="me" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" /></svg></span>
+            <span class="me" aria-hidden="true"><Icon name="comment" size={11} /></span>
           {/if}
           <div class="said">
             <span class="who"><strong>{t('common.you')}</strong> · {review.includes(c) ? t('review.inReviewNotPosted') : t('review.inNextMessageTo', { agent: agent?.name ?? '' })}</span>
@@ -1340,7 +1341,7 @@
         aria-expanded={addMenu === where}
         onclick={() => (addMenu = addMenu === where ? null : where)}
       >
-        <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+        <Icon name="chevron" size={12} />
       </button>
     {/if}
     {#if addMenu === where}
@@ -1491,7 +1492,8 @@
     color: var(--accent-ink);
   }
 
-  .me svg {
+  .me svg,
+  .me :global(svg.icon) {
     fill: currentColor;
   }
 
@@ -1770,7 +1772,8 @@
     border-radius: 0 4px 4px 0;
   }
 
-  .add .more svg {
+  .add .more svg,
+  .add .more :global(svg.icon) {
     width: 12px;
     height: 12px;
     flex: none;
@@ -2079,33 +2082,11 @@
     margin-top: 8px;
   }
 
-  .ring {
-    fill: none;
-    stroke-width: 3;
-    animation: spin 1.1s linear infinite;
-  }
-
-  .ring .track {
-    stroke: var(--surface-4);
-  }
-
-  .ring .arc {
-    stroke: var(--accent);
-    stroke-linecap: round;
-    stroke-dasharray: 22 66;
-  }
-
   .failed {
     fill: none;
     stroke: var(--err);
     stroke-width: 2;
     stroke-linecap: round;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .ring {
-      animation-duration: 3s;
-    }
   }
 
   .tree-toggle {
@@ -2118,7 +2099,8 @@
     color: var(--text-muted);
   }
 
-  .tree-toggle svg {
+  .tree-toggle svg,
+  .tree-toggle :global(svg.icon) {
     fill: none;
     stroke: currentColor;
     stroke-width: 2;
@@ -2207,7 +2189,8 @@
     color: var(--text-strong);
   }
 
-  .fold-threads svg {
+  .fold-threads svg,
+  .fold-threads :global(svg.icon) {
     fill: none;
     stroke: currentColor;
     stroke-width: 2;
@@ -2249,14 +2232,15 @@
     color: var(--text-strong);
   }
 
-  .fold-file svg {
+  .fold-file svg,
+  .fold-file :global(svg.icon) {
     fill: none;
     stroke: currentColor;
     stroke-width: 2.5;
     transition: transform 0.12s;
   }
 
-  .fold-file[aria-expanded='true'] svg {
+  .fold-file[aria-expanded='true'] :global(svg.icon) {
     transform: rotate(90deg);
   }
 
@@ -2314,7 +2298,8 @@
     box-shadow: inset 0 0 0 1px var(--text-faint);
   }
 
-  .mark-viewed svg {
+  .mark-viewed svg,
+  .mark-viewed :global(svg.icon) {
     fill: none;
     stroke: var(--accent-ink);
     stroke-width: 3.5;
@@ -2331,7 +2316,7 @@
     box-shadow: none;
   }
 
-  .mark-viewed[aria-checked='true'] svg {
+  .mark-viewed[aria-checked='true'] :global(svg.icon) {
     visibility: visible;
   }
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte'
   import { counts, EDITS } from './diff'
   import { toolLabel } from './agents.svelte'
   import { t, type Key } from './i18n/index.svelte'
@@ -39,7 +40,7 @@
   <details class="row-box" class:failed open={failed} data-call={call.id}>
     <summary class="row">
       {#if failed}
-        <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" /></svg>
+        <Icon name="close" size={12} />
       {/if}
       <span class="name">{toolLabel(call.name)}</span>
       <span class="arg" title={plain(arg)}><Marked text={arg} /></span>
@@ -149,20 +150,12 @@
 
   .failed .name,
   .failed .code,
-  .failed svg {
+  .failed :global(svg.icon) {
     color: var(--err-text);
   }
 
   .failed .arg {
     color: #f8d5cc;
-  }
-
-  svg {
-    flex: none;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 3;
-    stroke-linecap: round;
   }
 
   pre {

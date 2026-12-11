@@ -1,8 +1,10 @@
 <script lang="ts">
-  let { name, size = 14 }: { name: string; size?: number } = $props()
+  import type { SVGAttributes } from 'svelte/elements'
+
+  let { name, size = 14, ...rest }: { name: string; size?: number } & SVGAttributes<SVGSVGElement> = $props()
 </script>
 
-<svg class="icon" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+<svg width={size} height={size} viewBox="0 0 24 24" aria-hidden={rest['aria-label'] ? undefined : 'true'} {...rest} class={['icon', name === 'spinner' && 'spin', rest.class]}>
   {#if name === 'restricted'}
     <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" /><path d="M9 12h6" />
   {:else if name === 'clock'}
@@ -74,7 +76,7 @@
   {:else if name === 'copy'}
     <rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V5a1 1 0 0 1 1-1h9" />
   {:else if name === 'folder'}
-    <path d="M3 7h6l2 2h10v10H3z" />
+    <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
   {:else if name === 'file-new'}
     <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M12 12v6M9 15h6" />
   {:else if name === 'rename'}
@@ -107,6 +109,38 @@
     <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
   {:else if name === 'mcp'}
     <path d="M9 2v4M15 2v4M7 6h10v4a5 5 0 0 1-5 5 5 5 0 0 1-5-5V6z" /><path d="M12 15v4M9 22h6" />
+  {:else if name === 'chevron-up'}
+    <path d="M6 15l6-6 6 6" />
+  {:else if name === 'back'}
+    <path d="M19 12H5M11 18l-6-6 6-6" />
+  {:else if name === 'prev'}
+    <path d="M15 6l-6 6 6 6" />
+  {:else if name === 'search'}
+    <circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" />
+  {:else if name === 'comment'}
+    <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />
+  {:else if name === 'warning'}
+    <path d="M12 3l9 16H3zM12 10v4M12 17h.01" />
+  {:else if name === 'lock'}
+    <rect x="5" y="10.5" width="14" height="10" rx="2" /><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3" />
+  {:else if name === 'mic'}
+    <rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+  {:else if name === 'open'}
+    <path d="M7 17L17 7M8 7h9v9" />
+  {:else if name === 'upload'}
+    <path d="M12 16V4M7 9l5-5 5 5M5 20h14" />
+  {:else if name === 'sparkle'}
+    <path d="M12 3l2.4 5.6L20 11l-5.6 2.4L12 19l-2.4-5.6L4 11l5.6-2.4z" />
+  {:else if name === 'updown'}
+    <path d="M8 9l4-4 4 4M16 15l-4 4-4-4" />
+  {:else if name === 'window'}
+    <rect x="3" y="7" width="14" height="14" rx="2" /><path d="M10 3h11v11" />
+  {:else if name === 'attach'}
+    <path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9" />
+  {:else if name === 'more'}
+    <circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" />
+  {:else if name === 'spinner'}
+    <circle cx="12" cy="12" r="9" stroke-dasharray="40 20" />
   {/if}
 </svg>
 
@@ -118,5 +152,9 @@
     stroke-width: 2;
     stroke-linecap: round;
     stroke-linejoin: round;
+  }
+
+  .spin {
+    animation: spin 1.4s linear infinite;
   }
 </style>

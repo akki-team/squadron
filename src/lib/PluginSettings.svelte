@@ -136,7 +136,7 @@
 
 <div class="top">
   <label class="search">
-    <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+    <Icon name="search" />
     <input placeholder={t('plugins.search')} aria-label={t('plugins.searchLabel')} spellcheck="false" autocomplete="off" bind:value={query} />
   </label>
   <div class="chips" role="group" aria-label={t('plugins.filters')}>
@@ -336,7 +336,7 @@
 {/if}
 
 <style>
-  svg {
+  .search :global(svg.icon) {
     flex: none;
     fill: none;
     stroke: var(--text-dim);

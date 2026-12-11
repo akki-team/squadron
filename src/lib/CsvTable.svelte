@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte'
   import { tick } from 'svelte'
   import { compareCells, delimiterOf, numericColumns, parseCsv } from './csv'
   import { t } from './i18n/index.svelte'
@@ -94,7 +95,7 @@
               <th class:number={numeric[column]} aria-sort={sort?.column === column ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined}>
                 <button type="button" title={header[column]} onclick={() => order(column)}>
                   <span>{header[column] ?? ''}</span>
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+                  <Icon name="chevron" />
                 </button>
                 <span class="grip" aria-hidden="true" onpointerdown={(e) => resize(e, column)}></span>
               </th>
@@ -263,7 +264,7 @@
     color: var(--text-strong);
   }
 
-  .sheet .grid th svg {
+  .sheet .grid th :global(svg.icon) {
     flex: none;
     width: 11px;
     height: 11px;
@@ -275,15 +276,15 @@
     opacity: 0;
   }
 
-  .sheet .grid th button:hover svg {
+  .sheet .grid th button:hover :global(svg.icon) {
     opacity: 0.5;
   }
 
-  .sheet .grid th[aria-sort] svg {
+  .sheet .grid th[aria-sort] :global(svg.icon) {
     opacity: 1;
   }
 
-  .sheet .grid th[aria-sort='ascending'] svg {
+  .sheet .grid th[aria-sort='ascending'] :global(svg.icon) {
     transform: rotate(180deg);
   }
 

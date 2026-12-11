@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import Icon from './Icon.svelte'
   export const cardOf = (text: string) => (/^Usage: \/config\b/.test(text) ? 'config' : /^\d+ MCP server\(s\):/.test(text) ? 'mcp' : undefined)
 </script>
 
@@ -72,7 +73,7 @@
         {#each own as setting (setting.key)}{@render row(setting)}{/each}
         {#if terminal.length}
           <button class="fold" aria-expanded={!folded || (!!q && !own.length)} onclick={() => (folded = !folded)}>
-            <svg width="10" height="10" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+            <Icon name="next" size={10} />
             {t('settings.claudeConfigTerminal')} <small>{t('conversation.terminalCount', { count: terminal.length })}</small>
           </button>
           {#if !folded || (q && !own.length)}
@@ -370,14 +371,14 @@
     color: var(--text-faint);
   }
 
-  .fold svg {
+  .fold :global(svg.icon) {
     fill: none;
     stroke: currentColor;
     stroke-width: 2.5;
     transition: transform 0.15s;
   }
 
-  .fold[aria-expanded='true'] svg {
+  .fold[aria-expanded='true'] :global(svg.icon) {
     transform: rotate(90deg);
   }
 

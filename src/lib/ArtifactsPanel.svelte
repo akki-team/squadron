@@ -257,7 +257,7 @@
         onclick={() => ((menu = !menu), (more = false))}
       >
         {#if shared}<span class="dot" aria-hidden="true"></span>{/if}{t('agent.artifactShareMenu')}
-        <svg class="chevron" width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+        <Icon name="chevron" class="chevron" size={12} />
       </button>
       {#if menu}
         <div class="menu" role="menu" aria-label={t('agent.artifactShareMenu')}>
@@ -336,7 +336,7 @@
           aria-expanded={more}
           onclick={() => ((more = !more), (menu = false))}
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
+          <Icon name="more" />
         </button>
         {#if more}
           <div class="menu narrow" role="menu" aria-label={t('agent.artifactMore')}>
@@ -385,7 +385,7 @@
     {/if}
     {#if !windowed}
       <button class="btn btn-ghost window" aria-label={t('conversation.openInWindow')} title={t('conversation.openInWindow')} onclick={() => (popOut(agent), onclose())}>
-        <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="14" height="14" rx="2" /><path d="M10 3h11v11" /></svg>
+        <Icon name="window" size={15} />
       </button>
     {/if}
   {/snippet}
@@ -415,9 +415,9 @@
             : p?.message || (band.queued ? t('agent.artifactQueued') : own(band.destination) ? t('agent.artifactSharing', { name: agent.name }) : t(band.verb === 'share' ? 'agent.artifactBusyShare' : band.verb === 'update' ? 'agent.artifactBusyUpdate' : 'agent.artifactBusyUnshare', { who: band.by }))}
     <div class="band {band.state}" role="status">
       {#if band.state === 'done'}
-        <span class="badge" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7" /></svg></span>
+        <span class="badge" aria-hidden="true"><Icon name="check" size={12} /></span>
       {:else if band.state === 'err'}
-        <span class="badge" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19" /></svg></span>
+        <span class="badge" aria-hidden="true"><Icon name="close" size={11} /></span>
       {:else}
         <span class="orb" aria-hidden="true"></span>
       {/if}
@@ -642,7 +642,7 @@
     animation: none;
   }
 
-  .badge svg {
+  .badge :global(svg.icon) {
     fill: none;
     stroke: currentColor;
     stroke-width: 3.5;
@@ -800,7 +800,7 @@
     color: var(--text-strong);
   }
 
-  .chevron {
+  .share :global(.chevron) {
     fill: none;
     stroke: currentColor;
     stroke-width: 2;
@@ -1001,7 +1001,7 @@
     padding: 0;
   }
 
-  .window svg {
+  .window :global(svg.icon) {
     fill: none;
     stroke: currentColor;
     stroke-width: 2;

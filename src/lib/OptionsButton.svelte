@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte'
   import { advisorIdle, advising, effortLabel, modeLabel, modelLabel } from './format'
   import { t } from './i18n/index.svelte'
   import type { Options } from './stream'
@@ -31,7 +32,7 @@
   {/if}
   {#if advising(options)}
     <span class="advisor" class:idle={advisorIdle(options)} title={advisorIdle(options) ? t('settings.advisorBelow', { model: modelLabel(options.model) }) : `${t('settings.advisor')} · ${modelLabel(options.advisor!)}`}
-      ><svg width="11" height="11" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.4 5.6L20 11l-5.6 2.4L12 19l-2.4-5.6L4 11l5.6-2.4z" /></svg>{modelLabel(options.advisor!).split(' ')[0]}</span
+      ><Icon name="sparkle" size={11} />{modelLabel(options.advisor!).split(' ')[0]}</span
     >
   {/if}
   <span class="mode tone-{shown}" title={modeTitle}>{modeLabel(shown)}</span>
@@ -214,7 +215,7 @@
     text-decoration: line-through;
   }
 
-  .settings .advisor svg {
+  .settings .advisor :global(svg.icon) {
     fill: none;
     stroke: currentColor;
     stroke-width: 2;

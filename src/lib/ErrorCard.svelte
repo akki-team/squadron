@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte'
   import { copyText } from './clipboard'
   import { invoke } from '@tauri-apps/api/core'
   import { open } from '@tauri-apps/plugin-dialog'
@@ -36,7 +37,7 @@
   {#if entry.missing}
     <div class="title">
       <span class="icon" aria-hidden="true">
-        <svg width="16" height="16" viewBox="0 0 24 24"><path d="M4 17l6-6-6-6M12 19h8" /></svg>
+        <Icon name="terminal" size={16} />
       </span>
       <h2 id="error-{entry.at}">{t('agent.claudeNotFound')}</h2>
     </div>
@@ -73,7 +74,7 @@
   {:else}
     <div class="title">
       <span class="icon" aria-hidden="true">
-        <svg width="16" height="16" viewBox="0 0 24 24"><path d="M12 3l9 16H3zM12 10v4M12 17h.01" /></svg>
+        <Icon name="warning" size={16} />
       </span>
       <span class="head">
         <h2 id="error-{entry.at}">{t('agent.sessionStopped')}</h2>

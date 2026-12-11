@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte'
   import { t } from './i18n/index.svelte'
   import type { Status } from './stream'
 
@@ -15,17 +16,13 @@
 {:else if status === 'waiting'}
   <span class="dot" role="img" aria-label={t('conversation.statusWaiting')}></span>
 {:else if status === 'done'}
-  <svg width={size} height={size} viewBox="0 0 24 24" role="img" aria-label={t('conversation.statusDone')}>
-    <path d="M4 12l5 5L20 6" fill="none" stroke="var(--done)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
-  </svg>
+  <Icon name="check" {size} role="img" aria-label={t('conversation.statusDone')} style="color: var(--done); stroke-width: 3.5" />
 {:else if status === 'interrupted'}
   <svg width={size} height={size} viewBox="0 0 24 24" role="img" aria-label={t('conversation.statusInterrupted')}>
     <rect x="5" y="5" width="14" height="14" rx="2" fill="var(--text-2)" />
   </svg>
 {:else}
-  <svg width={size} height={size} viewBox="0 0 24 24" role="img" aria-label={t('conversation.error')}>
-    <path d="M5 5l14 14M19 5L5 19" fill="none" stroke="var(--err)" stroke-width="4" stroke-linecap="round" />
-  </svg>
+  <Icon name="close" {size} role="img" aria-label={t('conversation.error')} style="color: var(--err); stroke-width: 4" />
 {/if}
 
 <style>

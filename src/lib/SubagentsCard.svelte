@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte'
   import { clock } from './agents.svelte'
   import { duration, tokens } from './format'
   import { t } from './i18n/index.svelte'
@@ -36,7 +37,7 @@
 <section class="subagents" data-call={ids.join(' ')} aria-label={t('conversation.subagentsLaunched')}>
   <div class="head">
     <span class="icon" aria-hidden="true">
-      <svg width="16" height="16" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2" /><circle cx="6" cy="19" r="2" /><circle cx="18" cy="12" r="2" /><path d="M6 7v10M6 12h10" /></svg>
+      <Icon name="subagents" size={16} />
     </span>
     <span class="what">
       <strong>{t('conversation.launchedCount', { count: subs.length })} <span class="type">· {types}</span></strong>
@@ -116,7 +117,7 @@
     background: var(--surface-3);
   }
 
-  .icon svg {
+  .icon :global(svg.icon) {
     fill: none;
     stroke: var(--text);
     stroke-width: 1.8;

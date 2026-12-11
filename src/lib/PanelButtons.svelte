@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte'
   import { displayOf, setDisplay, type PanelKind } from './layout.svelte'
   import { MODES, modeHint, modeLabel, modeShort } from './panels'
   import { t } from './i18n/index.svelte'
@@ -28,7 +29,7 @@
     <button class="trigger" aria-label={t('shell.panelPlacement')} aria-expanded={open} title={t(modeLabel[mode])} bind:this={trigger} onclick={() => (open = !open)}>
       <ModeIcon {mode} />
       <span>{t(modeShort[mode])}</span>
-      <svg class="glyph chevron" width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+      <Icon name="chevron" class="glyph chevron" size={12} />
     </button>
     {#if open}
       <div class="menu" role="group" aria-label={t('shell.panelPlacement')} data-covers>
@@ -47,7 +48,7 @@
               <b>{t(modeLabel[each])}</b>
               <span>{t(modeHint[each])}</span>
             </span>
-            {#if mode === each}<svg class="glyph check" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>{/if}
+            {#if mode === each}<Icon name="check" class="glyph check" />{/if}
           </button>
         {/each}
       </div>
@@ -84,16 +85,7 @@
     color: var(--accent);
   }
 
-  .glyph {
-    flex: none;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-
-  .chevron {
+  .trigger :global(.chevron) {
     opacity: 0.7;
   }
 
@@ -152,7 +144,7 @@
     color: var(--accent-soft);
   }
 
-  .check {
+  .menu :global(.check) {
     color: var(--accent-soft);
   }
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte'
   import { invoke } from '@tauri-apps/api/core'
   import { untrack } from 'svelte'
   import { browser, type BrowserTab } from './browser.svelte'
@@ -183,10 +184,10 @@
       <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
     </button>
     <button type="button" class="nav" aria-label={t('browser.reload')} title={t('browser.reload')} disabled={!tab} onclick={() => tab && invoke('browser_reload', { tab: tab.id }).catch(fail)}>
-      <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" /></svg>
+      <Icon name="retry" size={15} />
     </button>
     <button type="button" class="nav" aria-label={t('browser.annotate')} aria-pressed={annotating} title={t('browser.annotateTitle', { name: agent.name })} disabled={!tab} onclick={() => (annotating = !annotating)}>
-      <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>
+      <Icon name="rename" size={15} />
     </button>
     <input
       class="field mono"
@@ -362,7 +363,8 @@
     opacity: 0.4;
   }
 
-  .nav svg {
+  .nav svg,
+  .nav :global(svg.icon) {
     fill: none;
     stroke: currentColor;
     stroke-width: 2;

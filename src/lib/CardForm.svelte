@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte'
   import { is } from './settings.svelte'
   import { untrack } from 'svelte'
   import { open as chooseFiles } from '@tauri-apps/plugin-dialog'
@@ -88,9 +89,7 @@
           {#each card.files ?? [] as file, i (file)}<Attachment path={file} onremove={linked ? undefined : () => card.files?.splice(i, 1)} />{/each}
           {#if !linked}
             <button type="button" class="btn btn-secondary attach" title={t('board.attachTitle')} onclick={browseFiles}>
-              <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                ><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9" /></svg
-              >{t('board.attach')}
+              <Icon name="attach" />{t('board.attach')}
             </button>
           {/if}
           {#if attachError}<span class="attach-error" role="alert">{attachError}</span>{/if}

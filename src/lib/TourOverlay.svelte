@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte'
   import { untrack } from 'svelte'
   import { t } from './i18n/index.svelte'
   import { hint } from './settings.svelte'
@@ -135,7 +136,6 @@
 
   const seenIn = (ch: string) => STOPS.filter((s) => s.ch === ch && tour.seen.includes(s.id)).length
   const firstMissing = (ch: string) => STOPS.findIndex((s) => s.ch === ch && !tour.seen.includes(s.id))
-  const check = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--done)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
 
   function replayChapter(ch: string) {
     restartTourAt(firstMissing(ch))
@@ -195,7 +195,7 @@
         <h3>{titleOf(stop)}</h3>
         <p>{bodyOf(stop)}</p>
         {#if stop.you}
-          <p class="try">{#if tour.denied}{t('tour.permDenied')}{:else if tour.allowed}{@html check} {t('tour.permDone')}{:else}{t('tour.permTry')}{/if}</p>
+          <p class="try">{#if tour.denied}{t('tour.permDenied')}{:else if tour.allowed}<Icon name="check" style="color: var(--done)" /> {t('tour.permDone')}{:else}{t('tour.permTry')}{/if}</p>
         {/if}
         {#if stop.key}
           <div class="keys">
@@ -231,7 +231,7 @@
   <div class="tour">
     <div class="scrim"></div>
     <section class="tour-end" bind:this={end} aria-label={t('tour.endTitle')}>
-      <div class="seal">{@html check.replace('width="14" height="14"', 'width="30" height="30"')}</div>
+      <div class="seal"><Icon name="check" size={30} style="color: var(--done)" /></div>
       <h3>{t('tour.endTitle')}</h3>
       <p>{t(hasOwnProjects() ? 'tour.endBack' : 'tour.endFresh', { seen, total: STOPS.length })}</p>
       <div class="list">
@@ -239,7 +239,7 @@
           {@const n = STOPS.filter((s) => s.ch === ch).length}
           {@const k = seenIn(ch)}
           <div class="row">
-            {#if k === n}{@html check}{:else}<span class="m">{k}/{n}</span>{/if}
+            {#if k === n}<Icon name="check" style="color: var(--done)" />{:else}<span class="m">{k}/{n}</span>{/if}
             <span class="grow" class:dim={k < n}>{chapterName(ch)}</span>
             {#if k === n}<span class="m">{t('tour.stops', { count: n })}</span>{:else}<button class="btn btn-ghost" onclick={() => replayChapter(ch)}>{t('tour.seeSkipped')}</button>{/if}
           </div>

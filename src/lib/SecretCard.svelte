@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte'
   import { invoke } from '@tauri-apps/api/core'
   import { settleSecret, SUDO } from './agents.svelte'
   import { errorText, t } from './i18n/index.svelte'
@@ -63,7 +64,7 @@
 <section class="card" aria-label={title}>
   <div class="head">
     <span class="icon" aria-hidden="true">
-      <svg width="16" height="16" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2" /><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3" /></svg>
+      <Icon name="lock" size={16} />
     </span>
     <span class="what">
       <strong>{title}</strong>
@@ -229,7 +230,8 @@
     box-shadow: inset 0 0 0 1px #4a2e29;
   }
 
-  .agent svg {
+  .agent svg,
+  .agent :global(svg.icon) {
     flex: none;
     margin-top: 2px;
     color: var(--accent-soft);

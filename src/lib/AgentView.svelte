@@ -1099,7 +1099,7 @@
                   <span class="ping" class:off={!agent.remote} class:live={agent.remote?.state === 'connected'} aria-hidden="true"></span>
                   {t('agent.remoteControl')}
                   {#if agent.remote?.state === 'connecting'}<span class="state">{t('agent.connecting')}</span>{/if}
-                  <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true" style:visibility={agent.remote ? null : 'hidden'}><path d="M6 9l6 6 6-6" /></svg>
+                  <Icon name="chevron" size={12} style={agent.remote ? undefined : 'visibility: hidden'} />
                 </button>
                 {#if remoteOpen && agent.remote}
                   <div class="remote-menu" role="menu" aria-label={t('agent.remoteControl')} data-keep>
@@ -1169,7 +1169,7 @@
                 >
                   <span class="gauge" aria-hidden="true"><span style:width="{(tasksDone / agent.tasks.length) * 100}%"></span></span>
                   {t('agent.tasksDone', { done: tasksDone, total: agent.tasks.length })}
-                  <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+                  <Icon name="chevron" size={12} />
                 </button>
                 {#if tasksOpen}
                   <div class="tasks-menu" data-keep>
@@ -1347,7 +1347,7 @@
 
           {#if !stuck}
             <button class="latest" onclick={bottom}>
-              <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6" /></svg>
+              <Icon name="arrow-down" />
               {t('agent.latestMessage')}{#if below}<span>&nbsp;· {t('agent.messagesBelow', { count: below })}</span>{/if}
             </button>
           {/if}
@@ -1452,9 +1452,7 @@
             />
             <DictationMic onclick={dictate} />
             <button type="button" class="btn-icon" aria-label={t('agent.attachFiles')} title={t('agent.attachTitle')} onclick={browseFiles}>
-              <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                ><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9" /></svg
-              >
+              <Icon name="attach" size={15} />
             </button>
             {#if busy}
               <button type="button" class="btn-icon" aria-label={t('agent.interrupt')} title={t('agent.interruptTitle', { shortcut: hint('interrupt') })} onclick={() => interrupt(agent.id)}>
@@ -1472,9 +1470,7 @@
                 aria-expanded={menuOpen}
                 onclick={() => (menuOpen = !menuOpen)}
               >
-                <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"
-                  ><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg
-                >
+                <Icon name="more" />
               </button>
               {#if menuOpen}
                 <div class="menu" role="menu" aria-label={t('agent.agentActions')}>
@@ -1485,7 +1481,7 @@
                           <button type="button" role="menuitem" aria-haspopup="menu" aria-expanded={sub === key} class:open={sub === key} onmouseenter={() => (sub = key)} onclick={() => (sub = sub === key ? null : key)}>
                             <strong>{t(name)}</strong>
                             <span class="value">{key === 'model' ? modelLabel(agent.options.model) : key === 'effort' ? effortLabel(agent.options.effort) : key === 'advisor' ? advisorLabel(agent.options.advisor) : t(MODES.find(([m]) => m === agent.options.mode)?.[1] ?? 'settings.modeDefault')}</span>
-                            <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+                            <Icon name="prev" size={12} />
                           </button>
                           {#if sub === key}
                             <div class="flyout" role="menu" aria-label={t(name)}>
@@ -1651,7 +1647,7 @@
     color: var(--text-strong);
   }
 
-  .latest svg {
+  .latest :global(svg.icon) {
     fill: none;
     stroke: currentColor;
     stroke-width: 2;
@@ -2073,7 +2069,7 @@
     text-transform: uppercase;
   }
 
-  .chip svg {
+  .chip :global(svg.icon) {
     fill: none;
     stroke: var(--text-muted);
     stroke-width: 2.2;
@@ -2895,7 +2891,7 @@
     margin-left: auto;
   }
 
-  .sub svg {
+  .sub :global(svg.icon) {
     order: -1;
     fill: none;
     stroke: var(--text-faint);

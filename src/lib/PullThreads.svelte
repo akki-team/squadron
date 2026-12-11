@@ -196,7 +196,7 @@
               <span class="said">{r.body.split('\n')[0]}</span>
               <span class={th.root.path ? 'path' : 'general'}>{where(th.root)}</span>
             </span>
-            <svg class="chev" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+            <Icon name="next" class="chev" />
           </button>
         {/each}
       </div>
@@ -691,7 +691,7 @@
     color: var(--accent-link);
   }
 
-  .chev {
+  .item :global(.chev) {
     margin-top: 3px;
     color: var(--text-faint);
   }

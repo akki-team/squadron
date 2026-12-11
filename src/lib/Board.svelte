@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte'
   import ProjectMark from './ProjectMark.svelte'
   import type { Snippet } from 'svelte'
   import Avatar from './Avatar.svelte'
@@ -232,7 +233,7 @@
       <div class="heading">
         {#if onclose}
           <button class="back" aria-label={t('board.backToConversation')} title={t('board.backToConversationHint', { shortcut: hint('kanban') })} onclick={onclose}>
-            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6" /></svg>
+            <Icon name="back" size={18} />
           </button>
         {/if}
         <h1>
@@ -247,7 +248,7 @@
           <span class="pick" data-pick>
             <button aria-haspopup="menu" aria-expanded={picking} onclick={() => (picking = !picking)}>
               <ProjectMark {project}><span class="square" aria-hidden="true" style:background={project.color}></span></ProjectMark>{project.name}
-              <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+              <Icon name="chevron" size={16} />
             </button>
             {#if picking}
               <div class="menu" role="menu" aria-label={t('board.projects')}>
@@ -272,7 +273,7 @@
       <button class="btn btn-primary" onclick={() => create()}>{t('board.addTaskButton')}</button>
       {#if onpopout}
         <button class="btn btn-ghost" onclick={onpopout} title={t('board.popOutHint')}>
-          <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>
+          <Icon name="external" />
           {t('board.popOut')}
         </button>
       {/if}
@@ -480,7 +481,7 @@
     background: var(--surface-3);
   }
 
-  .pick > button svg {
+  .pick > button :global(svg.icon) {
     color: var(--text-dim);
   }
 
@@ -529,7 +530,8 @@
     color: var(--text-muted);
   }
 
-  .heading svg {
+  .heading svg,
+  .heading :global(svg.icon) {
     fill: none;
     stroke: currentColor;
     stroke-width: 2;
@@ -550,7 +552,8 @@
     height: 34px;
   }
 
-  .actions svg {
+  .actions svg,
+  .actions :global(svg.icon) {
     fill: none;
     stroke: currentColor;
     stroke-width: 2;
@@ -858,7 +861,8 @@
     font-weight: 600;
   }
 
-  .act svg {
+  .act svg,
+  .act :global(svg.icon) {
     fill: var(--accent-link);
   }
 

@@ -1,11 +1,11 @@
 <script lang="ts">
+  import Icon from './Icon.svelte'
   import { t } from './i18n/index.svelte'
   import { CHAPTERS, STOPS, chapterName, firstUnseen, minutes, restartTour, startTour, titleOf, tour } from './tour.svelte'
 
   let { onstart }: { onstart: () => void } = $props()
 
   const seen = $derived(STOPS.filter((s) => tour.seen.includes(s.id)).length)
-  const check = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--done)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
 
   function play(at: number, fresh = false) {
     onstart()
@@ -18,7 +18,7 @@
 <h3>{t('tour.qsTour')}</h3>
 <div class="options">
   <div class="option">
-    <span class="stat">{#if seen === STOPS.length}{@html check}{:else}<span class="m">{seen}</span>{/if}</span>
+    <span class="stat">{#if seen === STOPS.length}<Icon name="check" style="color: var(--done)" />{:else}<span class="m">{seen}</span>{/if}</span>
     <span class="label">
       <strong>{t('tour.fullTour')}</strong>
       <small>{t('tour.fullMeta', { stops: STOPS.length, min: minutes() })} · {seen ? t('tour.seenSome', { n: seen }) : t('tour.notTaken')}</small>
@@ -34,7 +34,7 @@
     {@const list = STOPS.filter((s) => s.ch === ch)}
     {@const k = list.filter((s) => tour.seen.includes(s.id)).length}
     <div class="option sub">
-      <span class="stat">{#if k === list.length}{@html check}{:else if k}<span class="m">{k}/{list.length}</span>{:else}<span class="dot"></span>{/if}</span>
+      <span class="stat">{#if k === list.length}<Icon name="check" style="color: var(--done)" />{:else if k}<span class="m">{k}/{list.length}</span>{:else}<span class="dot"></span>{/if}</span>
       <span class="label"><strong>{chapterName(ch)}</strong><small>{list.map(titleOf).join(' · ')}</small></span>
       <button class="btn btn-ghost" onclick={() => play(STOPS.findIndex((s) => s.ch === ch))}>{t('tour.replay')}</button>
     </div>

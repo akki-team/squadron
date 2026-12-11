@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte'
   import { cancel, cancelDownload, dictation, download } from './dictation.svelte'
   import { t } from './i18n/index.svelte'
 
@@ -7,7 +8,7 @@
 
 {#if dictation.phase === 'need' || dictation.phase === 'download'}
   <div class="setup" role="status">
-    <span class="ico"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg></span>
+    <span class="ico"><Icon name="mic" size={15} /></span>
     {#if dictation.phase === 'download' && dictation.download}
       {@const { done, total } = dictation.download}
       <span class="txt">
@@ -49,7 +50,7 @@
     color: var(--text-2);
   }
 
-  .ico svg {
+  .ico :global(svg.icon) {
     fill: none;
     stroke: currentColor;
     stroke-width: 2;

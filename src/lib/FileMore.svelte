@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte'
   import { tick } from 'svelte'
   import { KIND_ICONS, kindOf } from './Attachment.svelte'
   import { TONES } from './FileCard.svelte'
@@ -24,7 +25,7 @@
 
 {#if open}
   <button type="button" class="less" aria-expanded="true" onclick={fold}>
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg>
+    <Icon name="chevron-up" size={12} />
     {t('conversation.showFewerFiles')}
   </button>
 {:else}
@@ -40,7 +41,7 @@
     </span>
     <span class="go">
       {t('conversation.showAll')}
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+      <Icon name="chevron" size={12} />
     </span>
   </button>
 {/if}
@@ -102,7 +103,8 @@
     z-index: 1;
   }
 
-  .tile svg {
+  .tile svg,
+  .tile :global(svg.icon) {
     width: 16px;
     height: 16px;
     fill: none;
