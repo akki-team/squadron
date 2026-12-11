@@ -2,7 +2,10 @@ import { flushSync, mount, unmount } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(async () => null) }))
-vi.mock('./projects.svelte', () => ({ projects: { list: [] } }))
+vi.mock('./projects.svelte', () => {
+  const projects = $state({ list: [] as any[] })
+  return { projects }
+})
 vi.mock('./linked.svelte', () => ({ isPullLink: () => false }))
 vi.mock('./editor.svelte', () => ({ revealFile: vi.fn() }))
 vi.mock('./captures.svelte', () => ({ showCapture: vi.fn() }))
@@ -10,6 +13,8 @@ vi.mock('./Attachment.svelte', () => ({ default: () => {}, isImage: () => false,
 for (const name of ['PullCard', 'TaskRef', 'FileCard', 'FileMore', 'TaskDialog']) vi.doMock(`./${name}.svelte`, () => ({ default: () => {} }))
 
 const Markdown = (await import('./Markdown.svelte')).default
+const { projects } = await import('./projects.svelte')
+const MarkdownIt = (await import('markdown-it')).default
 
 const CODE = '```ts\nconst a = 1\n```\n'
 
@@ -36,9 +41,9 @@ describe('Markdown while streaming', () => {
   it('reveals the text at most every 100 ms, even when tokens arrive faster', () => {
     for (let i = 1; i <= 10; i++) {
       props.text = 'word '.repeat(i * 20)
-      flushSync()
+    flushSync()
       vi.advanceTimersByTime(30)
-      flushSync()
+    flushSync()
     }
     const length = target.textContent!.length
     expect(length).toBeGreaterThan(0)
@@ -69,5 +74,50 @@ describe('Markdown while streaming', () => {
     props.streaming = false
     flushSync()
     expect(colored()).not.toBeNull()
+  })
+})
+
+describe('Markdown outside streaming', () => {
+  const targets: HTMLElement[] = []
+  const shown: ReturnType<typeof mount>[] = []
+  const show = (props: Record<string, unknown>) => {
+    const target = document.createElement('div')
+    document.body.append(target)
+    targets.push(target)
+    shown.push(mount(Markdown, { target, props: props as { text: string } }))
+    flushSync()
+    return target
+  }
+
+  afterEach(() => {
+    shown.splice(0).forEach((s) => unmount(s))
+    targets.splice(0).forEach((t) => t.remove())
+    projects.list = []
+  })
+
+  it('renders again only the messages waiting for a grammar when it loads', async () => {
+    const render = vi.spyOn(MarkdownIt.prototype, 'render')
+    show({ text: 'plain words' })
+    const code = show({ text: '```python\nx = 1\n```\n' })
+    render.mockClear()
+    await vi.waitFor(() => expect(code.querySelector('pre span[class^="tok-"]')).not.toBeNull(), { timeout: 5000 })
+    expect(render.mock.calls.map(([text]) => text)).not.toContain('plain words')
+    render.mockRestore()
+  })
+
+  it('keeps task chips while another card moves, and updates them when theirs moves', async () => {
+    const card = (id: string, title: string) => ({ id, key: id, title, prompt: '', column: 'todo' as const, agent: null })
+    projects.list = [{ path: '/p', cards: [card('a', 'ABC-1 — shown'), card('b', 'ABC-2 — elsewhere')] }] as never
+    const target = show({ text: 'See ABC-1 now', cards: true, project: '/p' })
+    const chip = () => target.querySelector<HTMLElement>('.task-chip')!
+    await vi.waitFor(() => expect(chip()).not.toBeNull())
+    const first = chip()
+    projects.list[0].cards[1].column = 'done'
+    flushSync()
+    await Promise.resolve()
+    expect(chip()).toBe(first)
+    projects.list[0].cards[0].column = 'done'
+    flushSync()
+    await vi.waitFor(() => expect(chip().dataset.column).toBe('done'))
   })
 })
