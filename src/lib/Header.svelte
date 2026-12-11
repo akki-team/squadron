@@ -287,8 +287,8 @@
   {@const g = item.group}
   {@const all = members(g.id)}
   {@const noisy = loud(g.id)}
-  {@const top = groupSearch.trim() ? [] : rows(subtree(g.id), all.filter(lively), {}, '').flatMap((row) => (row.kind === 'project' ? [row.project] : []))}
-  {@const list = rows(subtree(g.id), all.filter((p) => !top.includes(p)), groupFolded, groupSearch)}
+  {@const top = groupSearch.trim() ? [] : rows(subtree(g.id), all.filter((p) => lively(p) && !noisy.includes(p)), {}, '').flatMap((row) => (row.kind === 'project' ? [row.project] : []))}
+  {@const list = rows(subtree(g.id), groupSearch.trim() ? all : all.filter((p) => !noisy.includes(p) && !top.includes(p)), groupFolded, groupSearch)}
   <div class="menu gmenu" role="menu" aria-label={g.name} data-keep>
     <div class="ghead">
       <GroupTile group={logoFor(projects.groups, g, item.projects.find((p) => p.path === projects.current))} size={30} />
