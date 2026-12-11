@@ -1,0 +1,18 @@
+name: Auto-merge
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review]
+    branches: [main]
+
+jobs:
+  auto-merge:
+    if: ${{ !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      # An admin token, not github.token: a merge by github-actions[bot] starts no workflow and fails the admin check in tag.yml.
+      - env:
+          GH_TOKEN: ${{ secrets.RELEASE_TAG_TOKEN }}
+          PR: ${{ github.event.pull_request.html_url }}
+        run: gh pr merge "$PR" --auto --merge
