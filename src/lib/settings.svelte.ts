@@ -83,6 +83,7 @@ export type Config = {
   merge_method: 'repo' | MergeMethod
   pulls_others: boolean
   auto_continue: boolean
+  pin_new_agents: boolean
   chips_motion: ChipsMotion
   chips_every: 2 | 3 | 5
   chips_scope: 'all' | 'selected'
@@ -153,6 +154,7 @@ export const settings = $state<Config>({
   merge_method: 'repo',
   pulls_others: false,
   auto_continue: false,
+  pin_new_agents: false,
   chips_motion: 'down',
   chips_every: 3,
   chips_scope: 'all',

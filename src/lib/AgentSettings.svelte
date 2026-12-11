@@ -32,6 +32,10 @@
     </select>
   </label>
   <label class="option">
+    <span class="label"><strong>{t('settings.pinNew')}</strong><small>{t('settings.pinNewHint')}</small></span>
+    <input class="switch" type="checkbox" role="switch" checked={settings.pin_new_agents} onchange={(e) => change({ pin_new_agents: e.currentTarget.checked })} />
+  </label>
+  <label class="option">
     <span class="label"><strong>{t('settings.coldTokens')}</strong><small>{t('settings.coldTokensHint')}</small></span>
     <select class="field" value={settings.cold_tokens} onchange={(e) => change({ cold_tokens: Number(e.currentTarget.value) })}>
       {#each COLD_TOKENS as size (size)}<option value={size}>{size ? t('settings.coldFrom', { tokens: tokens(size) }) : t('settings.coldNever')}</option>{/each}
