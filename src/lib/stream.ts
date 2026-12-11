@@ -1,3 +1,4 @@
+import { EDITS } from './diff'
 import { trimUsage, type ContextUsage } from './breakdown'
 import { t } from './i18n/index.svelte'
 import type { Chip } from './newAgentDraft'
@@ -834,6 +835,17 @@ export const captures: { save?: (agent: Agent, call: ToolCall, data: string) => 
 const imagesOf = (content: unknown) =>
   Array.isArray(content) ? (content as Json[]).filter((x) => x.type === 'image' && x.source?.type === 'base64').map((x) => String(x.source.data)) : []
 
+const READ: Record<string, string[]> = {
+  ...Object.fromEntries(EDITS.map((n) => [n, ['filePath', 'type', 'structuredPatch', 'originalFile', 'content']])),
+  Bash: ['stdout', 'stderr', 'backgroundTaskId', 'interrupted'],
+}
+
+export function slimData(name: string, data: unknown) {
+  const keys = READ[name]
+  if (!keys || !data || typeof data !== 'object') return undefined
+  return Object.fromEntries(keys.filter((k) => k in data).map((k) => [k, (data as Json)[k]]))
+}
+
 function toolResults(agent: Agent, d: Json) {
   const content = d.message?.content
   if (!Array.isArray(content)) return
@@ -852,7 +864,7 @@ function toolResults(agent: Agent, d: Json) {
       call.result = {
         text: textOf(c.content),
         error: !!c.is_error,
-        data: typeof d.tool_use_result === 'object' ? d.tool_use_result : undefined,
+        data: slimData(call.name, result),
       }
   }
 }
