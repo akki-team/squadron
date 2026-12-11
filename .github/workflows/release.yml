@@ -123,24 +123,18 @@ jobs:
           echo "id=$id" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
-  build:
+  build-linux:
     needs: [test, release]
     if: ${{ !cancelled() && needs.test.result == 'success' && (needs.release.result == 'success' || github.ref == 'refs/heads/main') }}
     strategy:
-      fail-fast: false
       matrix:
         include:
           - os: ubuntu-24.04
             args: --bundles deb,appimage
-          - os: macos-latest
-            args: --target universal-apple-darwin --bundles app,dmg
-            targets: aarch64-apple-darwin,x86_64-apple-darwin
-          - os: windows-latest
-            args: --bundles nsis
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
-    steps:
+    steps: &build
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -215,13 +209,46 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-  sign:
-    needs: [release, build]
-    if: ${{ !cancelled() && needs.release.result == 'success' }}
+  build-macos:
+    needs: [test, release]
+    if: ${{ !cancelled() && needs.test.result == 'success' && (needs.release.result == 'success' || github.ref == 'refs/heads/main') }}
+    strategy:
+      matrix:
+        include:
+          - os: macos-latest
+            args: --target universal-apple-darwin --bundles app,dmg
+            targets: aarch64-apple-darwin,x86_64-apple-darwin
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    steps: *build
+
+  build-windows:
+    needs: [test, release]
+    if: ${{ !cancelled() && needs.test.result == 'success' && (needs.release.result == 'success' || github.ref == 'refs/heads/main') }}
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            args: --bundles nsis
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    steps: *build
+
+  sign-linux:
+    needs: [release, build-linux]
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.build-linux.result == 'success' }}
+    strategy:
+      matrix:
+        os: [ubuntu-24.04]
+    concurrency:
+      group: sign-${{ github.ref_name }}
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     permissions:
       contents: write
-    steps:
+    steps: &sign
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -234,9 +261,8 @@ jobs:
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: bundles-*
+          name: bundles-${{ matrix.os }}
           path: bundles
-          merge-multiple: true
       - name: Sign the updater bundles
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -301,8 +327,36 @@ jobs:
           gh release view updater >/dev/null 2>&1 || gh release create updater --prerelease --latest=false --title Updater --notes "Each platform's newest build, read by Squadron's updater." || true
           [ ${#files[@]} -eq 0 ] || gh release upload updater "${files[@]}" --clobber
 
+  sign-macos:
+    needs: [release, build-macos]
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.build-macos.result == 'success' }}
+    strategy:
+      matrix:
+        os: [macos-latest]
+    concurrency:
+      group: sign-${{ github.ref_name }}
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps: *sign
+
+  sign-windows:
+    needs: [release, build-windows]
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.build-windows.result == 'success' }}
+    strategy:
+      matrix:
+        os: [windows-latest]
+    concurrency:
+      group: sign-${{ github.ref_name }}
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps: *sign
+
   publish:
-    needs: [release, build, sign]
+    needs: [release, build-linux, build-macos, build-windows, sign-linux, sign-macos, sign-windows]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
