@@ -45,9 +45,11 @@
     resize()
     term.write(attach(id, (data) => term.write(data, resize)), resize)
     term.onData((data) => invoke('term_write', { id, data }).catch(() => {}))
-    const observer = new ResizeObserver(resize)
+    let frame = 0
+    const observer = new ResizeObserver(() => (frame ||= requestAnimationFrame(() => ((frame = 0), resize()))))
     observer.observe(host)
     return () => {
+      cancelAnimationFrame(frame)
       observer.disconnect()
       detach(id)
       term.dispose()
