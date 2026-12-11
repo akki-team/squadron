@@ -4,14 +4,16 @@ import { known, type Agent } from './stream'
 
 const KEY = 'squadron.catalogs'
 const TERMINAL = ['doctor', 'color', 'focus', 'reload-plugins']
+const KEEP = 10
 
 let stored: Record<string, Catalog> = {}
 try {
   stored = JSON.parse(localStorage.getItem(KEY) ?? '{}')
 } catch {}
+let oversized = Object.keys(stored).length > KEEP
 
-export const catalogs = $state<Record<string, Catalog>>(stored)
-const recent = $state(Object.keys(stored))
+export const catalogs = $state<Record<string, Catalog>>(Object.fromEntries(Object.entries(stored).slice(-KEEP)))
+const recent = $state(Object.keys(stored).slice(-KEEP))
 
 export const newest = () => recent.toReversed().map((project) => catalogs[project])
 
@@ -41,9 +43,11 @@ export function remember(project: string, response: Record<string, any>) {
   catalogs[project] = catalog
   if (recent.includes(project)) recent.splice(recent.indexOf(project), 1)
   recent.push(project)
-  if (same) return
+  for (const old of recent.splice(0, recent.length - KEEP)) delete catalogs[old]
+  if (same && !oversized) return
   try {
     localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(recent.map((p) => [p, $state.snapshot(catalogs[p])]))))
+    oversized = false
   } catch {}
 }
 

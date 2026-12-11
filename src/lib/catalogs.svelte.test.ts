@@ -33,3 +33,27 @@ it('takes models and agent types from the last initialized project and stores it
   expect(newest()[0]).toBe(catalogs['/a'])
   expect(Object.keys(JSON.parse(setItem.mock.calls.findLast(([key]) => key === 'squadron.catalogs')![1])).at(-1)).toBe('/a')
 })
+
+const projects = Array.from({ length: 12 }, (_, i) => `/p${i}`)
+const lastStored = () => JSON.parse(setItem.mock.calls.findLast(([key]) => key === 'squadron.catalogs')![1])
+
+it('keeps only the 10 most recent projects in memory and in storage', async () => {
+  const { catalogs } = await import('./catalogs.svelte')
+  for (const p of projects) remember(p, response('opus'))
+  expect(Object.keys(catalogs).sort()).toEqual(projects.slice(2).sort())
+  expect(Object.keys(lastStored())).toEqual(projects.slice(2))
+})
+
+it('trims an oversized stored key at load and writes it once even when the catalog is unchanged', async () => {
+  const stored = Object.fromEntries(projects.map((p) => [p, { commands: [{ name: 'review', description: 'r' }], models: [{ value: 'opus', displayName: 'opus', description: '' }], styles: [], agents: [] }]))
+  vi.stubGlobal('localStorage', { getItem: (key: string) => (key === 'squadron.catalogs' ? JSON.stringify(stored) : null), setItem, removeItem: () => {} })
+  vi.resetModules()
+  setItem.mockClear()
+  const fresh = await import('./catalogs.svelte')
+  expect(Object.keys(fresh.catalogs).sort()).toEqual(projects.slice(2).sort())
+  fresh.remember('/p11', response('opus'))
+  expect(writes()).toBe(1)
+  expect(Object.keys(lastStored())).toEqual(projects.slice(2))
+  fresh.remember('/p11', response('opus'))
+  expect(writes()).toBe(1)
+})
