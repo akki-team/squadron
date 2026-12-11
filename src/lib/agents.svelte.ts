@@ -58,6 +58,7 @@ import {
   type Comment,
   type Entry,
   type Options,
+  slimData,
 } from './stream'
 
 export const agents = $state({ list: [] as Agent[], current: stored<Record<string, string>>('squadron.current', {}) })
@@ -466,7 +467,8 @@ function tidy(entries: Entry[]) {
       e.state = 'stopped'
       delete e.pty
       if (e.sudo) e.sudo = true
-    }
+    } else if (e.kind === 'agent')
+      for (const b of e.blocks) if (b.type === 'tools') for (const c of b.calls) if (c.result) c.result.data = slimData(c.name, c.result.data)
   return entries.flatMap((e): Entry[] => {
     if (e.kind !== 'user') return [e]
     const peer = peerMessage(e.text)

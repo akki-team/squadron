@@ -18,7 +18,7 @@ import worktreeEnter from '../../src-tauri/tests/fixtures/worktree_enter.jsonl?r
 import worktreeFlag from '../../src-tauri/tests/fixtures/worktree_flag.jsonl?raw'
 import advisorPlain from '../../src-tauri/tests/fixtures/advisor_plain.jsonl?raw'
 import advisorRedacted from '../../src-tauri/tests/fixtures/advisor_redacted.jsonl?raw'
-import { apply, calls, continuable, exited, holding, fail, flaggedWorktree, newAgent, prompt, queue, replayLog, starting, subagentOf, tucked, userMessage, peerMessage, type Agent, type Entry } from './stream'
+import { apply, calls, continuable, exited, holding, fail, flaggedWorktree, newAgent, prompt, queue, replayLog, starting, slimData, subagentOf, tucked, userMessage, peerMessage, type Agent, type Entry } from './stream'
 
 function replay(agent: Agent, stream: string) {
   for (const line of stream.trim().split('\n')) apply(agent, JSON.parse(line))
@@ -185,6 +185,16 @@ describe('stream', () => {
     expect(agent.cost).toBeCloseTo(0.00207658)
   })
 
+  it('keeps only the tool result fields the interface reads', () => {
+    expect(slimData('Read', { type: 'text', file: { filePath: '/a', content: 'x'.repeat(1e5) } })).toBeUndefined()
+    expect(slimData('mcp__chrome-devtools__take_screenshot', [{ type: 'image', data: 'AAAA' }])).toBeUndefined()
+    const patch = [{ oldStart: 1, newStart: 1, lines: ['-a', '+b'] }]
+    expect(slimData('Edit', { filePath: '/a', oldString: 'a', newString: 'b', originalFile: 'a', structuredPatch: patch, userModified: false })).toEqual({ filePath: '/a', originalFile: 'a', structuredPatch: patch })
+    expect(slimData('Write', { type: 'create', filePath: '/a', content: 'b', structuredPatch: [], originalFile: null })).toEqual({ type: 'create', filePath: '/a', content: 'b', structuredPatch: [], originalFile: null })
+    expect(slimData('Bash', { stdout: 'out', stderr: '', interrupted: false, isImage: false, backgroundTaskId: 'b1' })).toEqual({ stdout: 'out', stderr: '', interrupted: false, backgroundTaskId: 'b1' })
+    expect(slimData('Bash', 'Error: boom')).toBeUndefined()
+  })
+
   it('pairs tool calls with their results', () => {
     const agent = fresh()
     replay(agent, tools)
@@ -194,6 +204,8 @@ describe('stream', () => {
     expect(calls.every((c) => c.result && !c.result.error)).toBe(true)
     expect(calls[2].input.file_path).toBe('/project/resume.txt')
     expect(calls[2].result?.data?.type).toBe('create')
+    expect(calls[0].result?.data).toBeUndefined()
+    expect(calls[1].result?.data?.stdout).toEqual(expect.any(String))
     expect(reply?.kind === 'agent' && reply.blocks.filter((b) => b.type === 'thinking').every((b) => b.type === 'thinking' && b.ms !== undefined)).toBe(true)
     expect(agent.status).toBe('done')
   })
