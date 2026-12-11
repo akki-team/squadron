@@ -7,7 +7,8 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import { activityOf, agentChanges, groupOf, projectChanges, projectOf, usageOf, type AgentActivity, type Fed } from './activity'
 import { agents, archived, archiveShown, claudeApi, shownQuietly, find, limits, show, shownAgent, type Archived } from './agents.svelte'
 import { boot, finished } from './boot.svelte'
-import { active, grantsOf, panelOpening, panelsOf } from './extensions'
+import { active, frameOf, grantsOf, panelOpening, panelsOf } from './extensions'
+import { frames } from './frames'
 import { draftIn, extensionItem, extensions, openPage, openPanel, pagePanel, panelHovered, panelSent } from './extensions.svelte'
 import { gestures, raiseMain } from './extensionWindows.svelte'
 import { layout } from './layout.svelte'
@@ -81,7 +82,7 @@ function clicked(extension: string) {
     document.visibilityState === 'visible' &&
     frame instanceof HTMLIFrameElement &&
     !!panelHovered[extension] &&
-    new URL(frame.src).pathname.split('/')[1] === extension &&
+    frameOf(frame.src, frames.extensions, extension) &&
     Date.now() - (panelSent[extension] ?? 0) < GESTURE
   )
 }

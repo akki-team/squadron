@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { active, argsOf, catalogOf, categoriesOf, categoryOf, fieldGroups, fits, grantsOf, itemsOf, keyedItem, keysOk, load, needsAgent, newer, OFFICIAL, overlayOf, ownerOf, panelOpening, panelsOf, promptOf, shownOf, skillsOf, spotlightOf, updatesOf, themeOf, themesOf, toolsOf, validate } from './extensions'
+import { active, argsOf, catalogOf, categoriesOf, categoryOf, fieldGroups, fits, frameOf, grantsOf, itemsOf, keyedItem, keysOk, load, needsAgent, newer, OFFICIAL, overlayOf, ownerOf, panelOpening, panelsOf, promptOf, shownOf, skillsOf, spotlightOf, updatesOf, themeOf, themesOf, toolsOf, validate } from './extensions'
 
 const lando = {
   id: 'lando',
@@ -505,5 +505,14 @@ describe('extensions', () => {
     const found = [{ dir: '/m/office', linked: false, manifest: all, error: null }]
     expect(load(found, [], {})[0].pending).toEqual(['agents:activity', 'agents:show', 'projects:read', 'usage:read', 'usage:stats'])
     expect(grantsOf(load(found, [], { office: ['projects:read', 'usage:read'] })[0])).toEqual(['projects:read', 'usage:read'])
+  })
+})
+
+describe('frameOf', () => {
+  const base = 'http://127.0.0.1:43011/8223ee4a'
+  it('owns the frames of the extension under the tokened base only', () => {
+    expect(frameOf(`${base}/gmail/panel/index.html`, base, 'gmail')).toBe(true)
+    expect(frameOf(`${base}/gmail-two/panel/index.html`, base, 'gmail')).toBe(false)
+    expect(frameOf('http://127.0.0.1:43011/other/gmail/panel/index.html', base, 'gmail')).toBe(false)
   })
 })
