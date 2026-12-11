@@ -112,26 +112,23 @@
     position: fixed;
     inset: 0;
     z-index: 1000;
+    display: flex;
+    background: var(--bg-app);
     transition: opacity 0.45s;
   }
 
-  .splash::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: var(--overlay);
-    opacity: 0.5;
-  }
-
   .box {
-    position: absolute;
-    inset: 24px;
+    flex: 1;
     display: flex;
     flex-direction: column;
-    overflow: hidden;
-    border-radius: 8px;
-    background: var(--bg-main);
-    box-shadow: 0 0 0 1px var(--border-strong);
+    animation: appear 0.4s ease-out both;
+  }
+
+  @keyframes appear {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
   }
 
   .body {
