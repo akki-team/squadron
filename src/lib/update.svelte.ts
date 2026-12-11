@@ -1,5 +1,5 @@
 import { getVersion } from '@tauri-apps/api/app'
-import { invoke } from '@tauri-apps/api/core'
+import { Channel, invoke } from '@tauri-apps/api/core'
 import { ask, message } from './asking.svelte'
 import { relaunch } from '@tauri-apps/plugin-process'
 import { check, type Update } from '@tauri-apps/plugin-updater'
@@ -112,16 +112,10 @@ export async function install() {
     return
   update.error = ''
   update.progress = 0
-  let total = 0
-  let done = 0
+  const progress = new Channel<number>()
+  progress.onmessage = (done) => (update.progress = done)
   try {
-    await found.downloadAndInstall((event) => {
-      if (event.event === 'Started') total = event.data.contentLength ?? 0
-      if (event.event === 'Progress') {
-        done += event.data.chunkLength
-        update.progress = total ? done / total : 0
-      }
-    })
+    await invoke('install_update', { progress })
     await closeAll()
     await relaunch()
   } catch (e) {
