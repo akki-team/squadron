@@ -134,6 +134,18 @@ describe('set_look', () => {
     expect(editProject).toHaveBeenLastCalledWith('/p', { color: '#A78BFA', icon: '', image: 'data:image/png;base64,SMALL' })
   })
 
+  it('sets the background behind a project logo, tinted meaning the default', async () => {
+    expect(await call(me, 'set_look', { project: 'p', background: 'Light' })).toBe('p now has a light background behind its logo.')
+    expect(editProject).toHaveBeenCalledWith('/p', { backdrop: 'light' })
+    await call(me, 'set_look', { project: 'p', background: 'tinted', icon: 'star' })
+    expect(editProject).toHaveBeenLastCalledWith('/p', { icon: 'star', image: '', backdrop: '' })
+    await call(me, 'set_look', { project: 'p', background: '#e8e1ff' })
+    expect(editProject).toHaveBeenLastCalledWith('/p', { backdrop: '#E8E1FF' })
+    expect(await call(me, 'set_look', { project: 'p', background: 'red' })).toMatch(/^Error: background must be/)
+    expect(await call(me, 'set_look', { group: 'akki', background: 'light' })).toMatch(/^Error: Only a project has a background/)
+    expect(editProject).toHaveBeenCalledTimes(3)
+  })
+
   it('restyles a group of its own project by name, and refuses another one', async () => {
     expect(await call(me, 'set_look', { group: 'akki', icon: '' })).toBe('The group Akki now has no logo.')
     expect(restyleGroup).toHaveBeenCalledWith('g1', { icon: '', image: '' })
