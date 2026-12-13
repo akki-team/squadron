@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.90.1 · 2026-12-13
+
+### Fixes
+- After an update on macOS, Squadron pinned in the Dock keeps a single icon instead of showing a second one.
+
 ## 0.90.0 · 2026-12-13
 
 ### Conversation

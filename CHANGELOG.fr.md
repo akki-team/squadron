@@ -1,5 +1,10 @@
 # Nouveautés
 
+## 0.90.1 · 2026-12-13
+
+### Correctifs
+- Après une mise à jour sur macOS, le Squadron épinglé dans le Dock garde une seule icône au lieu d’en afficher une seconde.
+
 ## 0.90.0 · 2026-12-13
 
 ### Conversation
