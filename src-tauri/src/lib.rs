@@ -3039,11 +3039,40 @@ async fn paste_clipboard(app: AppHandle, window: tauri::Window) -> Result<Vec<Pa
             .map_err(|e| e.to_string())?;
         rx.await.unwrap_or(Ok(Vec::new()))
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(target_os = "macos")]
+    {
+        let _ = (window, folder);
+        Ok(copied_files())
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
     {
         let _ = (window, folder);
         Ok(Vec::new())
     }
+}
+
+#[cfg(target_os = "macos")]
+fn copied_files() -> Vec<PathBuf> {
+    use objc2::ClassType;
+    use objc2_app_kit::{NSPasteboard, NSPasteboardURLReadingFileURLsOnlyKey};
+    use objc2_foundation::{NSArray, NSDictionary, NSNumber, NSURL};
+    let board = NSPasteboard::generalPasteboard();
+    let classes = NSArray::from_slice(&[NSURL::class()]);
+    let yes = NSNumber::new_bool(true);
+    let options = NSDictionary::from_slices(
+        &[unsafe { NSPasteboardURLReadingFileURLsOnlyKey }],
+        &[&*yes as &objc2::runtime::AnyObject],
+    );
+    let Some(objects) = (unsafe { board.readObjectsForClasses_options(&classes, Some(&options)) })
+    else {
+        return Vec::new();
+    };
+    objects
+        .iter()
+        .filter_map(|object| object.downcast::<NSURL>().ok())
+        .filter_map(|url| url.filePathURL()?.path())
+        .map(|path| PathBuf::from(path.to_string()))
+        .collect()
 }
 
 #[cfg(target_os = "linux")]

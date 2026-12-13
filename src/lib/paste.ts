@@ -51,8 +51,14 @@ export function imagePaste(attach: (paths: string[]) => void, fail: (error: stri
       fail('')
       return attach(files)
     }
-    const images = [...(data?.items ?? [])]
-      .filter((item) => item.kind === 'file' && item.type.startsWith('image/'))
+    const copied = [...(data?.items ?? [])].filter((item) => item.kind === 'file')
+    if (copied.some((item) => !item.type.startsWith('image/'))) {
+      event.preventDefault()
+      fail('')
+      return system()
+    }
+    const images = copied
+      .filter((item) => item.type.startsWith('image/'))
       .map((item) => item.getAsFile())
       .filter((file): file is File => !!file)
     if (!images.length) {
