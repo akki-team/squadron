@@ -3,7 +3,20 @@ set -euo pipefail
 repo=akki-team/squadron
 cd "$(dirname "$0")/.."
 root=$PWD
-. "$HOME/.cargo/env"
+[ ! -f "$HOME/.cargo/env" ] || . "$HOME/.cargo/env"
+
+epoch() {
+  date -u -d "$1" +%s 2>/dev/null || date -j -u -f %Y-%m-%dT%H:%M:%SZ "$1" +%s
+}
+
+lookup() {
+  printf '%s\n' "$1" | awk -F '\t' -v key="$2" '$1 == key { value = $2 } END { print value }'
+}
+
+assign() {
+  printf '%s\n' "$1" | awk -F '\t' -v key="$2" 'NF && $1 != key'
+  printf '%s\t%s\n' "$2" "$3"
+}
 
 tag_release() {
   local version=$1 merged crate
@@ -18,9 +31,8 @@ tag_release() {
 }
 
 watch_release() {
-  local version=$1 run line name state conclusion started now since seen
+  local version=$1 run name state conclusion started now since seen was last= first= run_first=
   local queue_max=${QUEUE_MAX:-300} run_max=${RUN_MAX:-900}
-  declare -A last first
   while :; do
     run=$(gh run list -R "$repo" --workflow Release --limit 20 --json databaseId,headBranch,event,status \
       --jq "[.[] | select(.headBranch == \"v$version\" and .event == \"push\")][0] | \"\(.databaseId) \(.status)\"")
@@ -29,13 +41,14 @@ watch_release() {
     while IFS='|' read -r name state conclusion started; do
       [ -n "$name" ] || continue
       [ "$conclusion" = - ] && conclusion=
-      if [ "${last[$name]:-}" != "$state $conclusion" ]; then
-        if [ -z "${last[$name]:-}" ] && [ -n "$started" ]; then first[$name]=$(date -d "$started" +%s); else first[$name]=$now; fi
-        last[$name]="$state $conclusion"
+      was=$(lookup "$last" "$name")
+      if [ "$was" != "$state $conclusion" ]; then
+        if [ -z "$was" ] && [ -n "$started" ]; then first=$(assign "$first" "$name" "$(epoch "$started")"); else first=$(assign "$first" "$name" "$now"); fi
+        last=$(assign "$last" "$name" "$state $conclusion")
         echo "$(date +%T) $name: $state${conclusion:+ ($conclusion)}"
       fi
       case $conclusion in failure | cancelled | timed_out) echo "Squadron $version: $name ended $conclusion. https://github.com/$repo/actions/runs/${run%% *}" >&2; return 1 ;; esac
-      since=$((now - first[$name]))
+      since=$((now - $(lookup "$first" "$name")))
       if [ "$state" = queued ] && [ "$since" -gt "$queue_max" ]; then
         echo "Squadron $version: $name has waited for a runner for $((since / 60)) min." >&2
         return 2
@@ -52,9 +65,9 @@ watch_release() {
         [ "$seen" = success ] && return 0 || return 1
         ;;
       *)
-        if [ -z "${last[*]}" ]; then
-          seen=${first[__run]:-$now}
-          first[__run]=$seen
+        if [ -z "$last" ]; then
+          seen=${run_first:-$now}
+          run_first=$seen
           [ $((now - seen)) -gt "$queue_max" ] && { echo "Squadron $version: the Release run has waited $(((now - seen) / 60)) min to start." >&2; return 2; }
         fi
         ;;
@@ -94,7 +107,8 @@ elif ! diff -rq -x target -x Cargo.lock extensions/api "$copy" >/dev/null; then
   exit 1
 fi
 
-sed -i "0,/^version = .*/s//version = \"$version\"/" src-tauri/Cargo.toml
+awk -v version="$version" '!done && /^version = / { print "version = \"" version "\""; done = 1; next } 1' src-tauri/Cargo.toml > src-tauri/Cargo.toml.new
+mv src-tauri/Cargo.toml.new src-tauri/Cargo.toml
 (cd src-tauri && cargo update -p squadron --offline -q)
 prepend() {
   { head -n 1 "$1"; echo; echo "## $version · $(date +%F)"; echo; echo "$2" | sed 's/^## /### /'; tail -n +2 "$1"; } > "$1.new"
