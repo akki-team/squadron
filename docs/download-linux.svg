@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="44" viewBox="0 0 220 44" role="img" aria-label="Download for Linux">
+  <rect width="220" height="44" rx="6" fill="#E08A5B"/>
+  <g transform="translate(18 13) scale(0.75)" fill="none" stroke="#24120A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/>
+  </g>
+  <text x="122" y="27.5" text-anchor="middle" fill="#24120A" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700">Download for Linux</text>
+</svg>
