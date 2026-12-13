@@ -3652,6 +3652,7 @@ pub fn run() {
             system_processes,
             package_manager_busy,
             updates::install_update,
+            updates::relaunch_after_update,
             title_bar_double_click,
             squadron_changelog,
             stop_turn,

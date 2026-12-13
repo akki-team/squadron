@@ -38,6 +38,37 @@ pub async fn install_update(app: AppHandle, progress: Channel<f64>) -> Result<()
     update.install(&bytes).map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+pub fn relaunch_after_update(app: AppHandle) {
+    #[cfg(target_os = "macos")]
+    if let Some(bundle) = std::env::current_exe().ok().as_deref().and_then(bundle_of) {
+        match open_once_closed(&bundle) {
+            Ok(()) => return app.exit(0),
+            Err(e) => log::warn!("cannot wait to relaunch, restarting at once: {e}"),
+        }
+    }
+    app.request_restart();
+}
+
+// The Dock gives an instance opened while the old one still runs a tile apart from the pinned one
+#[cfg(target_os = "macos")]
+fn open_once_closed(bundle: &Path) -> io::Result<()> {
+    use std::os::unix::process::CommandExt;
+    use std::process::{Command, Stdio};
+
+    Command::new("/bin/sh")
+        .arg("-c")
+        .arg(r#"while kill -0 "$1" 2>/dev/null; do sleep 0.1; done; exec /usr/bin/open "$0""#)
+        .arg(bundle)
+        .arg(std::process::id().to_string())
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .process_group(0)
+        .spawn()
+        .map(|_| ())
+}
+
 #[cfg(target_os = "macos")]
 fn bundle_of(exe: &Path) -> Option<PathBuf> {
     let bundle = exe.parent()?.parent()?.parent()?;
