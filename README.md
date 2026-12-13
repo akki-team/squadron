@@ -1,6 +1,14 @@
-# Squadron
+<p align="center">
+  <img src="src-tauri/icons/icon.png" alt="Squadron logo" width="128" height="128">
+</p>
 
-A desktop app to drive several Claude Code agents side by side: a tab for each pinned or recently active project, a panel that lists them all in groups, agents with their own conversations, permission cards, diffs, a terminal and a Kanban.
+<h1 align="center">Squadron</h1>
+
+<p align="center">A desktop app to drive several Claude Code agents side by side: a tab for each pinned or recently active project, a panel that lists them all in groups, agents with their own conversations, permission cards, diffs, a terminal and a Kanban.</p>
+
+<p align="center">
+  <a href="https://akki-team.github.io/squadron/"><img src="docs/website-button.svg" alt="Visit the website" width="200" height="44"></a>
+</p>
 
 ## Install
 
