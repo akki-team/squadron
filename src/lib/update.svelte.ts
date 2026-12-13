@@ -1,7 +1,6 @@
 import { getVersion } from '@tauri-apps/api/app'
 import { Channel, invoke } from '@tauri-apps/api/core'
 import { ask, message } from './asking.svelte'
-import { relaunch } from '@tauri-apps/plugin-process'
 import { check, type Update } from '@tauri-apps/plugin-updater'
 import { ui } from './actions.svelte'
 import { agents, closeAll } from './agents.svelte'
@@ -117,7 +116,7 @@ export async function install() {
   try {
     await invoke('install_update', { progress })
     await closeAll()
-    await relaunch()
+    await invoke('relaunch_after_update')
   } catch (e) {
     update.progress = null
     update.error = errorText(e)
