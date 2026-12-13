@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.90.0 · 2026-12-13
+
+### Conversation
+- Files copied in the Finder can be pasted into the message field on macOS: they are attached like files dropped on it.
+- Pasting a link copied from a browser address bar, such as Safari's, inserts it in the message field again.
+
 ## 0.89.0 · 2026-12-11
 
 ### Artifacts

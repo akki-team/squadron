@@ -1,5 +1,11 @@
 # Nouveautés
 
+## 0.90.0 · 2026-12-13
+
+### Conversation
+- Sur macOS, les fichiers copiés dans le Finder se collent dans le champ de message : ils sont joints comme des fichiers déposés dessus.
+- Coller un lien copié depuis la barre d’adresse d’un navigateur, comme Safari, l’insère de nouveau dans le champ de message.
+
 ## 0.89.0 · 2026-12-11
 
 ### Artifacts
