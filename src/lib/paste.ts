@@ -16,6 +16,10 @@ export function copiedFiles(uris: string) {
   return lines.length && lines.every((line) => line.startsWith('file://')) ? lines.map((line) => decodeURIComponent(new URL(line).pathname)) : []
 }
 
+export function copiedLinks(uris: string) {
+  return uris.split(/\r?\n/).some((line) => /^[a-z][\w+.-]*:/i.test(line) && !line.startsWith('file:'))
+}
+
 type Field = { content: () => string; selection: () => { from: number; to: number }; insert: (text: string) => void }
 
 export function imagePaste(attach: (paths: string[]) => void, fail: (error: string) => void) {
@@ -39,8 +43,9 @@ export function imagePaste(attach: (paths: string[]) => void, fail: (error: stri
     const plain = raw
     raw = false
     const data = event.clipboardData
-    const files = copiedFiles(data?.getData('text/uri-list') ?? '')
-    if (files.length || data?.types.includes('text/uri-list')) {
+    const uris = data?.getData('text/uri-list') ?? ''
+    const files = copiedFiles(uris)
+    if (files.length || (data?.types.includes('text/uri-list') && !copiedLinks(uris))) {
       event.preventDefault()
       if (!files.length) return system()
       fail('')
