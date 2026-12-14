@@ -1,5 +1,5 @@
 use std::ffi::{OsStr, OsString};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::OnceLock;
 
@@ -9,11 +9,38 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 pub type Change = (OsString, Option<OsString>);
 
 pub fn command(program: impl AsRef<OsStr>) -> Command {
-    let mut cmd = Command::new(program);
+    let path = host_env().iter().find(|(key, _)| key == "PATH");
+    let mut cmd = Command::new(on_path(
+        program.as_ref(),
+        path.and_then(|(_, v)| v.as_deref()),
+    ));
     clean(&mut cmd);
     #[cfg(windows)]
     std::os::windows::process::CommandExt::creation_flags(&mut cmd, CREATE_NO_WINDOW);
     cmd
+}
+
+// A bare name with PATH overridden makes std fork() the whole app instead of posix_spawn.
+fn on_path(program: &OsStr, path: Option<&OsStr>) -> PathBuf {
+    let program = Path::new(program);
+    match path {
+        Some(path) if program.components().count() == 1 => std::env::split_paths(path)
+            .map(|dir| dir.join(program))
+            .find(|file| executable(file))
+            .unwrap_or_else(|| program.into()),
+        _ => program.into(),
+    }
+}
+
+fn executable(file: &Path) -> bool {
+    #[cfg(unix)]
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::metadata(file).is_ok_and(|m| {
+        #[cfg(unix)]
+        return m.is_file() && m.permissions().mode() & 0o111 != 0;
+        #[cfg(not(unix))]
+        m.is_file()
+    })
 }
 
 pub fn clean(cmd: &mut Command) {
@@ -78,6 +105,22 @@ mod tests {
             )
         })
         .collect()
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_bare_name_is_resolved_on_the_overridden_path() {
+        let sh = on_path("sh".as_ref(), Some("/nowhere:/bin:/usr/bin".as_ref()));
+        assert!(sh.is_absolute() && sh.ends_with("sh"), "{sh:?}");
+        assert_eq!(on_path("sh".as_ref(), None), PathBuf::from("sh"));
+        assert_eq!(
+            on_path("missing-x".as_ref(), Some("/bin".as_ref())),
+            PathBuf::from("missing-x")
+        );
+        assert_eq!(
+            on_path("./sh".as_ref(), Some("/bin".as_ref())),
+            PathBuf::from("./sh")
+        );
     }
 
     #[test]
