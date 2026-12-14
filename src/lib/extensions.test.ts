@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { active, argsOf, catalogOf, categoriesOf, categoryOf, fieldGroups, fits, frameOf, grantsOf, itemsOf, keyedItem, keysOk, load, needsAgent, newer, OFFICIAL, overlayOf, ownerOf, panelOpening, panelsOf, promptOf, shownOf, skillsOf, spotlightOf, updatesOf, themeOf, themesOf, toolsOf, validate } from './extensions'
+import { active, argsOf, catalogOf, categoriesOf, categoryOf, fieldGroups, fits, frameOf, grantsOf, itemsOf, keyedItem, keysOk, load, needsAgent, newer, OFFICIAL, overlayOf, ownerOf, patchBadge, patchShown, type Shown, panelOpening, panelsOf, promptOf, shownOf, skillsOf, spotlightOf, updatesOf, themeOf, themesOf, toolsOf, validate } from './extensions'
 
 const lando = {
   id: 'lando',
@@ -514,5 +514,32 @@ describe('frameOf', () => {
     expect(frameOf(`${base}/gmail/panel/index.html`, base, 'gmail')).toBe(true)
     expect(frameOf(`${base}/gmail-two/panel/index.html`, base, 'gmail')).toBe(false)
     expect(frameOf('http://127.0.0.1:43011/other/gmail/panel/index.html', base, 'gmail')).toBe(false)
+  })
+})
+
+describe('patchShown', () => {
+  it('leaves the shown item alone when nothing changes', () => {
+    const waiting = { count: 2, detail: 'x', project: null }
+    const shown: Shown = { label: 'A', waiting }
+    patchShown(shown, 'label', 'A')
+    patchShown(shown, 'waiting', { ...waiting })
+    patchShown(shown, 'badge', null)
+    expect(shown.waiting).toBe(waiting)
+    expect('badge' in shown).toBe(false)
+    patchShown(shown, 'waiting', null)
+    expect(shown.waiting).toBeNull()
+  })
+
+  it('sets and clears one project badge without touching the others', () => {
+    const shown: Shown = {}
+    patchBadge(shown, '/a', '3')
+    const badges = shown.badges
+    patchBadge(shown, '/b', '1')
+    patchBadge(shown, '/a', '3')
+    patchBadge(shown, '/c', null)
+    expect(shown.badges).toBe(badges)
+    expect(shown.badges).toEqual({ '/a': '3', '/b': '1' })
+    patchBadge(shown, '/a', null)
+    expect(shown.badges).toEqual({ '/b': '1' })
   })
 })

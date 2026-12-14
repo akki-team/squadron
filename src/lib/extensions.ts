@@ -588,3 +588,18 @@ export const overlayOf = (extensions: Extension[], id: string): Overlay | null =
   const overlay = themesOf(extensions).find((m) => m.id === id)?.manifest.contributes?.overlay
   return overlay ? { ...overlay, extension: id } : null
 }
+
+export type Waiting = { count: number; detail: string; project: string | null }
+
+export type Shown = { badge?: string | null; badges?: Record<string, string>; label?: string | null; vignette?: { html: string; width: number } | null; waiting?: Waiting | null }
+
+export function patchShown<K extends keyof Shown>(shown: Shown, field: K, value: Shown[K]) {
+  if (JSON.stringify(shown[field] ?? null) !== JSON.stringify(value ?? null)) shown[field] = value
+}
+
+export function patchBadge(shown: Shown, project: string, value: string | null) {
+  if (value === null) {
+    if (shown.badges && project in shown.badges) delete shown.badges[project]
+  } else if (!shown.badges) shown.badges = { [project]: value }
+  else if (shown.badges[project] !== value) shown.badges[project] = value
+}

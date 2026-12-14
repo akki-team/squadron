@@ -15,7 +15,7 @@ import { ask, message } from './asking.svelte'
 import { notify, type Target } from './notify.svelte'
 import { errorText, locale, t } from './i18n/index.svelte'
 import { layout, setPanel } from './layout.svelte'
-import { accountHostsOf, ACCOUNT_HOST, active, AGENTS, EXTENSION_SLOTS, EXEC_SECRETS, execOf, argsOf, PROJECTS, USAGE, ARGS, catalogOf, EXEC, SKILLS, skillsOf, type Source, grantsOf, itemsOf, keyedItem, spotlightOf, load, NET, panelsOf, promptOf, text, themeOf, overlayOf, toolsOf, updatesOf, type Account, type CatalogEntry, type Category, type OptionValue, type Found, type Item, type Extension, type Panel, type Text } from './extensions'
+import { accountHostsOf, ACCOUNT_HOST, active, AGENTS, EXTENSION_SLOTS, EXEC_SECRETS, execOf, argsOf, PROJECTS, USAGE, ARGS, catalogOf, EXEC, SKILLS, skillsOf, type Source, grantsOf, itemsOf, keyedItem, spotlightOf, load, NET, panelsOf, promptOf, text, themeOf, overlayOf, toolsOf, updatesOf, type Account, type CatalogEntry, type Category, type OptionValue, type Found, type Item, type Extension, type Panel, type Text, patchBadge, patchShown, type Shown, type Waiting } from './extensions'
 import type { Slot } from './slots'
 import { MAC } from './shortcuts'
 import { workdir, type Agent } from './stream'
@@ -24,9 +24,8 @@ import { type as typeInTerminal } from './terminals.svelte'
 import { patchSettings, settings } from './settings.svelte'
 import { revealFile } from './editor.svelte'
 
-export const extensions = $state({ list: [] as Extension[], sources: [] as string[], origins: {} as Record<string, string>, hashes: {} as Record<string, string>, accounts: {} as Record<string, Account[]>, options: {} as Record<string, Record<string, OptionValue>>, errors: {} as Record<string, string>, unloaded: [] as string[], shown: {} as Record<string, { badge?: string | null; badges?: Record<string, string>; label?: string | null; vignette?: { html: string; width: number } | null; waiting?: Waiting | null }> })
+export const extensions = $state({ list: [] as Extension[], sources: [] as string[], origins: {} as Record<string, string>, hashes: {} as Record<string, string>, accounts: {} as Record<string, Account[]>, options: {} as Record<string, Record<string, OptionValue>>, errors: {} as Record<string, string>, unloaded: [] as string[], shown: {} as Record<string, Shown> })
 
-type Waiting = { count: number; detail: string; project: string | null }
 
 export const shownLabel = (key: string) => extensions.shown[key]?.label
 
@@ -453,29 +452,21 @@ listen<{ extension: string; call: string; [key: string]: unknown }>('extensions-
   if (p.call === 'panel-post') for (const post of posts) post({ extension: p.extension, panel: String(p.panel), message: String(p.message) })
   if (p.call === 'settings-post') for (const post of posts) post({ extension: p.extension, panel: SETTINGS_PAGE, message: String(p.message) })
   if ((p.call === 'set-badge' && p.value != null) || (p.call === 'set-vignette' && p.html)) usedBy(p.extension, `${p.extension}.${p.item}`)
-  if (p.call === 'set-badge' && typeof p.project === 'string') {
-    const key = `${p.extension}.${p.item}`
-    const { [p.project]: _, ...badges } = extensions.shown[key]?.badges ?? {}
-    extensions.shown[key] = { ...extensions.shown[key], badges: typeof p.value === 'string' ? { ...badges, [p.project]: p.value } : badges }
-  } else if (p.call === 'set-badge' || p.call === 'set-label') {
-    const key = `${p.extension}.${p.item}`
-    extensions.shown[key] = { ...extensions.shown[key], [p.call === 'set-badge' ? 'badge' : 'label']: (p.value as string | null) ?? null }
-  }
+  const key = `${p.extension}.${p.item}`
+  const shown = () => (extensions.shown[key] ??= {}, extensions.shown[key])
+  if (p.call === 'set-badge' && typeof p.project === 'string') patchBadge(shown(), p.project, typeof p.value === 'string' ? p.value : null)
+  else if (p.call === 'set-badge' || p.call === 'set-label') patchShown(shown(), p.call === 'set-badge' ? 'badge' : 'label', (p.value as string | null) ?? null)
   if (p.call === 'set-waiting') {
-    const key = `${p.extension}.${p.item}`
     const count = Number(p.count)
     if (count) use(p.extension, 'overview', ...(p.project ? ['tab' as const] : []))
     if (count && extensionItem('header.pages', key)) use(p.extension, 'pages')
-    extensions.shown[key] = { ...extensions.shown[key], waiting: count ? { count, detail: String(p.detail ?? ''), project: (p.project as string | null) ?? null } : null }
+    patchShown(shown(), 'waiting', count ? { count, detail: String(p.detail ?? ''), project: (p.project as string | null) ?? null } : null)
     if (!count && key in waitsHidden) {
       delete waitsHidden[key]
       localStorage.setItem(WAITS_HIDDEN, JSON.stringify(waitsHidden))
     }
   }
-  if (p.call === 'set-vignette') {
-    const key = `${p.extension}.${p.item}`
-    extensions.shown[key] = { ...extensions.shown[key], vignette: p.html ? { html: String(p.html), width: Number(p.width) } : null }
-  }
+  if (p.call === 'set-vignette') patchShown(shown(), 'vignette', p.html ? { html: String(p.html), width: Number(p.width) } : null)
   if ((p.call === 'agents' || p.call === 'project-tabs' || p.call === 'archive-agent') && getCurrentWindow().label === 'main') answerHost(String(p.reply), p.call, String(p.agent))
   if ((p.call === 'set-project-item-hidden' || p.call === 'item-hidden-projects') && getCurrentWindow().label === 'main') answerHidden(String(p.reply), p.call, p.extension, String(p.item), String(p.project), p.hidden === true)
   if ((p.call === 'set-item-projects' || p.call === 'item-projects') && getCurrentWindow().label === 'main') answerProjects(String(p.reply), p.call, p.extension, String(p.item), p.projects)
