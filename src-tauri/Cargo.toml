@@ -1,6 +1,6 @@
 [package]
 name = "squadron"
-version = "0.91.3"
+version = "0.92.0"
 edition = "2024"
 rust-version = "1.97"
 authors = ["AKKI"]
