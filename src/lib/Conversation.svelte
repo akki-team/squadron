@@ -63,9 +63,11 @@ import { fences } from './codepaste'
     onterminal = () => {},
     onrun,
     onsend,
+    all = false,
   }: {
     agent: Agent
     start?: number
+    all?: boolean
     ondiff: (call: ToolCall) => void
     onfork?: (index: number) => void
     onsubagent?: (sub: Subagent) => void
@@ -80,6 +82,8 @@ import { fences } from './codepaste'
   const SPAWN = ['Agent', 'Task']
 
   const folded = new SvelteSet<number>()
+  const opened = new SvelteSet<string>()
+  const keep = (key: string) => (e: Event) => (e.currentTarget as HTMLDetailsElement).open && opened.add(key)
 
   let menu = $state<{ index: number; text: string; file?: string; shot?: HTMLImageElement; x: number; y: number } | null>(null)
 
@@ -379,12 +383,16 @@ import { fences } from './codepaste'
         {/if}
       {/if}
       {#if segment.calls.length}
-        <details class="tools" open={i === lastAgent && working}>
+        {@const key = `t${segment.calls[0].id}`}
+        {@const open = i === lastAgent && working}
+        <details class="tools" {open} ontoggle={keep(key)}>
           <summary><span class="chevron" aria-hidden="true">›</span>{summary(segment.calls)}{#if !quiet}<Shots paths={shotsOf([segment])} />{/if}</summary>
           <div class="calls">
-            {#each segment.calls as call (call.id)}
-              <ToolRow {agent} {call} {ondiff} />
-            {/each}
+            {#if all || open || opened.has(key)}
+              {#each segment.calls as call (call.id)}
+                <ToolRow {agent} {call} {ondiff} />
+              {/each}
+            {/if}
           </div>
         </details>
       {/if}
@@ -470,9 +478,10 @@ import { fences } from './codepaste'
               {@render back(`${i}.${g}.${c}`)}
             </div>
           {:else if chunk.length || (live && !parts.answer.length)}
-            <details class="steps" class:live={live && c === chunks.length - 1}>
+            {@const key = `s${i}.${g}.${c}`}
+            <details class="steps" class:live={live && c === chunks.length - 1} ontoggle={keep(key)}>
               <summary><span class="chevron" aria-hidden="true">›</span><span class="line">{stepsLine(chunk, live && c === chunks.length - 1)}</span><Shots paths={shotsOf(chunk)} /></summary>
-              <div class="step-list">{@render detail(chunk, i, tail, true)}</div>
+              <div class="step-list">{#if all || opened.has(key)}{@render detail(chunk, i, tail, true)}{/if}</div>
             </details>
           {/if}
         {/each}
