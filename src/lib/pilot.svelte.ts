@@ -25,6 +25,7 @@ import { extensionItems } from './extensions.svelte'
 import { clip } from './shell'
 import { follow } from './sudo.svelte'
 import { messageSent } from './extensionFeed.svelte'
+import { note as noteSlow } from './slowness'
 
 type Call = { id: string; agent: string; tool: string; args: Record<string, any> }
 
@@ -652,6 +653,7 @@ const tools: Record<string, (caller: Agent, args: Record<string, any>) => unknow
 }
 
 listen<Call>('pilot-request', async ({ payload: call }) => {
+  noteSlow(`pilot ${call.tool}`)
   let result: unknown
   try {
     const caller = find(call.agent)

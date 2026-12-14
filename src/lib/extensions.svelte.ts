@@ -18,6 +18,7 @@ import { layout, setPanel } from './layout.svelte'
 import { accountHostsOf, ACCOUNT_HOST, active, AGENTS, EXTENSION_SLOTS, EXEC_SECRETS, execOf, argsOf, PROJECTS, USAGE, ARGS, catalogOf, EXEC, SKILLS, skillsOf, type Source, grantsOf, itemsOf, keyedItem, spotlightOf, load, NET, panelsOf, promptOf, text, themeOf, overlayOf, toolsOf, updatesOf, type Account, type CatalogEntry, type Category, type OptionValue, type Found, type Item, type Extension, type Panel, type Text, patchBadge, patchShown, type Shown, type Waiting } from './extensions'
 import type { Slot } from './slots'
 import { MAC } from './shortcuts'
+import { note } from './slowness'
 import { workdir, type Agent } from './stream'
 import { waitingKind } from './activity'
 import { type as typeInTerminal } from './terminals.svelte'
@@ -448,6 +449,7 @@ function openAccountForm(id: string, form: string, account: string | null, value
 }
 
 listen<{ extension: string; call: string; [key: string]: unknown }>('extensions-host', async ({ payload: p }) => {
+  note(`${p.extension} ${p.call}`)
   if (p.call === 'error') extensions.errors[p.extension] = String(p.error)
   if (p.call === 'panel-post') for (const post of posts) post({ extension: p.extension, panel: String(p.panel), message: String(p.message) })
   if (p.call === 'settings-post') for (const post of posts) post({ extension: p.extension, panel: SETTINGS_PAGE, message: String(p.message) })
