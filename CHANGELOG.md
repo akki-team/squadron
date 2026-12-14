@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.91.3 · 2026-12-14
+
+### Fixes
+- Editing cards, projects and groups no longer freezes the window for about a second in the Linux AppImage, and every command Squadron runs starts faster there.
+- Squadron uses far less memory with long conversations: the end of each turn no longer loads the agent's whole transcript.
+- The GitHub and Bitbucket extensions no longer keep several idle copies of themselves in memory.
+- An agent that waits for a pull request it just opened no longer asks for your merge before its checks show up.
+
 ## 0.91.2 · 2026-12-14
 
 ### Fixes
