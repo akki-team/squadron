@@ -295,10 +295,11 @@
 
   const blocked = (agent: Agent) => !!agent.attention && agent.status !== 'working' && agent.status !== 'error' && !agent.asks.length
   const look = (agent: Agent) =>
-    blocked(agent) || pullWait(agent)?.merge ? 'waiting' : tucked(agent) ? 'done' : (agent.status === 'working' && agent.held) || agent.pullWait ? 'background' : agent.status
+    blocked(agent) || agent.asks.length || pullWait(agent)?.merge ? 'waiting' : tucked(agent) ? 'done' : (agent.status === 'working' && agent.held) || agent.pullWait ? 'background' : agent.status
 
   function label(agent: Agent) {
     if (blocked(agent)) return t('shell.waitingForYou')
+    if (agent.asks[0]) return waitingFor(agent.asks[0])
     const wait = pullWait(agent)
     if (wait) return t(wait.merge ? 'shell.mergeYourPull' : 'shell.pullChecksRunning', { number: String(wait.pull.number) })
     if (blank(agent)) return t('shell.readyForFirst')
