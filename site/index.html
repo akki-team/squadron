@@ -334,10 +334,8 @@ footer.end .wrap { display: flex; flex-direction: column; align-items: center; g
 .seg.mini { margin: 0 0 0 4px; padding: 3px; }
 .seg.mini button { min-height: 26px; padding: 0 10px; font-size: 12.5px; }
 .braid { position: relative; margin: 32px 0 0; height: 300px; }
-.braid canvas, .tiles canvas { display: block; width: 100%; height: 100%; }
+.braid canvas { display: block; width: 100%; height: 100%; }
 .braid .replay { position: absolute; right: 24px; bottom: 0; }
-.tiles { position: relative; margin: 48px 0 0; height: 380px; }
-.tiles .replay { position: absolute; right: 0; bottom: 0; }
 </style>
 </head>
 <body>
@@ -346,7 +344,6 @@ footer.end .wrap { display: flex; flex-direction: column; align-items: center; g
   <a class="brand" href="#top"><svg width="13.8" height="22" viewBox="21.5 4.47 57 91.06" aria-hidden="true"><g fill="none" stroke="var(--accent)" stroke-width="11"><path d="M50 32.97L50 38.5L73 61.5L73 64.75L50 87.75L27 64.75L27 61.5L32.14 56.36"/><path d="M50 67.03L50 61.5L27 38.5L27 35.25L50 12.25L73 35.25L73 38.5L67.86 43.64"/></g></svg>SQUADRON</a>
   <nav class="nav-links" aria-label="Main">
     <a href="#agents">Agents together</a>
-    <a href="#mega">Mega agent</a>
     <a href="#extensions">Extensions</a>
     <a href="#build">Write one</a>
     <a class="gh" href="https://github.com/akki-team/squadron">GitHub</a>
@@ -468,18 +465,7 @@ footer.end .wrap { display: flex; flex-direction: column; align-items: center; g
   </div>
 </div></section>
 
-<section class="block" id="mega"><div class="wrap">
-  <div class="head">
-    <div><p class="eyebrow">Mega agent</p><h2>Many agents. One mega agent.</h2></div>
-    <div><p class="muted">Put several agents on the same job. Each one takes a part, and their work comes back together as one.</p></div>
-  </div>
-  <figure class="tiles" aria-label="Five small blocks of colored tiles fly together into one big block, then split again">
-    <canvas id="tiles"></canvas>
-    <button type="button" class="replay" id="tilesReplay"><svg class="i" viewBox="0 0 24 24" style="width:13px;height:13px"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>Replay</button>
-  </figure>
-</div></section>
-
-<section class="block alt" id="extensions"><div class="wrap">
+<section class="block" id="extensions"><div class="wrap">
   <div class="head">
     <div><p class="eyebrow">Extensions</p><h2>Your tools beside your agents, and in their hands.</h2></div>
     <div><p class="muted">An extension adds a panel next to the conversation and tools your agents call. Read an Asana task, send a monday item to an agent, let it open the Jira ticket itself. Install from the catalog in one click.</p></div>
@@ -517,7 +503,7 @@ footer.end .wrap { display: flex; flex-direction: column; align-items: center; g
   <div class="catalog" id="catalog"></div>
 </div></section>
 
-<section class="block" id="build"><div class="wrap">
+<section class="block alt" id="build"><div class="wrap">
   <div class="head">
     <div><p class="eyebrow">Write one</p><h2>Missing an extension? Ask an agent for it.</h2></div>
     <div><p class="muted">An extension is a folder: a manifest, logic in Rust compiled to WebAssembly, and HTML pages. The squadron-devkit plugin teaches your agents the API, the design and the publishing steps.</p></div>
@@ -548,7 +534,7 @@ footer.end .wrap { display: flex; flex-direction: column; align-items: center; g
   <p style="margin:24px 0 0"><a href="https://github.com/akki-team/squadron-extensions/blob/main/docs/guide.md">Read the extension guide</a></p>
 </div></section>
 
-<section class="block alt" id="more"><div class="wrap">
+<section class="block" id="more"><div class="wrap">
   <div class="head" style="margin-bottom:32px"><div><p class="eyebrow">And the app itself</p><h2>Everything Claude Code does, readable.</h2></div><div></div></div>
   <div class="rest">
     <div class="tile"><span class="ic"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span><h3>Overview</h3><p>The agents of every project, their state and the one that waits for you.</p></div>
@@ -590,7 +576,6 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 const ease = (k) => k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2
 const smooth = (a, b, x) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k) }
 const rgba = (i, a) => `rgba(${RGB[i].join(',')},${a})`
-const lerp = (a, b, k) => a + (b - a) * k
 
 function stage(cv, replay, make) {
   const ctx = cv.getContext('2d')
@@ -645,38 +630,7 @@ function braid(W, H) {
   }
 }
 
-const LOOP = 10
-const merge = (t) => { const c = t % LOOP; return c < 1.2 ? 0 : c < 3.6 ? ease((c - 1.2) / 2.4) : c < 8 ? 1 : c < 9.6 ? 1 - ease((c - 8) / 1.6) : 0 }
-function tiles(W, H) {
-  let seed = 11
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-  const cy = H * .52, G = 10, P = W < 800 ? 15 : 20, T = P - 4
-  const ox = W / 2 - G * P / 2, oy = cy - G * P / 2
-  const slots = Array.from({ length: G * G }, (_, k) => k)
-  for (let k = slots.length - 1; k > 0; k--) { const j = Math.floor(rnd() * (k + 1)); [slots[k], slots[j]] = [slots[j], slots[k]] }
-  const ts = []
-  for (let g = 0; g < 5; g++) for (let k = 0; k < 20; k++) {
-    const col = k % 4, row = Math.floor(k / 4), s = slots[g * 20 + k]
-    ts.push({ g, sx: W * (.12 + .19 * g) - 2 * P + col * P, sy: cy - 2.5 * P + row * P, col: s % G, row: Math.floor(s / G), d: rnd() * .35 })
-  }
-  return (ctx, t) => {
-    const m = merge(t), c = t % LOOP
-    if (m > .98) { ctx.shadowColor = 'rgba(255,255,255,.35)'; ctx.shadowBlur = 30; ctx.fillStyle = 'rgba(255,255,255,.04)'; ctx.fillRect(ox - 6, oy - 6, G * P + 8, G * P + 8); ctx.shadowBlur = 0 }
-    for (const p of ts) {
-      const k = smooth(p.d, p.d + .65, m)
-      const x = lerp(p.sx, ox + p.col * P, k), y = lerp(p.sy, oy + p.row * P, k) - Math.sin(k * Math.PI) * 50 + Math.sin(t * 2 + p.g) * 4 * (1 - k)
-      ctx.fillStyle = rgba(p.g, .9)
-      ctx.beginPath(); ctx.roundRect(x, y, T, T, 3); ctx.fill()
-      if (m > .98) {
-        const sweep = Math.exp(-((((p.col + p.row) / 18 - (c - 3.8) / 1.6) / .08) ** 2))
-        if (sweep > .02) { ctx.fillStyle = `rgba(255,255,255,${sweep * .85})`; ctx.fill() }
-      }
-    }
-  }
-}
-
 stage($('#braid'), $('#braidReplay'), braid)
-stage($('#tiles'), $('#tilesReplay'), tiles)
 
 
 $$('[data-case]').forEach((b) => b.addEventListener('click', () => {
