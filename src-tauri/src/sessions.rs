@@ -258,7 +258,7 @@ pub fn session_file(dirs: &[&Path], id: &str) -> Option<PathBuf> {
         .find(|file| file.is_file())
 }
 
-pub fn transcript(project: &Path, id: &str) -> Result<String, String> {
+pub fn transcript_file(project: &Path, id: &str) -> Result<PathBuf, String> {
     if !valid(id) {
         return Err("Unknown conversation.".into());
     }
@@ -270,8 +270,11 @@ pub fn transcript(project: &Path, id: &str) -> Result<String, String> {
         .map(|dir| dir.join(format!("{id}.jsonl")))
         .find(|file| file.is_file())
         .ok_or_else(|| "This conversation is not in the project.".to_string())
-        .and_then(|file| fs::read(file).map_err(|e| e.to_string()))
-        .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+}
+
+pub fn transcript(project: &Path, id: &str) -> Result<String, String> {
+    let bytes = fs::read(transcript_file(project, id)?).map_err(|e| e.to_string())?;
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
 fn dimensions(b: &[u8]) -> Option<(u32, u32)> {
@@ -326,12 +329,19 @@ fn image_tokens(width: u32, height: u32) -> u64 {
     ((width as f64 * scale) * (height as f64 * scale) / 750.0).ceil() as u64
 }
 
-pub fn image_excess(transcript: &str) -> HashMap<String, u64> {
+pub fn image_excess(transcript: impl std::io::BufRead) -> HashMap<String, u64> {
     use base64::Engine;
     let mut names = HashMap::new();
     let mut excess: HashMap<String, u64> = HashMap::new();
-    for line in transcript.lines() {
-        let Ok(d) = serde_json::from_str::<Value>(line) else {
+    for bytes in transcript.split(b'\n').map_while(Result::ok) {
+        let line = String::from_utf8_lossy(&bytes);
+        if !["\"tool_use\"", "\"image\"", "compact_boundary"]
+            .iter()
+            .any(|key| line.contains(key))
+        {
+            continue;
+        }
+        let Ok(d) = serde_json::from_str::<Value>(&line) else {
             continue;
         };
         if d["subtype"] == "compact_boundary" {
@@ -571,9 +581,12 @@ mod tests {
             screenshot("c", &shot, true)
         );
         let tool = "mcp__chrome-devtools__take_screenshot";
-        assert_eq!(image_excess(&format!("{before}{after}"))[tool], 2 * one);
         assert_eq!(
-            image_excess(&format!("{before}{boundary}\n{after}"))[tool],
+            image_excess(format!("{before}{after}").as_bytes())[tool],
+            2 * one
+        );
+        assert_eq!(
+            image_excess(format!("{before}{boundary}\n{after}").as_bytes())[tool],
             one
         );
     }

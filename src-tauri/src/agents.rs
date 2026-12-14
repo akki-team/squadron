@@ -762,9 +762,11 @@ fn spawn(
                 .contains("\"messageBreakdown\"")
                 .then(|| session_id.lock().unwrap().clone())
                 .flatten()
-                .and_then(|id| crate::sessions::transcript(&project, &id).ok())
-                .and_then(|t| {
-                    crate::sessions::correct_usage(line, &crate::sessions::image_excess(&t))
+                .and_then(|id| crate::sessions::transcript_file(&project, &id).ok())
+                .and_then(|file| std::fs::File::open(file).ok())
+                .and_then(|file| {
+                    let excess = crate::sessions::image_excess(std::io::BufReader::new(file));
+                    crate::sessions::correct_usage(line, &excess)
                 });
             let _ = lines_app.emit(
                 "agent-line",
