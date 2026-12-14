@@ -1,5 +1,10 @@
 # Nouveautés
 
+## 0.91.1 · 2026-12-14
+
+### Correctifs
+- AppImage Linux : les agents, les terminaux et les programmes des extensions n’héritent plus des variables propres à l’AppImage ; Python et les autres outils y fonctionnent à nouveau.
+
 ## 0.91.0 · 2026-12-14
 
 ### Agents
