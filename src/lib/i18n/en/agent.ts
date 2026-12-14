@@ -162,6 +162,7 @@ export default {
   mcpEmpty: 'No connector matches “{query}”',
   remarksInReview: { one: '{count} remark in your review', other: '{count} remarks in your review' },
   pullTitle: '{title} · review it in the Diff panel',
+  answersWaiting: { one: '{count} reply waiting for you', other: '{count} replies waiting for you' },
   changesRequested: 'Changes requested',
   conflicts: 'Conflicts',
   buildsPassing: 'Builds passing',

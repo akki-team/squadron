@@ -13,6 +13,11 @@ const invoke = vi.fn(async (command: string, args?: Record<string, unknown>): Pr
   if (command === 'git_branch') return 'feature'
   if (command === 'numbered_pull') return { url: 'u', checks: args?.number === 7 ? 'passing' : null }
   if (command === 'attachment_preview') return 'data:image/png;base64,AAA'
+  if (command === 'pull_remarks')
+    return [
+      { id: '41', author: 'Marc', kind: 'line', reply_to: null },
+      { id: '42', author: 'Ann', kind: 'line', reply_to: '41' },
+    ]
   return null
 })
 const agent = (id: string, more: Partial<Agent> = {}) => ({ id, name: id, project: '/p', worktree: null, allowEdits: false, entries: [], ...more }) as unknown as Agent
@@ -43,7 +48,18 @@ vi.mock('./catalogs.svelte', () => ({}))
 vi.mock('./ondemand.svelte', () => ({}))
 vi.mock('./dossier.svelte', () => ({}))
 vi.mock('./layout-slots.svelte', () => ({}))
-vi.mock('./pulls.svelte', () => ({ autoMerges: () => false }))
+const drafts: Record<string, { thread: string; resolve: boolean }[]> = {}
+vi.mock('./pulls.svelte', () => ({
+  autoMerges: () => false,
+  pullOf: () => ({ number: 2176 }),
+  threadRoots: (remarks: { id: string; reply_to: string | null }[]) => remarks.filter((r) => !r.reply_to),
+  draftAnswer: (key: string, a: { thread: string; resolve: boolean }) => (drafts[key] = [...(drafts[key] ?? []).filter((d) => d.thread !== a.thread), a]).length,
+  sendAnswer: async (dir: string, number: number, a: { thread: string; kind: string; body: string; resolve: boolean }) => {
+    await invoke('pull_reply', { dir, number, to: a.thread, kind: a.kind, body: a.body })
+    if (a.resolve) await invoke('pull_resolve', { dir, number, to: a.thread, kind: a.kind, resolved: true })
+    return ''
+  },
+}))
 vi.mock('./artifacts.svelte', () => ({}))
 vi.mock('./extensions.svelte', () => ({}))
 vi.mock('./sudo.svelte', () => ({}))
@@ -172,5 +188,29 @@ describe('wait_pull', () => {
     expect(me.pullWait).toMatchObject({ number: 6, pending: true })
     await call(me, 'wait_pull', { number: 7, until: 'merged' })
     expect(me.pullWait).toMatchObject({ number: 7, pending: false })
+  })
+})
+
+describe('reply_pull_thread', () => {
+  const me = agent('a1')
+  beforeEach(() => list.splice(0, list.length, me))
+  const sent = (command: string) => invoke.mock.calls.filter(([c]) => c === command).map(([, args]) => args)
+
+  it('keeps the reply as a draft by default, replacing the one already on the thread', async () => {
+    expect(await call(me, 'reply_pull_thread', { thread: '41', body: 'Done in 3f2a91c.' })).toContain('1 so far')
+    expect(await call(me, 'reply_pull_thread', { thread: '41', body: 'Done.', resolve: true })).toContain('1 so far')
+    expect(drafts['/p#2176']).toMatchObject([{ thread: '41', body: 'Done.', kind: 'line', resolve: true, by: 'a1' }])
+    expect(sent('pull_reply')).toEqual([])
+  })
+
+  it('posts under the thread and resolves it with post', async () => {
+    expect(await call(me, 'reply_pull_thread', { thread: '41', body: 'Done.', resolve: true, post: true })).toContain('and resolved it')
+    expect(sent('pull_reply')).toEqual([{ dir: '/p', number: 2176, to: '41', kind: 'line', body: 'Done.' }])
+    expect(sent('pull_resolve')).toEqual([{ dir: '/p', number: 2176, to: '41', kind: 'line', resolved: true }])
+  })
+
+  it('refuses a reply that is not a thread id', async () => {
+    expect(await call(me, 'reply_pull_thread', { thread: '42', body: 'Done.' })).toContain('has no thread 42')
+    expect(sent('pull_reply')).toEqual([])
   })
 })
