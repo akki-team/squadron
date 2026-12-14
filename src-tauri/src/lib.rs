@@ -227,7 +227,7 @@ fn add_project(
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn scratch_project(
     app: AppHandle,
     projects: State<Projects>,
@@ -289,7 +289,7 @@ fn project_trust(
     Ok(trust::check(project.trust.as_ref(), &dir))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn set_trust(
     app: AppHandle,
     projects: State<Projects>,
@@ -317,7 +317,7 @@ fn set_trust(
     Ok(folders)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn answer_trust(
     app: AppHandle,
     projects: State<Projects>,
@@ -489,7 +489,7 @@ fn order_projects(projects: State<Projects>, paths: Vec<PathBuf>) -> Result<Vec<
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn move_project(
     projects: State<Projects>,
     agents: State<Agents>,
@@ -847,7 +847,7 @@ fn set_settings(
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn remote_control(
     app: AppHandle,
     agents: State<Agents>,
@@ -858,7 +858,7 @@ fn remote_control(
     agents.remote(&app, &settings.claude(), &id, enabled)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn context_usage(
     app: AppHandle,
     agents: State<Agents>,
@@ -869,12 +869,12 @@ fn context_usage(
     agents.context_usage(&app, &settings.claude(), &id, start.unwrap_or(false))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn stop_task(agents: State<Agents>, id: String, task_id: String) -> Result<(), String> {
     agents.stop_task(&id, &task_id)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn mcp_request(
     agents: State<Agents>,
     id: String,
@@ -1020,7 +1020,7 @@ fn agent_definition(project: PathBuf, name: String) -> Option<definitions::Defin
     definitions::find(&project, &name)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn set_agent_options(
     agents: State<Agents>,
     id: String,
@@ -1240,7 +1240,7 @@ async fn suggest_launch(
     launch_from(&stdout)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn claude_version(path: String) -> Result<String, String> {
     let output = process::command(path.trim())
         .arg("--version")
@@ -1257,7 +1257,7 @@ fn min_claude_version() -> &'static str {
     claude::MIN_VERSION
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn read_project_file(project: PathBuf, path: PathBuf) -> Result<Option<String>, String> {
     let file = projects::inside(&project, &path).ok_or("File outside the project.")?;
     if std::fs::metadata(&file).is_ok_and(|m| m.len() > 5_000_000) {
@@ -1278,7 +1278,7 @@ fn reveal_project_file(project: PathBuf, path: PathBuf) -> Result<(), String> {
     tauri_plugin_opener::reveal_item_in_dir(&file).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn write_project_file(project: PathBuf, path: PathBuf, text: String) -> Result<(), String> {
     let file = projects::inside(&project, &path).ok_or("File outside the project.")?;
     std::fs::write(file, text).map_err(|e| e.to_string())
@@ -1306,7 +1306,7 @@ fn entry_in(project: &Path, path: &Path) -> Result<PathBuf, String> {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn create_entry(project: PathBuf, path: PathBuf, dir: bool) -> Result<(), String> {
     let full = entry_in(&project, &path)?;
     if full.symlink_metadata().is_ok() {
@@ -1328,7 +1328,7 @@ fn create_entry(project: PathBuf, path: PathBuf, dir: bool) -> Result<(), String
     made.map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn rename_entry(project: PathBuf, from: PathBuf, to: PathBuf) -> Result<(), String> {
     let source = entry_in(&project, &from)?;
     let target = entry_in(&project, &to)?;
@@ -1345,7 +1345,7 @@ fn rename_entry(project: PathBuf, from: PathBuf, to: PathBuf) -> Result<(), Stri
     std::fs::rename(source, target).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn delete_entry(project: PathBuf, path: PathBuf) -> Result<(), String> {
     let full = entry_in(&project, &path)?;
     let meta = full.symlink_metadata().map_err(|_| "The file is gone.")?;
@@ -1442,12 +1442,12 @@ fn open_artifact_folder(agent: String, id: String) -> Result<(), String> {
     open_path(&dir)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn save_text_file(path: PathBuf, text: String) -> Result<(), String> {
     std::fs::write(path, text).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn download_attachment(path: PathBuf, to: PathBuf) -> Result<(), String> {
     if !std::fs::metadata(&path)
         .map_err(|_| "The file is gone.")?
@@ -1466,7 +1466,7 @@ struct Entry {
     dir: bool,
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn list_dir(project: PathBuf, path: PathBuf) -> Result<Vec<Entry>, String> {
     let dir = projects::inside(&project, &path).ok_or("Folder outside the project.")?;
     let mut entries: Vec<Entry> = std::fs::read_dir(dir)
@@ -1926,7 +1926,7 @@ async fn forge_coverage(app: AppHandle, projects: Vec<PathBuf>) -> Vec<provider:
         .unwrap_or_default()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn subagent_log(session: String, task: String) -> Result<Option<String>, String> {
     let safe =
         |id: &str| !id.is_empty() && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
@@ -2118,7 +2118,7 @@ async fn restore_agent(
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn set_agent_servers(
     agents: State<Agents>,
     on_demand: State<ondemand::OnDemand>,
@@ -2128,7 +2128,7 @@ fn set_agent_servers(
     agents.set_servers(&id, names, &on_demand)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn set_agent_tools(agents: State<Agents>, id: String, tools: Vec<String>) -> Result<(), String> {
     agents.set_tools(&id, tools)
 }
@@ -2147,7 +2147,7 @@ async fn project_worktree(project: PathBuf, dir: PathBuf) -> Result<Option<PathB
     git::worktree_of(&project, &dir)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn fork_agent(
     agents: State<Agents>,
     id: String,
@@ -2167,7 +2167,7 @@ fn fork_agent(
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn rewind_agent(agents: State<Agents>, id: String, at: Option<String>) -> Result<(), String> {
     agents.rewind(&id, at.as_deref())
 }
@@ -2681,11 +2681,13 @@ async fn extensions_account_remove(
     .map_err(|e| e.to_string())?
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn set_layout(file: State<LayoutFile>, layout: serde_json::Value) -> Result<(), String> {
     if !layout.is_object() {
         return Err("The layout must be an object.".into());
     }
+    static WRITING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _writing = WRITING.lock().unwrap();
     let tmp = file.0.with_extension("json.tmp");
     std::fs::write(
         &tmp,
@@ -2749,7 +2751,7 @@ fn forget_attachments(app: &AppHandle, agents: &Path, gone: &str) {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn archive_agent_file(
     files: State<AgentFiles>,
     browser: State<browser::Browser>,
@@ -2762,7 +2764,7 @@ fn archive_agent_file(
     std::fs::rename(from, to).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn restore_archived(files: State<AgentFiles>, id: String) -> Result<String, String> {
     let from = files.archived(&id)?;
     let to = files.path(&id)?;
@@ -2770,7 +2772,7 @@ fn restore_archived(files: State<AgentFiles>, id: String) -> Result<String, Stri
     std::fs::read_to_string(to).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn delete_archived(app: AppHandle, files: State<AgentFiles>, id: String) -> Result<(), String> {
     let path = files.archived(&id)?;
     let gone = std::fs::read_to_string(&path).unwrap_or_default();
@@ -2799,7 +2801,7 @@ async fn archived_entries(
     Ok(tauri::ipc::Response::new(entries.into_bytes()))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn agent_ids(files: State<AgentFiles>) -> Vec<String> {
     let Ok(dir) = std::fs::read_dir(&files.0) else {
         return Vec::new();
@@ -2812,7 +2814,7 @@ fn agent_ids(files: State<AgentFiles>) -> Vec<String> {
         .collect()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn load_agent(files: State<AgentFiles>, id: String) -> Option<String> {
     std::fs::read_to_string(files.path(&id).ok()?).ok()
 }
@@ -3216,7 +3218,7 @@ async fn save_capture(data: String) -> Result<PathBuf, String> {
         .map_err(|e| e.to_string())?
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn attachment_size(path: PathBuf) -> Result<u64, String> {
     std::fs::metadata(&path)
         .map(|meta| meta.len())
@@ -3230,7 +3232,7 @@ async fn attachment_preview(path: PathBuf) -> Result<String, String> {
         .map_err(|e| e.to_string())?
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn interrupt_agent(agents: State<Agents>, id: String) -> Result<(), String> {
     agents.interrupt(&id)
 }
@@ -3347,12 +3349,12 @@ fn open_link(window: tauri::Window, url: String) -> Result<(), String> {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn stop_turn(agents: State<Agents>, id: String) -> Result<(), String> {
     agents.stop_turn(&id)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn reload_agent(
     app: AppHandle,
     agents: State<Agents>,
@@ -3362,7 +3364,7 @@ fn reload_agent(
     agents.reload(&app, &settings.claude(), &id)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn archive_agent(agents: State<Agents>, id: String) {
     agents.archive(&id);
     keys::KEYS.revoke(&id);
@@ -3373,12 +3375,12 @@ async fn close_agents(agents: State<'_, Agents>) -> Result<HashMap<String, Vec<V
     Ok(agents.close_all())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn sleep_agent(agents: State<Agents>, id: String) -> bool {
     agents.sleep(&id)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn resume_agent(
     app: AppHandle,
     agents: State<Agents>,
