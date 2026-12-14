@@ -2136,8 +2136,8 @@ impl Pool {
     fn give(&self, instance: Option<Instance>) {
         let mut slots = self.slots.lock().unwrap();
         match instance {
-            Some(instance) => slots.idle.push(instance),
-            None => slots.made -= 1,
+            Some(instance) if slots.idle.is_empty() => slots.idle.push(instance),
+            _ => slots.made -= 1,
         }
         self.freed.notify_all();
     }
