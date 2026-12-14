@@ -3255,7 +3255,12 @@ fn open_path(path: &Path) -> Result<(), String> {
 
 #[cfg(target_os = "linux")]
 fn launch(uri: &str, context: gtk::gio::AppLaunchContext) -> Result<(), String> {
-    gtk::gio::prelude::AppLaunchContextExt::unsetenv(&context, "LD_LIBRARY_PATH");
+    for (key, value) in process::host_env() {
+        match value {
+            Some(value) => gtk::gio::prelude::AppLaunchContextExt::setenv(&context, key, value),
+            None => gtk::gio::prelude::AppLaunchContextExt::unsetenv(&context, key),
+        }
+    }
     gtk::gio::AppInfo::launch_default_for_uri(uri, Some(&context)).or_else(|e| {
         // The AppImage's GLib looks for gio-launch-desktop where the build distribution keeps it.
         log::warn!("{uri} did not open through GIO ({e}), trying xdg-open");

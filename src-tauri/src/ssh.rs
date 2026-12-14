@@ -245,7 +245,7 @@ pub fn start_own_agent(dir: &Path) {
     let socket = dir.join("ssh-agent.sock");
     let _ = std::fs::create_dir_all(dir);
     let _ = std::fs::remove_file(&socket);
-    let Ok(mut child) = std::process::Command::new(program)
+    let Ok(mut child) = crate::process::command(program)
         .arg("-D")
         .arg("-a")
         .arg(&socket)
