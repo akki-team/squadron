@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.92.1 · 2026-12-14
+
+### Fixes
+- Switching to a project with a long conversation is about 30% faster: folded steps and tool calls are drawn only when you open them or search.
+- A fast reply no longer stutters the window: bursts of streamed lines redraw the conversation once instead of once per line.
+
 ## 0.92.0 · 2026-12-14
 
 ### Pull requests
