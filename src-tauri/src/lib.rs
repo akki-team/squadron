@@ -1000,7 +1000,7 @@ async fn plugin_details(
     blocking(move || plugins::details(&program, &id)).await
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn plugin_flags(projects: Vec<PathBuf>) -> plugins::Flags {
     plugins::read_flags(sessions::claude_dir(), &projects)
 }
@@ -2355,7 +2355,7 @@ fn extensions_set_args(args: Vec<Vec<String>>) {
         .collect();
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn extensions_set_skills(
     extensions: State<extensions::Extensions>,
     list: Vec<extensions::SkillSet>,
@@ -2721,7 +2721,7 @@ async fn save_agent(files: State<'_, AgentFiles>, id: String, data: String) -> R
     std::fs::rename(tmp, path).map_err(|e| e.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn delete_agent_file(
     app: AppHandle,
     files: State<AgentFiles>,
@@ -2854,7 +2854,7 @@ async fn search_agents(
     Ok(hits)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn send_message(
     app: AppHandle,
     agents: State<Agents>,
