@@ -11,6 +11,7 @@ const invoke = vi.fn(async (command: string, args?: Record<string, unknown>): Pr
     return dir || null
   }
   if (command === 'git_branch') return 'feature'
+  if (command === 'numbered_pull') return { url: 'u', checks: args?.number === 7 ? 'passing' : null }
   if (command === 'attachment_preview') return 'data:image/png;base64,AAA'
   return null
 })
@@ -42,7 +43,7 @@ vi.mock('./catalogs.svelte', () => ({}))
 vi.mock('./ondemand.svelte', () => ({}))
 vi.mock('./dossier.svelte', () => ({}))
 vi.mock('./layout-slots.svelte', () => ({}))
-vi.mock('./pulls.svelte', () => ({}))
+vi.mock('./pulls.svelte', () => ({ autoMerges: () => false }))
 vi.mock('./artifacts.svelte', () => ({}))
 vi.mock('./extensions.svelte', () => ({}))
 vi.mock('./sudo.svelte', () => ({}))
@@ -160,5 +161,16 @@ describe('set_look', () => {
     expect(await call(me, 'set_look', { project: 'p', group: 'Akki', icon: 'star' })).toMatch(/^Error: Give either project or group/)
     expect(await call(me, 'set_look', { project: 'p', icon: 'star', image: '/a.png' })).toMatch(/^Error: Give either icon or image/)
     expect(editProject).not.toHaveBeenCalled()
+  })
+})
+
+describe('wait_pull', () => {
+  it('takes a pull request whose checks have not shown up yet for one still checking', async () => {
+    const me = agent('a2')
+    list.splice(0, list.length, me)
+    await call(me, 'wait_pull', { number: 6, until: 'merged' })
+    expect(me.pullWait).toMatchObject({ number: 6, pending: true })
+    await call(me, 'wait_pull', { number: 7, until: 'merged' })
+    expect(me.pullWait).toMatchObject({ number: 7, pending: false })
   })
 })

@@ -1018,7 +1018,7 @@ const polling = new Set<string>()
 export async function followWaits() {
   for (const agent of agents.list) {
     const wait = agent.pullWait
-    if (!wait || polling.has(agent.id) || (agent.status === 'working' && !agent.held) || agent.asks.length || Date.now() - (wait.polled ?? 0) < POLL) continue
+    if (!wait || polling.has(agent.id) || agent.asks.length || Date.now() - (wait.polled ?? 0) < POLL) continue
     polling.add(agent.id)
     wait.polled = Date.now()
     try {
@@ -1028,7 +1028,7 @@ export async function followWaits() {
       wait.auto = autoMerges(pull)
       wait.pending = pull.checks === 'pending'
       const text = pullOutcome(wait, pull, Date.now(), runs)
-      if (text && agent.pullWait === wait) {
+      if (text && agent.pullWait === wait && (agent.status !== 'working' || agent.held)) {
         agent.pullWait = undefined
         persist(agent)
         send(agent.id, text, [], [], '', 'Squadron followed this pull request for you.')
