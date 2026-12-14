@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::process::{Child, ChildStdin, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Emitter, State};
@@ -84,7 +84,7 @@ fn spawn(
     password: Option<&str>,
     mark: &str,
 ) -> std::io::Result<Child> {
-    let mut cmd = Command::new(program);
+    let mut cmd = crate::process::command(program);
     match password {
         Some(_) => cmd.args(["-k", "-S", "-p", mark]),
         None => cmd.args(["-k", "-n"]),
@@ -92,7 +92,6 @@ fn spawn(
     cmd.args(["--", "/bin/sh", "-c", line])
         .current_dir(dir)
         .env("PATH", system_path())
-        .env_remove("LD_LIBRARY_PATH")
         .stdin(if password.is_some() {
             Stdio::piped()
         } else {
@@ -209,7 +208,7 @@ pub fn program() -> Result<PathBuf, String> {
 }
 
 pub fn needs_password(program: &Path) -> Result<bool, String> {
-    let status = Command::new(program)
+    let status = crate::process::command(program)
         .args(["-k", "-n", "true"])
         .env("PATH", system_path())
         .stdin(Stdio::null())
