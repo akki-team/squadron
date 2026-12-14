@@ -15,7 +15,7 @@ import { chain, GROUP_ICONS, readImage } from './grouptabs'
 import { groupOf } from './groups'
 import { saveSettings, settings } from './settings.svelte'
 import { SLOTS, type Slot } from './slots'
-import { autoMerges, inRound, judge, lookUpAll, lookUpLists, openPull, pullOf, REVIEW_PROMPT, reviewPrompt, reviews, threadRoots, type Pull, type Remark } from './pulls.svelte'
+import { autoMerges, draftAnswer, inRound, judge, lookUpAll, lookUpLists, openPull, pullOf, REVIEW_PROMPT, reviewPrompt, reviews, sendAnswer, threadRoots, type Pull, type Remark } from './pulls.svelte'
 import { movedWorktree, workdir, type Agent, type Options } from './stream'
 import { english, t } from './i18n/index.svelte'
 import { PANEL_MAX_HTML, panelHeight } from './infopanel'
@@ -446,6 +446,26 @@ const tools: Record<string, (caller: Agent, args: Record<string, any>) => unknow
     const commit = state === 'fixed' ? String(args.commit ?? '').trim() || undefined : undefined
     judge(key, { thread, state, commit, note, round, by: caller.id, at: Date.now() })
     return `Noted on thread ${thread}: ${state}${commit ? ` in ${commit}` : ''}. The user reads your note next to the thread and decides whether to resolve it when they finish the round.`
+  },
+
+  reply_pull_thread: async (caller, args) => {
+    const project = projectFor(caller, args.project)
+    const number = Number(args.number) || (project.path === caller.project ? pullOf(caller)?.number : undefined)
+    if (!number) throw new Error('No pull request found for your branch. Pass its number.')
+    const thread = String(args.thread ?? '').trim()
+    const body = String(args.body ?? '').trim()
+    if (!body) throw new Error('The reply is empty.')
+    const remarks = await invoke<Remark[]>('pull_remarks', { dir: project.path, number })
+    const root = threadRoots(remarks).find((r) => r.id === thread)
+    if (!root) throw new Error(`Pull request #${number} has no thread ${thread}. Use the ids read_pull_comments gives.`)
+    const answer = { thread, kind: root.kind, body, resolve: args.resolve === true }
+    if (args.post !== true) {
+      const count = draftAnswer(`${project.path}#${number}`, { ...answer, by: caller.id, at: Date.now() })
+      return `Added your reply to ${root.author}'s thread to the replies waiting for the user on pull request #${number} (${count} so far)${answer.resolve ? ', with the thread to resolve' : ''}. Nothing is posted until the user reads it in Threads and posts it. Call it again on the same thread to replace it.`
+    }
+    const unresolved = await sendAnswer(project.path, number, answer)
+    if (unresolved) return `Replied to ${root.author}'s thread on pull request #${number}, but could not resolve it: ${unresolved}`
+    return `Replied to ${root.author}'s thread on pull request #${number}${answer.resolve ? ' and resolved it' : ''}.`
   },
 
   update_pull: async (caller, args) => {

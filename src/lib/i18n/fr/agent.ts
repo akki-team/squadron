@@ -164,6 +164,7 @@ export default {
   mcpEmpty: 'Aucun connecteur ne correspond à « {query} »',
   remarksInReview: { zero: 'Aucune remarque dans votre relecture', one: '{count} remarque dans votre relecture', other: '{count} remarques dans votre relecture' },
   pullTitle: '{title} · la relire dans le panneau Diff',
+  answersWaiting: { one: '{count} réponse vous attend', other: '{count} réponses vous attendent' },
   changesRequested: 'Modifications demandées',
   conflicts: 'Conflits',
   buildsPassing: 'Builds réussis',

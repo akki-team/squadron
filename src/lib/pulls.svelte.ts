@@ -251,6 +251,45 @@ export function judge(key: string, judgement: Judgement) {
   judgements[key] = [...list, judgement]
 }
 
+export type Answer = { thread: string; kind: Remark['kind']; body: string; resolve: boolean; by: string; at: number }
+
+export const answers = $state<Record<string, Answer[]>>(
+  (() => {
+    try {
+      return JSON.parse(localStorage.getItem('squadron.answers') ?? '{}')
+    } catch {
+      return {}
+    }
+  })(),
+)
+
+$effect.root(() => {
+  $effect(() => {
+    const kept = Object.fromEntries(Object.entries($state.snapshot(answers)).filter(([, list]) => list.length))
+    try {
+      localStorage.setItem('squadron.answers', JSON.stringify(kept))
+    } catch {}
+  })
+})
+
+export function draftAnswer(key: string, answer: Answer) {
+  answers[key] = [...(answers[key] ?? []).filter((a) => a.thread !== answer.thread), answer]
+  return answers[key].length
+}
+
+export function dropAnswer(key: string, thread: string) {
+  answers[key] = (answers[key] ?? []).filter((a) => a.thread !== thread)
+}
+
+export async function sendAnswer(dir: string, number: number, { thread, kind, body, resolve }: Pick<Answer, 'thread' | 'kind' | 'body' | 'resolve'>) {
+  await invoke('pull_reply', { dir, number, to: thread, kind, body })
+  if (!resolve) return ''
+  return invoke('pull_resolve', { dir, number, to: thread, kind, resolved: true }).then(
+    () => '',
+    (e) => String(e),
+  )
+}
+
 export const judgementOf = (key: string, thread: string) => judgements[key]?.findLast((j) => j.thread === thread) ?? null
 
 export const threadRoots = (remarks: Remark[]) => {

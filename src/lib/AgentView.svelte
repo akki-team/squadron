@@ -61,7 +61,7 @@
   import { open as chooseFiles } from '@tauri-apps/plugin-dialog'
   import { getCurrentWebview } from '@tauri-apps/api/webview'
   import OptionsFields from './OptionsFields.svelte'
-  import { lists, lookUpAgent, lookUpLists, needsYou, openReview, pullOf, pullToOpen, reviews, summary, tone } from './pulls.svelte'
+  import { answers, lists, lookUpAgent, lookUpLists, needsYou, openReview, pullOf, pullToOpen, reviews, summary, tone } from './pulls.svelte'
   import OpenPull from './OpenPull.svelte'
   import { catalogOf, commandsOf } from './catalogs.svelte'
   import { find as findCommand, options, parse, type Command } from './commands'
@@ -1213,14 +1213,15 @@
                 <Icon name="pull" size={15} /><span class="mono">#{agent.review.number}</span><span class="dot review"></span>
               </button>
             {:else if id === 'pull' && pull}
+              {@const waiting = answers[`${agent.project}#${pull.number}`]?.length ?? 0}
               <button
                 class="chip pull"
                 data-item={id}
                 aria-pressed={panel === 'diff' && diffSource === 'pull'}
-                title={t('agent.pullTitle', { title: summary(pull) })}
+                title={[t('agent.pullTitle', { title: summary(pull) }), waiting && t('agent.answersWaiting', { count: waiting })].filter(Boolean).join(' · ')}
                 onclick={() => ((diffSource = 'pull'), setPanel(agent.project, 'diff'))}
               >
-                <Icon name="pull" size={15} /><span class="mono">#{pull.number}</span><span class="dot {tone(pull)}"></span>
+                <Icon name="pull" size={15} /><span class="mono">#{pull.number}</span><span class="dot {tone(pull)}"></span>{#if waiting}<span class="count">{waiting}</span>{/if}
               </button>
             {:else if id === 'pull' && toOpen}
               <button class="chip" data-item={id} title={t('review.openPullTitle')} onclick={() => (openingPull = true)}>

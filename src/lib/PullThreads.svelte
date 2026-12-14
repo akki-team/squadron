@@ -24,7 +24,7 @@
   import Markdown from './Markdown.svelte'
   import { agents } from './agents.svelte'
   import { can } from './forges.svelte'
-  import { hostName, rounds, type Pull } from './pulls.svelte'
+  import { answers, dropAnswer, hostName, rounds, sendAnswer, type Answer, type Pull } from './pulls.svelte'
   import type { Comment } from './stream'
   import { isUnread, markSeen } from './unread.svelte'
   import { date, errorText, t, type Key } from './i18n/index.svelte'
@@ -33,6 +33,7 @@
     pull,
     folder,
     reviewKey,
+    answerKey,
     threads,
     self,
     drafts,
@@ -45,6 +46,7 @@
     pull: Pull
     folder: string
     reviewKey: string
+    answerKey: string
     threads: Thread[]
     self: string
     drafts: Comment[]
@@ -77,8 +79,11 @@
 
   const states = $derived(new Map(threads.map((th) => [th.root.id, stateOf(reviewKey, th)])))
   const order: ThreadState[] = ['open', 'answered', 'fixed']
-  const needs = $derived(threads.filter((th) => order.includes(states.get(th.root.id)!)).sort((a, b) => order.indexOf(states.get(a.root.id)!) - order.indexOf(states.get(b.root.id)!)))
-  const closed = $derived(threads.filter((th) => !order.includes(states.get(th.root.id)!)))
+  const waiting = $derived((answers[answerKey] ?? []).filter((a) => threads.some((th) => th.root.id === a.thread)))
+  const answerOf = (th: Thread) => waiting.find((a) => a.thread === th.root.id)
+  const rank = (th: Thread) => (answerOf(th) ? -1 : order.indexOf(states.get(th.root.id)!))
+  const needs = $derived(threads.filter((th) => answerOf(th) || order.includes(states.get(th.root.id)!)).sort((a, b) => rank(a) - rank(b)))
+  const closed = $derived(threads.filter((th) => !needs.includes(th)))
   const counts = $derived(STATES.map(([state]) => [state, threads.filter((th) => states.get(th.root.id) === state).length] as const).filter(([, n]) => n))
 
   const history = $derived(rounds[reviewKey] ?? [])
@@ -128,6 +133,33 @@
     } finally {
       busy = null
     }
+  }
+
+  let rewriting = $state<Answer | null>(null)
+  let rewritten = $state('')
+
+  function rewrite(event: Event) {
+    event.preventDefault()
+    if (rewriting && rewritten.trim()) rewriting.body = rewritten.trim()
+    rewriting = null
+  }
+
+  async function post(list: Answer[]) {
+    const failed: { id: string; text: string }[] = []
+    busy = list.length > 1 ? '*' : (list[0]?.thread ?? null)
+    failure = null
+    for (const a of list) {
+      try {
+        const unresolved = await sendAnswer(folder, pull.number, a)
+        dropAnswer(answerKey, a.thread)
+        if (unresolved) failed.push({ id: a.thread, text: unresolved })
+      } catch (e) {
+        failed.push({ id: a.thread, text: String(e) })
+      }
+    }
+    busy = null
+    failure = failed[0] ?? null
+    onfresh()
   }
 
   let listed = $state<string[]>([])
@@ -184,6 +216,16 @@
   </ol>
 
   <div class="body">
+    {#if waiting.length}
+      <div class="waiting">
+        <p>
+          <strong>{t('review.answersWaiting', { count: waiting.length, agent: [...new Set(waiting.map((a) => byName(a.by)))].join(', ') })}</strong>
+          <span>{t('review.answersHelp')}</span>
+        </p>
+        <button class="btn btn-wait" disabled={!!busy} onclick={() => post(waiting)}>{busy === '*' ? t('review.replying') : t('review.postAllOn', { host: hostName(pull) })}</button>
+      </div>
+    {/if}
+
     {#if unread}
       <h3 class="caps">{t('review.newRemarks')} <span class="n wait">{unread}</span><button class="link" onclick={() => markSeen(reviewKey, listed)}>{t('review.markAllRead')}</button></h3>
       <div class="feed">
@@ -283,6 +325,7 @@
 {#snippet card(th: Thread)}
   {@const state = states.get(th.root.id)!}
   {@const judged = judgementOf(reviewKey, th.root.id)}
+  {@const drafted = answerOf(th)}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div class="card go {state}" class:on={picked === th.root.id} onclick={(e) => goFrom(th, e)}>
     <div class="top">
@@ -307,7 +350,49 @@
         <span><strong>{t('review.roundN', { n: judged.round })}</strong>{' · '}{#if judged.commit}{t('review.fixedIn')} <span class="mono">{short(judged.commit)}</span>{' · '}{/if}{judged.note}</span>
       </div>
     {/if}
-    {#if replying === th.root.id}
+    {#if drafted}
+      <div class="remark reply mine">
+        <Avatar name={self || t('common.you')} size={20} />
+        <div class="said-block">
+          <span class="who"><strong>{t('common.you')}</strong> <span class="pill draft">{t('review.answerDraft', { agent: byName(drafted.by) })}</span></span>
+          {#if rewriting === drafted}
+            <form class="reply-form" onsubmit={rewrite}>
+              <label for="drafted-edit-{th.root.id}" class="sr-only">{t('common.edit')}</label>
+              <!-- svelte-ignore a11y_autofocus -->
+              <textarea
+                id="drafted-edit-{th.root.id}"
+                class="field"
+                rows="4"
+                autofocus
+                bind:value={rewritten}
+                onkeydown={(e) => {
+                  if (e.key === 'Escape') (e.stopPropagation(), (rewriting = null))
+                  else if (is(e, 'comment')) rewrite(e)
+                }}
+              ></textarea>
+              <span class="keys">{t('review.saveOrCancel', { keys: hint('comment') })}</span>
+              <div class="actions">
+                <button type="button" class="btn btn-secondary" onclick={() => (rewriting = null)}>{t('common.cancel')}</button>
+                <button class="btn btn-primary" disabled={!rewritten.trim()}>{t('common.save')}</button>
+              </div>
+            </form>
+          {:else}
+            <Markdown text={drafted.body} />
+          {/if}
+        </div>
+      </div>
+      {#if rewriting !== drafted}
+        {#if failure?.id === th.root.id}<span class="bad" role="alert">{errorText(failure.text)}</span>{/if}
+        {#if resolvable(th)}
+          <label class="check"><input type="checkbox" checked={drafted.resolve} onchange={(e) => (drafted.resolve = e.currentTarget.checked)} />{t('review.resolveThread')}</label>
+        {/if}
+        <div class="actions">
+          <button class="btn btn-secondary" onclick={() => ((rewriting = drafted), (rewritten = drafted.body))}>{t('common.edit')}</button>
+          <button class="btn btn-secondary" onclick={() => dropAnswer(answerKey, drafted.thread)}>{t('common.delete')}</button>
+          <button class="btn btn-primary" disabled={!!busy} onclick={() => post([drafted])}>{busy === th.root.id ? t('review.replying') : t('review.replyOn', { host: hostName(pull) })}</button>
+        </div>
+      {/if}
+    {:else if replying === th.root.id}
       <form class="reply-form" onsubmit={(e) => reply(th, e)}>
         <label for="thread-reply-{th.root.id}" class="sr-only">{t('review.replyTo', { author: th.root.author })}</label>
         <!-- svelte-ignore a11y_autofocus -->
@@ -778,6 +863,71 @@
 
   .who strong {
     color: var(--text-2);
+  }
+
+  .waiting {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 6px;
+    background: var(--wait-bg);
+    box-shadow: inset 0 0 0 1px var(--wait-border);
+  }
+
+  .waiting p {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+  }
+
+  .waiting strong {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--wait-text);
+  }
+
+  .waiting span {
+    font-size: 12px;
+    color: var(--wait-muted);
+  }
+
+  .waiting .btn {
+    height: 30px;
+    padding: 0 12px;
+  }
+
+  .btn-wait {
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-weight: 700;
+  }
+
+  .btn-wait:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
+
+  .remark.mine {
+    border-left-color: var(--accent);
+  }
+
+  .who .pill {
+    margin-left: 4px;
+  }
+
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    color: var(--text-2);
+    cursor: pointer;
+  }
+
+  .check input {
+    margin: 0;
+    accent-color: var(--accent);
   }
 
   .judged {
