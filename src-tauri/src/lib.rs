@@ -1271,7 +1271,7 @@ fn read_project_file(project: PathBuf, path: PathBuf) -> Result<Option<String>, 
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn reveal_project_file(project: PathBuf, path: PathBuf) -> Result<(), String> {
     let file = projects::inside(&project, &path).ok_or("File outside the project.")?;
     std::fs::metadata(&file).map_err(|_| "The file is gone.")?;
@@ -1433,7 +1433,7 @@ fn delete_artifact(agent: String, id: String) -> Result<(), String> {
     artifacts::remove(artifacts_root()?, &agent, &id)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn open_artifact_folder(agent: String, id: String) -> Result<(), String> {
     let dir = artifacts::agent_dir(artifacts_root()?, &agent)?.join(&id);
     if id.is_empty() || id.starts_with('.') || id.contains('/') || !dir.is_dir() {
@@ -1976,7 +1976,7 @@ fn open_with(command: String, project: PathBuf, path: PathBuf) -> Result<(), Str
     editors::open(&command, &project, file.as_deref())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn open_project_folder(project: PathBuf) -> Result<(), String> {
     if !project.is_dir() {
         return Err("The project folder cannot be found.".into());
@@ -1984,7 +1984,7 @@ fn open_project_folder(project: PathBuf) -> Result<(), String> {
     open_path(&project)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn open_in_editor(project: PathBuf, path: PathBuf) -> Result<(), String> {
     let file = projects::inside(&project, &path).ok_or("File outside the project.")?;
     if runs_when_opened(&file) {
@@ -3188,7 +3188,7 @@ fn document(path: &Path) -> bool {
         .is_some_and(|e| DOCUMENTS.contains(&e.to_ascii_lowercase().as_str()))
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn open_attachment(path: PathBuf) -> Result<(), String> {
     let meta = std::fs::metadata(&path).map_err(|_| "The file is gone.")?;
     #[cfg(unix)]
@@ -3204,7 +3204,7 @@ fn open_attachment(path: PathBuf) -> Result<(), String> {
     open_path(&path)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn reveal_attachment(path: PathBuf) -> Result<(), String> {
     std::fs::metadata(&path).map_err(|_| "The file is gone.")?;
     tauri_plugin_opener::reveal_item_in_dir(&path).map_err(|e| e.to_string())
