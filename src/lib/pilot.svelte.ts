@@ -325,7 +325,7 @@ const tools: Record<string, (caller: Agent, args: Record<string, any>) => unknow
     if (!Number.isInteger(number) || number < 1) throw new Error('number must be the number of a pull request.')
     if (args.until !== 'checks' && args.until !== 'merged') throw new Error('until must be checks or merged.')
     const pull = await invoke<Pull>('numbered_pull', { dir: workdir(caller), number })
-    caller.pullWait = { number, until: args.until, since: Date.now(), url: pull.url, auto: autoMerges(pull) }
+    caller.pullWait = { number, until: args.until, since: Date.now(), url: pull.url, auto: autoMerges(pull), pending: pull.checks === 'pending' }
     persist(caller)
     return `Squadron follows PR #${number} for you and sends you one message once ${args.until === 'checks' ? 'its checks have finished' : 'it is merged or closed'}. End your turn now, without polling it yourself.`
   },

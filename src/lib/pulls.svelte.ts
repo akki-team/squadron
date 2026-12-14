@@ -406,7 +406,7 @@ export const autoMerges = (pull: Pull) => !!pull.auto_merge && pull.checks !== '
 export function pullWait(agent: Agent) {
   if (agent.pullWait) {
     const auto = agent.pullWait.until === 'merged' && !!agent.pullWait.auto
-    return { pull: { number: agent.pullWait.number, url: agent.pullWait.url ?? '' }, merge: agent.pullWait.until === 'merged' && !auto, auto }
+    return { pull: { number: agent.pullWait.number, url: agent.pullWait.url ?? '' }, merge: agent.pullWait.until === 'merged' && !auto && !agent.pullWait.pending, auto }
   }
   const pull = pullOf(agent)
   if (!agent.held || pull?.state !== 'open' || !agent.background.length || agent.subagents.some((s) => s.status === 'running')) return null
@@ -414,7 +414,7 @@ export function pullWait(agent: Agent) {
   if (!commands.every((c) => /\bgh\s+pr\s+(checks|view)\b/.test(c))) return null
   const merging = !commands.some((c) => /\bchecks\b|statusCheckRollup/.test(c))
   const auto = merging && autoMerges(pull)
-  return { pull, merge: merging && !auto, auto }
+  return { pull, merge: merging && !auto && pull.checks !== 'pending', auto }
 }
 
 export function pullToOpen(agent: Agent) {
