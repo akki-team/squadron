@@ -1,7 +1,5 @@
 <script lang="ts">
   import { invoke } from '@tauri-apps/api/core'
-  import { FitAddon } from '@xterm/addon-fit'
-  import { Terminal } from '@xterm/xterm'
   import '@xterm/xterm/css/xterm.css'
   import { clock } from './agents.svelte'
   import { duration } from './format'
@@ -24,35 +22,45 @@
   $effect(() => {
     const id = entry.pty
     if (!host || !id || !open) return
-    const term = new Terminal({
-      fontFamily: "'DM Mono', monospace",
-      fontSize: 12,
-      lineHeight: 1.3,
-      rows: 3,
-      theme: { background: '#110e0d', foreground: '#d8cdc6', cursor: '#ede6e1', cursorAccent: '#110e0d', selectionBackground: 'rgba(224, 138, 91, 0.35)' },
+    const target = host
+    let stop: (() => void) | undefined
+    let gone = false
+    Promise.all([import('@xterm/xterm'), import('@xterm/addon-fit')]).then(([{ Terminal }, { FitAddon }]) => {
+      if (gone) return
+      const term = new Terminal({
+        fontFamily: "'DM Mono', monospace",
+        fontSize: 12,
+        lineHeight: 1.3,
+        rows: 3,
+        theme: { background: '#110e0d', foreground: '#d8cdc6', cursor: '#ede6e1', cursorAccent: '#110e0d', selectionBackground: 'rgba(224, 138, 91, 0.35)' },
+      })
+      const fit = new FitAddon()
+      term.loadAddon(fit)
+      term.open(target)
+      const resize = () => {
+        const used = term.buffer.active.baseY + term.buffer.active.cursorY + 1
+        const rows = Math.min(ROWS, Math.max(term.rows, used))
+        const cols = fit.proposeDimensions()?.cols ?? term.cols
+        if (rows === term.rows && cols === term.cols) return
+        term.resize(cols, rows)
+        invoke('term_resize', { id, cols, rows }).catch(() => {})
+      }
+      resize()
+      term.write(attach(id, (data) => term.write(data, resize)), resize)
+      term.onData((data) => invoke('term_write', { id, data }).catch(() => {}))
+      let frame = 0
+      const observer = new ResizeObserver(() => (frame ||= requestAnimationFrame(() => ((frame = 0), resize()))))
+      observer.observe(target)
+      stop = () => {
+        cancelAnimationFrame(frame)
+        observer.disconnect()
+        detach(id)
+        term.dispose()
+      }
     })
-    const fit = new FitAddon()
-    term.loadAddon(fit)
-    term.open(host)
-    const resize = () => {
-      const used = term.buffer.active.baseY + term.buffer.active.cursorY + 1
-      const rows = Math.min(ROWS, Math.max(term.rows, used))
-      const cols = fit.proposeDimensions()?.cols ?? term.cols
-      if (rows === term.rows && cols === term.cols) return
-      term.resize(cols, rows)
-      invoke('term_resize', { id, cols, rows }).catch(() => {})
-    }
-    resize()
-    term.write(attach(id, (data) => term.write(data, resize)), resize)
-    term.onData((data) => invoke('term_write', { id, data }).catch(() => {}))
-    let frame = 0
-    const observer = new ResizeObserver(() => (frame ||= requestAnimationFrame(() => ((frame = 0), resize()))))
-    observer.observe(host)
     return () => {
-      cancelAnimationFrame(frame)
-      observer.disconnect()
-      detach(id)
-      term.dispose()
+      gone = true
+      stop?.()
     }
   })
 
