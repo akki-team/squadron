@@ -415,7 +415,7 @@
             <ExtensionLogo {...brand(linked.extension)} size={20} />
             {#if link.url}
               {@const url = link.url}
-              <button type="button" class="key" title={t('board.draftOpenLink')} onclick={() => linked && link && openTicket(linked.extension, link.key, url)}>{link.key}</button>
+              <button type="button" class="key" title={t('board.draftOpenLink')} onclick={() => linked && link && openTicket(linked.extension, link.key, url, link.title)}>{link.key}</button>
             {:else}
               <span class="key">{link.key}</span>
             {/if}

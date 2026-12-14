@@ -29,7 +29,7 @@
   function open(e: MouseEvent, chip: Chip) {
     if (!chip.url) return
     e.stopPropagation()
-    openTicket(chip.extension, chip.key, chip.url)
+    openTicket(chip.extension, chip.key, chip.url, chip.title)
   }
 </script>
 

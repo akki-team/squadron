@@ -720,11 +720,25 @@ An extension that calls it needs Squadron 0.86 and declares `"squadron": ">=0.86
 
 - **`host::lang() -> string`**: the language of Squadron's interface, `en` or `fr`, the one its pages get from `squadron.language`: the user's choice in Settings › Preferences, or the system's when they left it to the system. It changes as soon as the user changes it, so read it at each use rather than once on `started`. No permission to declare.
 
-### Pull requests that merge themselves (API 1.34)
+### Pull requests that merge themselves (API 1.35)
 
 An extension that uses it needs Squadron 0.91 and declares `"squadron": ">=0.91.0"`. An older Squadron ignores the field.
 
 - **`forge::Pull.auto_merge`**: `true` when the forge will merge the pull request by itself once its checks pass (GitHub auto-merge, GitLab "merge when pipeline succeeds", Azure DevOps auto-complete). Squadron then shows an agent waiting for that pull request to be merged as a background task, "PR #n · merges itself once checks pass", rather than as waiting for the user. A failing check, or the field back to `false`, puts the merge back on the user. Defaults to `false`: send it in `pull`, `numbered` and `lists`.
+
+### Ticket chips previewed in a dialog (API 1.34)
+
+An extension that uses it needs Squadron 0.91 and declares `"squadron": ">=0.91.0"`. An older Squadron ignores the key: its chips open its `tickets` page, or their `url` in the browser.
+
+- **`"tickets": true`** on one of the extension's `contributes.panels`, with `wasm`: a click on one of its chips (the same chips as for a `tickets` page, below) opens a 640px dialog in the middle of the window instead. Squadron draws the header (the extension's logo, the chip's key and title, ×) and the footer ("Shown by the … extension" and, when the extension also has a `tickets` page, an "Open in …" button that opens it as below); between them, the panel's page, 560px high at most. Escape, × or a click outside closes it, and the panel gets `panel.closed`.
+- Once the page is loaded, the WASM gets the event `ticket.preview` with `{ "panel", "key", "url" }`, `agent` empty. It reads what to show from `url` and sends it to the page with `panel-post`; the page draws it, a skeleton until then. One dialog at a time: a click on another chip replaces it.
+- The page is a panel like the others (`squadron.send`, `panel-post`, theme, language), so give it its own panel rather than the one of the side panel: both would get the same `panel-post`.
+- `key` and `url` come from text the extension may not have written, as for `ticket.clicked`: check them before use.
+- More than one panel with `tickets`, a value other than `true` or no `wasm` make the manifest invalid.
+
+```json
+"panels": [{ "id": "thread", "title": { "en": "Thread" }, "page": "panel/thread.html", "tickets": true }]
+```
 
 ### Ticket chips opening a header page (API 1.33)
 

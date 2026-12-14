@@ -6,15 +6,17 @@
 
   let {
     title,
+    sub = '',
     width = 0,
     full = false,
     tall = false,
+    dismiss = false,
     onclose,
     badge,
     icon,
     actions,
     children,
-  }: { title: string; width?: number; full?: boolean; tall?: boolean; onclose: () => void; badge?: Snippet; icon?: Snippet; actions?: Snippet; children: Snippet } =
+  }: { title: string; sub?: string; width?: number; full?: boolean; tall?: boolean; dismiss?: boolean; onclose: () => void; badge?: Snippet; icon?: Snippet; actions?: Snippet; children: Snippet } =
     $props()
 
   let dialog: HTMLDialogElement
@@ -42,11 +44,12 @@
     close()
   }}
   onclose={close}
+  onclick={(e) => dismiss && e.target === dialog && close()}
 >
   <div class="head" use:dragRegion>
     <div class="title">
       {@render icon?.()}
-      <h1 id="dialog-title" {title}>{title}</h1>
+      {#if sub}<span class="titles"><h1 id="dialog-title" {title}>{title}</h1><span class="sub">{sub}</span></span>{:else}<h1 id="dialog-title" {title}>{title}</h1>{/if}
       {@render badge?.()}
     </div>
     {@render actions?.()}
@@ -104,6 +107,21 @@
     align-items: center;
     gap: 12px;
     min-width: 0;
+  }
+
+  .titles {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .sub {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text-dim);
+    font-size: 12.5px;
   }
 
   h1 {

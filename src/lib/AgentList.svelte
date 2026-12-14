@@ -443,7 +443,7 @@
   <div class="menu chip-menu" role="menu" aria-label={t('shell.chipsAll', { count: agent.chips?.length ?? 0 })} data-menu use:inView={{ x, y }}>
     {#each agent.chips ?? [] as chip, i (i)}
       {@const url = chip.url}
-      <button role="menuitem" disabled={!url} title={chip.title} onclick={() => url && (openTicket(chip.extension, chip.key, url), (chipMenu = null))}><ChipKey {chip} logo /><span class="title">{chip.title}</span></button>
+      <button role="menuitem" disabled={!url} title={chip.title} onclick={() => url && (openTicket(chip.extension, chip.key, url, chip.title), (chipMenu = null))}><ChipKey {chip} logo /><span class="title">{chip.title}</span></button>
     {/each}
   </div>
 {/if}

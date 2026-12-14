@@ -7,7 +7,7 @@
   import SidePanel from './SidePanel.svelte'
   import type { Agent } from './stream'
 
-  let { panel, agent, project = '', bare = false, onclose }: { panel: Panel; agent?: Agent; project?: string; bare?: boolean; onclose?: () => void } = $props()
+  let { panel, agent, project = '', bare = false, onclose, onready }: { panel: Panel; agent?: Agent; project?: string; bare?: boolean; onclose?: () => void; onready?: () => void } = $props()
 
   let frame = $state<HTMLIFrameElement>()
   let loaded = $state(false)
@@ -75,7 +75,7 @@
 
 {#snippet page()}
   {#key key}
-    <iframe bind:this={frame} title={text(panel.title, locale())} src="{base}/{panel.extension}/{panel.page}" sandbox="allow-scripts" referrerpolicy="no-referrer" class:loaded onload={() => (theme(), options(), (loaded = true))}></iframe>
+    <iframe bind:this={frame} title={text(panel.title, locale())} src="{base}/{panel.extension}/{panel.page}" sandbox="allow-scripts" referrerpolicy="no-referrer" class:loaded onload={() => (theme(), options(), (loaded = true), onready?.())}></iframe>
   {/key}
 {/snippet}
 
