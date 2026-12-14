@@ -216,7 +216,21 @@ captures.save = (agent, call, data) =>
     })
     .catch(() => {})
 
+const arrived: { id: string; line: string }[] = []
+let draining = 0
+
+function drain() {
+  clearTimeout(draining)
+  draining = 0
+  for (const payload of arrived.splice(0)) receive(payload)
+}
+
 listen<{ id: string; line: string }>('agent-line', ({ payload }) => {
+  arrived.push(payload)
+  draining ||= window.setTimeout(drain, 16)
+})
+
+function receive(payload: { id: string; line: string }) {
   const agent = find(payload.id)
   if (!agent) return
   noteSlow(`line from ${agent.name}`)
@@ -270,7 +284,7 @@ listen<{ id: string; line: string }>('agent-line', ({ payload }) => {
   if (d.type === 'control_response' && d.response?.request_id?.startsWith('mcp:')) mcpAnswered(agent.id, d.response)
   if (d.type === 'result' && agent.status === 'done') deliver(agent)
   if (d.type === 'result' && agent.toolsPending) toolsArrived(agent)
-})
+}
 
 const timers = new Map<string, number>()
 
@@ -301,6 +315,7 @@ function save(agent: Agent, extra: Record<string, unknown> = {}) {
 }
 
 export function saveAll() {
+  drain()
   return Promise.all(agents.list.map((a) => save(a)))
 }
 
@@ -618,6 +633,7 @@ export function forget(id: string) {
 }
 
 listen<{ id: string; stderr: string }>('agent-exit', ({ payload }) => {
+  drain()
   const agent = find(payload.id)
   if (!agent) return
   const was = agent.status
@@ -629,6 +645,7 @@ listen<{ id: string; stderr: string }>('agent-exit', ({ payload }) => {
 })
 
 listen<Ask>('permission-request', ({ payload: ask }) => {
+  drain()
   const agent = find(ask.agent)
   if (!agent) return getCurrentWindow().label === 'main' ? decide(ask.id, { behavior: 'deny', message: 'Unknown Squadron agent.' }) : undefined
   const rules = projects.list.find((p) => p.path === agent.project)?.rules ?? []
@@ -646,6 +663,7 @@ listen<Ask>('permission-request', ({ payload: ask }) => {
 })
 
 listen<{ agent: string; id: string }>('permission-withdrawn', ({ payload }) => {
+  drain()
   const agent = find(payload.agent)
   if (!agent) return
   agent.asks = agent.asks.filter((a) => a.id !== payload.id)
@@ -703,6 +721,7 @@ export function giveValues(agent: Agent, ask: Ask, values: Record<string, string
 export const TRUST = 'squadron:trust'
 
 listen<{ agent: string; check: Record<string, any> }>('trust-ask', ({ payload }) => {
+  drain()
   const agent = find(payload.agent)
   if (!agent || agent.asks.some((a) => a.tool_name === TRUST)) return
   agent.asks.push({ id: crypto.randomUUID(), agent: agent.id, tool_name: TRUST, input: payload.check, tool_use_id: null })
@@ -710,6 +729,7 @@ listen<{ agent: string; check: Record<string, any> }>('trust-ask', ({ payload })
 })
 
 listen<{ agent: string; error: string | null }>('trust-settled', ({ payload }) => {
+  drain()
   const agent = find(payload.agent)
   if (!agent) return
   agent.asks = agent.asks.filter((a) => a.tool_name !== TRUST)
