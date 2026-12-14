@@ -2446,7 +2446,7 @@ fn extensions_wasm_feed(runtime: State<wasm::Runtime>, list: Vec<activity::Fed>)
     runtime.feed(list);
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn extensions_wasm_answer(
     runtime: State<wasm::Runtime>,
     reply: String,

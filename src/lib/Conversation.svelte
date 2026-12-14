@@ -47,6 +47,9 @@ import { fences } from './codepaste'
   import Shots from './Shots.svelte'
   import ShellCard from './ShellCard.svelte'
   import AdvisorCard from './AdvisorCard.svelte'
+  import { mounting } from './slowness'
+
+  $effect(mounting('Conversation'))
 
   let {
     agent,

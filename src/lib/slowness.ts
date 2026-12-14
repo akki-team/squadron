@@ -3,14 +3,23 @@ import type { invoke as Send } from '@tauri-apps/api/core'
 const TICK = 100
 const FREEZE = 200
 const KEPT = 200
+const MOUNT = 30
 
 type Note = { at: number; text: string }
 
-const notes: Note[] = []
+export const notes: Note[] = []
 
 export function note(text: string, at = performance.now()) {
   notes.push({ at, text })
   if (notes.length > KEPT) notes.shift()
+}
+
+export function mounting(name: string) {
+  const at = performance.now()
+  return () => {
+    const ms = performance.now() - at
+    if (ms >= MOUNT) note(`mount ${name} ${Math.round(ms)} ms`, at)
+  }
 }
 
 export function lateBy(previous: number, now: number) {

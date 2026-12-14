@@ -25,6 +25,9 @@
   import ExtensionLogo from './ExtensionLogo.svelte'
   import InstallDialog from './InstallDialog.svelte'
   import { errorText, t } from './i18n/index.svelte'
+  import { mounting } from './slowness'
+
+  $effect(mounting('PullsView'))
 
   let { project, onclose, controls }: { project: Project; onclose?: () => void; controls?: Snippet } = $props()
 

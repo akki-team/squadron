@@ -30,6 +30,9 @@
   import Trans from './Trans.svelte'
   import { can, offers } from './forges.svelte'
   import { date, errorText, t, type Key } from './i18n/index.svelte'
+  import { mounting } from './slowness'
+
+  $effect(mounting('DiffPanel'))
 
   let {
     agent,

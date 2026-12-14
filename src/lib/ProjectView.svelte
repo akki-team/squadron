@@ -38,6 +38,9 @@
   import NewAgent from './NewAgent.svelte'
   import { load, move, projects, toggleBoard, togglePulls, type Project } from './projects.svelte'
   import { errorText, t } from './i18n/index.svelte'
+  import { mounting } from './slowness'
+
+  $effect(mounting('ProjectView'))
 
   let { project, overlay }: { project: Project; overlay?: Snippet } = $props()
   let error = $state('')
