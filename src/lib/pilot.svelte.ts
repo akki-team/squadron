@@ -15,7 +15,7 @@ import { chain, GROUP_ICONS, readImage } from './grouptabs'
 import { groupOf } from './groups'
 import { saveSettings, settings } from './settings.svelte'
 import { SLOTS, type Slot } from './slots'
-import { inRound, judge, lookUpAll, lookUpLists, openPull, pullOf, REVIEW_PROMPT, reviewPrompt, reviews, threadRoots, type Pull, type Remark } from './pulls.svelte'
+import { autoMerges, inRound, judge, lookUpAll, lookUpLists, openPull, pullOf, REVIEW_PROMPT, reviewPrompt, reviews, threadRoots, type Pull, type Remark } from './pulls.svelte'
 import { movedWorktree, workdir, type Agent, type Options } from './stream'
 import { english, t } from './i18n/index.svelte'
 import { PANEL_MAX_HTML, panelHeight } from './infopanel'
@@ -325,7 +325,7 @@ const tools: Record<string, (caller: Agent, args: Record<string, any>) => unknow
     if (!Number.isInteger(number) || number < 1) throw new Error('number must be the number of a pull request.')
     if (args.until !== 'checks' && args.until !== 'merged') throw new Error('until must be checks or merged.')
     const pull = await invoke<Pull>('numbered_pull', { dir: workdir(caller), number })
-    caller.pullWait = { number, until: args.until, since: Date.now(), url: pull.url }
+    caller.pullWait = { number, until: args.until, since: Date.now(), url: pull.url, auto: autoMerges(pull) }
     persist(caller)
     return `Squadron follows PR #${number} for you and sends you one message once ${args.until === 'checks' ? 'its checks have finished' : 'it is merged or closed'}. End your turn now, without polling it yourself.`
   },

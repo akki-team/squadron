@@ -37,6 +37,8 @@ export default {
   openPullPage: 'Open the PR',
   pullChecksWait: 'Squadron is following the checks of PR #{number}',
   pullChecksResumes: 'Claude will resume on its own once they have finished',
+  pullAutoMergeWait: 'PR #{number} merges itself once its checks pass',
+  pullAutoMergeResumes: 'Auto-merge is on · Claude will resume on its own once it is merged',
   stopWait: 'Stop waiting',
   viewOutput: 'View output',
   stopTask: 'Stop',

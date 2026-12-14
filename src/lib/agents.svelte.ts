@@ -23,7 +23,7 @@ import { entriesOf } from './transcript'
 import { deliver, take } from './shells.svelte'
 import { missing, toolsFor } from './lean'
 import { forget as unask } from './askpass.svelte'
-import { lookUpAgent, pullWait, type Pull } from './pulls.svelte'
+import { autoMerges, lookUpAgent, pullWait, type Pull } from './pulls.svelte'
 import type { Run } from './pipelines.svelte'
 import { pullOutcome } from './pullwait'
 import { errorText, t, type Key } from './i18n/index.svelte'
@@ -1025,6 +1025,7 @@ export async function followWaits() {
       const dir = workdir(agent)
       const pull = await invoke<Pull>('numbered_pull', { dir, number: wait.number })
       const runs = wait.until === 'checks' && pull.checks === 'failing' ? await invoke<Run[]>('pipeline_runs', { dir, repository: projects.list.find((p) => p.path === agent.project)?.repository ?? '' }).catch(() => []) : []
+      wait.auto = autoMerges(pull)
       const text = pullOutcome(wait, pull, Date.now(), runs)
       if (text && agent.pullWait === wait) {
         agent.pullWait = undefined

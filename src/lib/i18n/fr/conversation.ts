@@ -39,6 +39,8 @@ export default {
   openPullPage: 'Ouvrir la PR',
   pullChecksWait: 'Squadron suit les checks de la PR #{number}',
   pullChecksResumes: 'Claude reprendra seul une fois les checks terminés',
+  pullAutoMergeWait: 'La PR #{number} se fusionnera seule une fois ses checks passés',
+  pullAutoMergeResumes: 'Fusion automatique activée · Claude reprendra seul une fois la PR fusionnée',
   stopWait: 'Ne plus attendre',
   viewOutput: 'Voir la sortie',
   stopTask: 'Arrêter',

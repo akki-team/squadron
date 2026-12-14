@@ -41,6 +41,7 @@ export type Pull = {
   delete_branch?: boolean | null
   delete_branch_settable?: boolean
   branch_protected?: boolean
+  auto_merge?: boolean
 }
 
 export type Reviewer = { name: string; avatar: string; verdict: 'approved' | 'changes_requested' | 'commented' | 'waiting' }
@@ -400,13 +401,20 @@ async function lookUpOwned(agent: Agent, force = false) {
 
 export const pullOf = (agent: Agent) => owned[agent.id] ?? pulls[workdir(agent)] ?? null
 
+export const autoMerges = (pull: Pull) => !!pull.auto_merge && pull.checks !== 'failing'
+
 export function pullWait(agent: Agent) {
-  if (agent.pullWait) return { pull: { number: agent.pullWait.number, url: agent.pullWait.url ?? '' }, merge: agent.pullWait.until === 'merged' }
+  if (agent.pullWait) {
+    const auto = agent.pullWait.until === 'merged' && !!agent.pullWait.auto
+    return { pull: { number: agent.pullWait.number, url: agent.pullWait.url ?? '' }, merge: agent.pullWait.until === 'merged' && !auto, auto }
+  }
   const pull = pullOf(agent)
   if (!agent.held || pull?.state !== 'open' || !agent.background.length || agent.subagents.some((s) => s.status === 'running')) return null
   const commands = agent.background.map((b) => String(calls(agent).find((c) => c.id === b.toolUseId)?.input?.command ?? ''))
   if (!commands.every((c) => /\bgh\s+pr\s+(checks|view)\b/.test(c))) return null
-  return { pull, merge: !commands.some((c) => /\bchecks\b|statusCheckRollup/.test(c)) }
+  const merging = !commands.some((c) => /\bchecks\b|statusCheckRollup/.test(c))
+  const auto = merging && autoMerges(pull)
+  return { pull, merge: merging && !auto, auto }
 }
 
 export function pullToOpen(agent: Agent) {

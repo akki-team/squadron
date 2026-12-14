@@ -112,6 +112,7 @@ pub struct Pull {
     pub delete_branch: Option<bool>,
     pub delete_branch_settable: bool,
     pub branch_protected: bool,
+    pub auto_merge: bool,
 }
 
 #[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
@@ -271,6 +272,7 @@ mod tests {
             pull.merge_methods.is_empty()
                 && pull.delete_branch.is_none()
                 && !pull.delete_branch_settable
+                && !pull.auto_merge
         );
     }
 

@@ -34,6 +34,7 @@ pub struct Pull {
     pub delete_branch: Option<bool>,
     pub delete_branch_settable: bool,
     pub branch_protected: bool,
+    pub auto_merge: bool,
 }
 
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize)]

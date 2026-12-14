@@ -720,6 +720,12 @@ An extension that calls it needs Squadron 0.86 and declares `"squadron": ">=0.86
 
 - **`host::lang() -> string`**: the language of Squadron's interface, `en` or `fr`, the one its pages get from `squadron.language`: the user's choice in Settings › Preferences, or the system's when they left it to the system. It changes as soon as the user changes it, so read it at each use rather than once on `started`. No permission to declare.
 
+### Pull requests that merge themselves (API 1.34)
+
+An extension that uses it needs Squadron 0.91 and declares `"squadron": ">=0.91.0"`. An older Squadron ignores the field.
+
+- **`forge::Pull.auto_merge`**: `true` when the forge will merge the pull request by itself once its checks pass (GitHub auto-merge, GitLab "merge when pipeline succeeds", Azure DevOps auto-complete). Squadron then shows an agent waiting for that pull request to be merged as a background task, "PR #n · merges itself once checks pass", rather than as waiting for the user. A failing check, or the field back to `false`, puts the merge back on the user. Defaults to `false`: send it in `pull`, `numbered` and `lists`.
+
 ### Ticket chips opening a header page (API 1.33)
 
 An extension that uses it needs Squadron 0.91 and declares `"squadron": ">=0.91.0"`. An older Squadron ignores the key: its chips keep opening their `url` in the browser.

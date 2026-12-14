@@ -301,7 +301,7 @@
     if (blocked(agent)) return t('shell.waitingForYou')
     if (agent.asks[0]) return waitingFor(agent.asks[0])
     const wait = pullWait(agent)
-    if (wait) return t(wait.merge ? 'shell.mergeYourPull' : 'shell.pullChecksRunning', { number: String(wait.pull.number) })
+    if (wait) return t(wait.merge ? 'shell.mergeYourPull' : wait.auto ? 'shell.pullAutoMerge' : 'shell.pullChecksRunning', { number: String(wait.pull.number) })
     if (blank(agent)) return t('shell.readyForFirst')
     if (tucked(agent)) return t('shell.doneAgo', { ago: ago(agent.since, clock.now) })
     switch (agent.status) {
