@@ -1,5 +1,11 @@
 # Nouveautés
 
+## 0.92.1 · 2026-12-14
+
+### Correctifs
+- Passer à un projet dont la conversation est longue est environ 30 % plus rapide : les étapes repliées et les appels d’outils ne sont dessinés qu’à leur ouverture ou pendant une recherche.
+- Une réponse rapide ne fait plus saccader la fenêtre : une rafale de lignes redessine la conversation une seule fois au lieu d’une fois par ligne.
+
 ## 0.92.0 · 2026-12-14
 
 ### Pull requests
