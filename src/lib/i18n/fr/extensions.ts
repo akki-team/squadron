@@ -21,6 +21,7 @@ export default {
   badHint: 'Élément {item} : l’aide doit être un texte comme { "en": "…" }.',
   badWords: 'Élément {item} : words doit être une liste de textes d’une ligne.',
   badSpotlight: 'Élément {item} : spotlight doit valoir true ou false.',
+  badItemTickets: 'Élément {item} : tickets doit valoir true, sur un seul élément header.pages d’une extension avec wasm.',
   badItemProjects: 'Élément {item} : projects doit valoir « opt-in », sur un élément agent.tools d’une extension avec wasm.',
   badKeys: 'Élément {item} : keys s’écrit comme Ctrl+Shift+G ou F9, avec Ctrl, Alt ou Meta sauf pour une touche de fonction, et pas dans le menu Partager.',
   badIcon: 'Élément {item} : l’icône doit être l’une de {icons}.',

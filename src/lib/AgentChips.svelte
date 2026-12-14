@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { invoke } from '@tauri-apps/api/core'
   import { untrack } from 'svelte'
   import { chipAt, chipClock, chipMotion } from './chips.svelte'
   import ChipKey from './ChipKey.svelte'
   import { brand } from './extension-pages.svelte'
+  import { openTicket } from './extensions.svelte'
   import { t } from './i18n/index.svelte'
   import type { Chip } from './newAgentDraft'
 
@@ -26,10 +26,10 @@
     })
   })
 
-  function open(e: MouseEvent, url?: string) {
-    if (!url) return
+  function open(e: MouseEvent, chip: Chip) {
+    if (!chip.url) return
     e.stopPropagation()
-    invoke('open_link', { url })
+    openTicket(chip.extension, chip.key, chip.url)
   }
 </script>
 
@@ -44,7 +44,7 @@
         role={chip.url ? 'link' : undefined}
         aria-hidden={i !== shown}
         title="{brand(chip.extension).name} · {chip.title}"
-        onclick={(e) => open(e, chip.url)}><ChipKey {chip} /></span
+        onclick={(e) => open(e, chip)}><ChipKey {chip} /></span
       >
     {/each}
   </span>

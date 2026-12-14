@@ -1,6 +1,5 @@
 <script lang="ts">
   import { hint, is, settings } from './settings.svelte'
-  import { invoke } from '@tauri-apps/api/core'
   import { getCurrentWebview } from '@tauri-apps/api/webview'
   import { open as chooseFiles } from '@tauri-apps/plugin-dialog'
   import { ui } from './actions.svelte'
@@ -10,6 +9,7 @@
   import Attachment from './Attachment.svelte'
   import { draftClosed, draftNames, draftRegenerate, draftStarted, kept, type OpenDraft } from './drafts.svelte'
   import { brand, named } from './extension-pages.svelte'
+  import { openTicket } from './extensions.svelte'
   import ExtensionLogo from './ExtensionLogo.svelte'
   import { fill, type Chip, type Draft, type DraftStatus, type Label } from './newAgentDraft'
   import { agentTypes, catalogs, models, newest, type Definition } from './catalogs.svelte'
@@ -415,7 +415,7 @@
             <ExtensionLogo {...brand(linked.extension)} size={20} />
             {#if link.url}
               {@const url = link.url}
-              <button type="button" class="key" title={t('board.draftOpenLink')} onclick={() => invoke('open_link', { url })}>{link.key}</button>
+              <button type="button" class="key" title={t('board.draftOpenLink')} onclick={() => linked && link && openTicket(linked.extension, link.key, url)}>{link.key}</button>
             {:else}
               <span class="key">{link.key}</span>
             {/if}

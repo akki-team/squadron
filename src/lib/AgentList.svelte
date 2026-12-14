@@ -1,8 +1,8 @@
 <script lang="ts">
   import ProjectMark from './ProjectMark.svelte'
   import Marked from './Marked.svelte'
-  import { invoke } from '@tauri-apps/api/core'
   import { inView } from './clicks'
+  import { openTicket } from './extensions.svelte'
   import { ask } from './asking.svelte'
   import { agents, archive, archiveShown, clock, fork, markUnread, ofProject, pin, remove, rename, waiting, waitingDetail, waitingFor } from './agents.svelte'
   import { ago } from './format'
@@ -442,7 +442,7 @@
   <div class="menu chip-menu" role="menu" aria-label={t('shell.chipsAll', { count: agent.chips?.length ?? 0 })} data-menu use:inView={{ x, y }}>
     {#each agent.chips ?? [] as chip, i (i)}
       {@const url = chip.url}
-      <button role="menuitem" disabled={!url} title={chip.title} onclick={() => url && (invoke('open_link', { url }), (chipMenu = null))}><ChipKey {chip} logo /><span class="title">{chip.title}</span></button>
+      <button role="menuitem" disabled={!url} title={chip.title} onclick={() => url && (openTicket(chip.extension, chip.key, url), (chipMenu = null))}><ChipKey {chip} logo /><span class="title">{chip.title}</span></button>
     {/each}
   </div>
 {/if}

@@ -87,6 +87,11 @@ describe('extensions', () => {
     expect(keys({ ...lando, wasm: 'x.wasm', contributes: { items: [{ slot: 'agent.menu', id: 'a', label: { en: 'A' }, action: { squadron: 'kanban' }, projects: 'opt-in' }] } })).toEqual(['extensions.badItemProjects'])
     expect(keys({ ...lando, wasm: 'x.wasm', contributes: { items: [{ slot: 'agent.tools', id: 'a', label: { en: 'A' }, action: { squadron: 'kanban' }, projects: 'all' }] } })).toEqual(['extensions.badItemProjects'])
     expect(keys({ ...lando, contributes: { items: [lando.contributes.items[0], lando.contributes.items[0]] } })).toEqual(['extensions.twiceItem'])
+    expect(keys({ ...lando, wasm: 'x.wasm', contributes: { panels: [{ id: 'main', title: { en: 'Main' }, page: 'main.html' }], items: [{ slot: 'header.pages', id: 'a', label: { en: 'A' }, action: { 'panel.open': 'main' }, tickets: true }] } })).toEqual([])
+    expect(keys({ ...lando, contributes: { panels: [{ id: 'main', title: { en: 'Main' }, page: 'main.html' }], items: [{ slot: 'header.pages', id: 'a', label: { en: 'A' }, action: { 'panel.open': 'main' }, tickets: true }] } })).toEqual(['extensions.badItemTickets'])
+    expect(keys({ ...lando, wasm: 'x.wasm', contributes: { panels: [{ id: 'main', title: { en: 'Main' }, page: 'main.html' }], items: [{ slot: 'header.pages', id: 'a', label: { en: 'A' }, action: { 'panel.open': 'main' }, tickets: true }, { ...{ slot: 'header.pages', id: 'a', label: { en: 'A' }, action: { 'panel.open': 'main' }, tickets: true }, id: 'b' }] } })).toEqual(['extensions.badItemTickets'])
+    expect(item({ tickets: true })).toEqual(['extensions.badItemTickets'])
+    expect(keys({ ...lando, wasm: 'x.wasm', contributes: { panels: [{ id: 'main', title: { en: 'Main' }, page: 'main.html' }], items: [{ ...{ slot: 'header.pages', id: 'a', label: { en: 'A' }, action: { 'panel.open': 'main' }, tickets: true }, tickets: 'gmail' }] } })).toEqual(['extensions.badItemTickets'])
   })
 
   it('only takes a share action in the Share menu, with tool steps from a wasm module', () => {

@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { invoke } from '@tauri-apps/api/core'
   import { brand } from './extension-pages.svelte'
+  import { openTicket } from './extensions.svelte'
   import ExtensionLogo from './ExtensionLogo.svelte'
   import { t } from './i18n/index.svelte'
   import type { Ticket } from './ticketBlocks'
@@ -9,7 +9,7 @@
 
   const from = $derived(brand(ticket.source))
   const title = $derived(t('conversation.openTicket', { key: ticket.key }))
-  const open = () => invoke('open_link', { url: ticket.url })
+  const open = () => openTicket(ticket.source, ticket.key, ticket.url)
 </script>
 
 {#snippet body()}
