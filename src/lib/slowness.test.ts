@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { during, lateBy } from './slowness'
+import { describe, expect, it, vi } from 'vitest'
+import { during, lateBy, mounting, notes } from './slowness'
 
 describe('lateBy', () => {
   it('ignores normal ticks and small jitter', () => {
@@ -25,5 +25,19 @@ describe('during', () => {
     ]
     expect(during(notes, 10, 20)).toBe('event agent ×2, load_entries 300 ms')
     expect(during(notes, 40, 50)).toBe('')
+  })
+})
+
+describe('mounting', () => {
+  it('notes only a mount slow enough to matter', () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
+    const quick = mounting('Quick')
+    const slow = mounting('Slow')
+    now.mockReturnValue(1020)
+    quick()
+    now.mockReturnValue(1145)
+    slow()
+    now.mockRestore()
+    expect(during(notes, 990, 1010)).toBe('mount Slow 145 ms')
   })
 })

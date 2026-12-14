@@ -6,6 +6,9 @@
   import { currentTheme, extensions, onPanelPost, panelClosed, openLink, panelHovered, panelMessage, setOption } from './extensions.svelte'
   import SidePanel from './SidePanel.svelte'
   import type { Agent } from './stream'
+  import { mounting } from './slowness'
+
+  $effect(mounting('ExtensionPanel'))
 
   let { panel, agent, project = '', bare = false, onclose, onready }: { panel: Panel; agent?: Agent; project?: string; bare?: boolean; onclose?: () => void; onready?: () => void } = $props()
 

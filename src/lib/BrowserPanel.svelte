@@ -9,6 +9,9 @@
   import SidePanel from './SidePanel.svelte'
   import type { Agent, Comment } from './stream'
   import { zoom } from './zoom.svelte'
+  import { mounting } from './slowness'
+
+  $effect(mounting('BrowserPanel'))
 
   let {
     agent,

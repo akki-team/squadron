@@ -12,6 +12,9 @@
   import { binding } from './shortcuts'
   import StatusIcon from './StatusIcon.svelte'
   import { GOAL_RELAUNCHES, type Goal, type Options } from './stream'
+  import { mounting } from './slowness'
+
+  $effect(mounting('Board'))
 
   let {
     project,
