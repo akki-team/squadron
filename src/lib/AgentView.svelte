@@ -116,7 +116,7 @@
     setPanel(agent.project, 'subagents')
   }
   const openDiff = (path: string) => ((diffFile = path), setPanel(agent.project, 'diff'))
-  const WINDOW = (window as any).__win ?? 20
+  const WINDOW = 20
   const users = $derived(agent.entries.flatMap((e, i) => (e.kind === 'user' ? [{ entry: i, text: prompt(e.text, e.comments), at: e.at }] : [])))
   const floor = $derived(agent.entries.findLastIndex((e) => e.kind === 'compacted' || e.kind === 'fresh'))
   const foldedCount = $derived(floor > 0 ? agent.entries.slice(0, floor).filter((e) => e.kind === 'user' || e.kind === 'agent').length : 0)
@@ -1332,6 +1332,7 @@
               {/if}
               <Conversation
               {agent}
+              all={finding}
               start={folded ? floor : start}
               {ondiff}
               onfork={(i) => fork(agent.id, i)}
