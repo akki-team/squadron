@@ -91,6 +91,10 @@ describe('extensions', () => {
     expect(keys({ ...lando, contributes: { panels: [{ id: 'main', title: { en: 'Main' }, page: 'main.html' }], items: [{ slot: 'header.pages', id: 'a', label: { en: 'A' }, action: { 'panel.open': 'main' }, tickets: true }] } })).toEqual(['extensions.badItemTickets'])
     expect(keys({ ...lando, wasm: 'x.wasm', contributes: { panels: [{ id: 'main', title: { en: 'Main' }, page: 'main.html' }], items: [{ slot: 'header.pages', id: 'a', label: { en: 'A' }, action: { 'panel.open': 'main' }, tickets: true }, { ...{ slot: 'header.pages', id: 'a', label: { en: 'A' }, action: { 'panel.open': 'main' }, tickets: true }, id: 'b' }] } })).toEqual(['extensions.badItemTickets'])
     expect(item({ tickets: true })).toEqual(['extensions.badItemTickets'])
+    expect(keys({ ...lando, wasm: 'x.wasm', contributes: { panels: [{ id: 'main', title: { en: 'Main' }, page: 'main.html', tickets: true }] } })).toEqual([])
+    expect(keys({ ...lando, contributes: { panels: [{ id: 'main', title: { en: 'Main' }, page: 'main.html', tickets: true }] } })).toEqual(['extensions.badPanelTickets'])
+    expect(keys({ ...lando, wasm: 'x.wasm', contributes: { panels: [{ id: 'main', title: { en: 'Main' }, page: 'main.html', tickets: true }, { ...{ id: 'main', title: { en: 'Main' }, page: 'main.html', tickets: true }, id: 'other' }] } })).toEqual(['extensions.badPanelTickets'])
+    expect(keys({ ...lando, wasm: 'x.wasm', contributes: { panels: [{ ...{ id: 'main', title: { en: 'Main' }, page: 'main.html', tickets: true }, tickets: 'gmail' }] } })).toEqual(['extensions.badPanelTickets'])
     expect(keys({ ...lando, wasm: 'x.wasm', contributes: { panels: [{ id: 'main', title: { en: 'Main' }, page: 'main.html' }], items: [{ ...{ slot: 'header.pages', id: 'a', label: { en: 'A' }, action: { 'panel.open': 'main' }, tickets: true }, tickets: 'gmail' }] } })).toEqual(['extensions.badItemTickets'])
   })
 
