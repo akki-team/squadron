@@ -1211,7 +1211,7 @@
             <Icon name="next" />
           </button>
         </div>
-        <PullThreads {pull} {folder} {reviewKey} {threads} self={me?.name ?? ''} drafts={review} onfresh={() => fresh++} ongo={goToThread} ondraft={goToDraft} ondrop={drop} onedit={(c, text) => (c.note = text)} />
+        <PullThreads {pull} {folder} {reviewKey} answerKey={`${agent?.project ?? folder}#${pull.number}`} {threads} self={me?.name ?? ''} drafts={review} onfresh={() => fresh++} ongo={goToThread} ondraft={goToDraft} ondrop={drop} onedit={(c, text) => (c.note = text)} />
       </aside>
     {/if}
     </div>

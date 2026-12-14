@@ -635,6 +635,7 @@ listen<Ask>('permission-request', ({ payload: ask }) => {
   if (
     INTERNAL.includes(ask.tool_name) ||
     (READ_ONLY.includes(ask.tool_name) && !(ask.tool_name.endsWith('__set_worktree') && ask.input.agent && ask.input.agent !== agent.id)) ||
+    (ask.tool_name === 'mcp__squadron-pilot__reply_pull_thread' && ask.input.post !== true) ||
     (agent.allowEdits && EDITS.includes(ask.tool_name) && editable(workdir(agent), ask.input.file_path ?? ask.input.notebook_path)) ||
     (EDITS.includes(ask.tool_name) && insideArtifacts(shelf.root, agent.id, ask.input.file_path ?? ask.input.notebook_path)) ||
     rules.some((r) => matches(r, ask.tool_name, ask.input))

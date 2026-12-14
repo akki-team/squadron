@@ -230,6 +230,23 @@ struct ReadPullComments {
 
 #[derive(Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
+struct ReplyPullThread {
+    /// The id of the thread, as read_pull_comments gives it.
+    thread: String,
+    /// The reply in Markdown, written to the author of the thread: what you changed, with the commit, or why the code stays as it is.
+    body: String,
+    /// True to resolve the thread once the reply is posted, when the host tracks it.
+    resolve: Option<bool>,
+    /// True only when the user asked you to post your replies yourself: posts at once, after the user allows the call. Left empty, the reply waits as a draft the user reads, edits and posts.
+    post: Option<bool>,
+    /// The pull request number. The one of your branch when left empty.
+    number: Option<u64>,
+    /// Project name or path. Your own project when left empty.
+    project: Option<String>,
+}
+
+#[derive(Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
 struct UpdatePull {
     /// The pull request number. The one of your branch when left empty.
     number: Option<u64>,
@@ -593,7 +610,7 @@ impl Pilot {
             .await
     }
 
-    /// Returns the comments posted on a pull request on Bitbucket, GitHub, GitLab or Azure DevOps, in threads with their replies: on the whole pull request or on a file line (outdated when the line no longer exists), with `resolved` when the host tracks it and the `commit` a line comment was written on. Squadron reads them with the user's account: no token needed.
+    /// Returns the comments posted on a pull request on Bitbucket, GitHub, GitLab or Azure DevOps, in threads with their replies: on the whole pull request or on a file line (outdated when the line no longer exists), with `resolved` when the host tracks it and the `commit` a line comment was written on. Squadron reads them with the user's account: no token needed. Answer a thread with reply_pull_thread.
     #[tool]
     async fn read_pull_comments(
         &self,
@@ -602,6 +619,16 @@ impl Pilot {
     ) -> String {
         self.forward(&parts, "read_pull_comments", json!(args))
             .await
+    }
+
+    /// Replies under a thread already posted on a pull request on Bitbucket, GitHub, GitLab or Azure DevOps, such as a reviewer's remark on the pull request of your branch, and can resolve it. By default the reply waits as a draft under its thread: the user reads, edits and posts it, nothing reaches the host without them. With post, it is posted at once with the user's account: only when the user asked for it. Call it again on the same thread to replace a draft.
+    #[tool]
+    async fn reply_pull_thread(
+        &self,
+        Extension(parts): Extension<http::request::Parts>,
+        Parameters(args): Parameters<ReplyPullThread>,
+    ) -> String {
+        self.forward(&parts, "reply_pull_thread", json!(args)).await
     }
 
     /// Changes the title or the description of a pull request on Bitbucket, GitHub, GitLab or Azure DevOps, with the user's account: no token needed. The description you give replaces the whole current one.

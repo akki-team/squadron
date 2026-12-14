@@ -348,4 +348,9 @@ export default {
   resolveHelp: 'les fils cochés sont résolus une fois le tour publié',
   resolveFailed: { one: '{count} fil n’a pas pu être résolu : {error}', other: '{count} fils n’ont pas pu être résolus : {error}' },
   reReviewWithAgent: 'Faire relire par l’agent',
+  answersWaiting: { one: '{count} réponse rédigée par {agent}', other: '{count} réponses rédigées par {agent}' },
+  answersHelp: 'Pas encore publiées. Lisez-les sous leur fil.',
+  postAllOn: 'Tout publier sur {host}',
+  answerDraft: 'Brouillon · {agent}',
+  resolveThread: 'Résoudre le fil',
 } satisfies Catalog['review']

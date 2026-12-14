@@ -346,4 +346,9 @@ export default {
   resolveHelp: 'checked threads are resolved once the round is posted',
   resolveFailed: { one: '{count} thread could not be resolved: {error}', other: '{count} threads could not be resolved: {error}' },
   reReviewWithAgent: 'Re-review with agent',
+  answersWaiting: { one: '{count} reply drafted by {agent}', other: '{count} replies drafted by {agent}' },
+  answersHelp: 'Not posted yet. Read them under their thread.',
+  postAllOn: 'Post all on {host}',
+  answerDraft: 'Draft · {agent}',
+  resolveThread: 'Resolve the thread',
 }
