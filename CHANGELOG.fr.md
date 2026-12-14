@@ -1,5 +1,11 @@
 # Nouveautés
 
+## 0.91.2 · 2026-12-14
+
+### Correctifs
+- Un agent qui attend la fusion d’une pull request ne vous demande de la fusionner qu’une fois ses checks terminés ; tant qu’ils tournent, il apparaît en tâche de fond.
+- Les commandes des agents, la lecture et l’écriture de fichiers, l’envoi d’un message, la suppression d’un agent et la synchronisation des plugins ou des skills d’extension ne figent plus la fenêtre.
+
 ## 0.91.1 · 2026-12-14
 
 ### Correctifs

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.91.2 · 2026-12-14
+
+### Fixes
+- An agent waiting for a pull request to merge only asks for your merge once its checks are done; while they run, it shows as a background task.
+- Agent commands, file reads and writes, sending a message, deleting an agent and syncing plugins or extension skills no longer freeze the window.
+
 ## 0.91.1 · 2026-12-14
 
 ### Fixes
