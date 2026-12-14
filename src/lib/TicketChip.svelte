@@ -9,7 +9,7 @@
 
   const from = $derived(brand(ticket.source))
   const title = $derived(t('conversation.openTicket', { key: ticket.key }))
-  const open = () => openTicket(ticket.source, ticket.key, ticket.url)
+  const open = () => openTicket(ticket.source, ticket.key, ticket.url, ticket.title)
 </script>
 
 {#snippet body()}

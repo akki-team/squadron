@@ -56,7 +56,7 @@ export type Account = { id: string; values: Record<string, string>; host: string
 
 export const WINDOWS = ['floating', 'maximized', 'fullscreen'] as const
 
-export type ManifestPanel = { id: string; title: Text; page: string; window?: (typeof WINDOWS)[number] }
+export type ManifestPanel = { id: string; title: Text; page: string; window?: (typeof WINDOWS)[number]; tickets?: true }
 
 export const OVERLAY_AREAS = ['window', 'header'] as const
 export const OVERLAY_LAYERS = ['above', 'behind', 'backdrop'] as const
@@ -302,6 +302,7 @@ export function validate(raw: unknown, taken: string[] = []): { manifest?: Manif
     if (!Array.isArray(panels) || !panels.every((p) => isObject(p) && typeof p.id === 'string' && ID.test(p.id) && isName(p.title) && inside(p.page, '.html') && (p.window === undefined || (WINDOWS as readonly unknown[]).includes(p.window))))
       problems.push(['extensions.badPanels'])
     else if (new Set(panels.map((p) => p.id)).size < panels.length) problems.push(['extensions.badPanels'])
+    else if (panels.some((p) => p.tickets !== undefined && (p.tickets !== true || !wasm)) || panels.filter((p) => p.tickets === true).length > 1) problems.push(['extensions.badPanelTickets'])
     const panelIds = Array.isArray(panels) ? panels.flatMap((p) => (isObject(p) && typeof p.id === 'string' ? [p.id] : [])) : []
     const items = contributes.items ?? []
     if (!Array.isArray(items)) problems.push(['extensions.badItems'])

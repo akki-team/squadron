@@ -21,10 +21,15 @@ vi.mock('./terminals.svelte', () => ({}))
 vi.mock('./settings.svelte', () => ({ settings: { pages_windowed: [] } }))
 vi.mock('./editor.svelte', () => ({}))
 vi.mock('./extensionWindows.svelte', () => ({ windowOpen: () => false, openWindow: () => {} }))
+const mount = vi.fn((_component: unknown, _options: { props: Record<string, unknown> }) => ({}))
+const unmount = vi.fn()
+vi.mock('svelte', async (original) => ({ ...(await original<typeof import('svelte')>()), mount, unmount }))
+vi.mock('./TicketPreview.svelte', () => ({ default: 'TicketPreview' }))
+vi.stubGlobal('document', { body: 'body' })
 
-const { extensions, openTicket, ticketPage } = await import('./extensions.svelte')
+const { closeTicketPreview, extensions, openTicket, ticketPage, ticketPreview, ticketShown } = await import('./extensions.svelte')
 
-const gmail = (tickets?: true) => ({
+const gmail = (tickets?: true, preview?: true) => ({
   dir: '/x/gmail',
   linked: false,
   id: 'gmail',
@@ -38,7 +43,7 @@ const gmail = (tickets?: true) => ({
     name: { en: 'Gmail' },
     version: '1.0.0',
     wasm: 'gmail.wasm',
-    contributes: { panels: [{ id: 'mail', title: { en: 'Mail' }, page: 'mail.html' }], items: [{ slot: 'header.pages', id: 'mail', label: { en: 'Mail' }, action: { 'panel.open': 'mail' }, tickets }] },
+    contributes: { panels: [{ id: 'mail', title: { en: 'Mail' }, page: 'mail.html' }, { id: 'thread', title: { en: 'Thread' }, page: 'thread.html', tickets: preview }], items: [{ slot: 'header.pages', id: 'mail', label: { en: 'Mail' }, action: { 'panel.open': 'mail' }, tickets }] },
   },
 })
 
@@ -65,5 +70,23 @@ describe('a click on a ticket chip', () => {
       ['open_link', { url }],
       ['open_link', { url }],
     ])
+  })
+
+  it('opens the preview panel of the extension in a dialog instead, and tells it which chip once the page is loaded', async () => {
+    extensions.list = [gmail(true, true)] as never
+    invoke.mockClear()
+    mount.mockClear()
+    await openTicket('gmail', 'Re: devis', url, 'Thread Jessica')
+    expect(invoke).not.toHaveBeenCalled()
+    expect(mount).toHaveBeenCalledTimes(1)
+    const props = mount.mock.calls[0][1].props
+    expect(props).toMatchObject({ key: 'Re: devis', url, title: 'Thread Jessica', panel: { id: 'thread', extension: 'gmail' } })
+    expect(ticketPreview('jira')).toBeNull()
+    await openTicket('gmail', 'Other', url)
+    expect(unmount).toHaveBeenCalledTimes(1)
+    closeTicketPreview()
+    expect(unmount).toHaveBeenCalledTimes(2)
+    await ticketShown(ticketPreview('gmail')!, 'Re: devis', url)
+    expect(invoke.mock.calls).toEqual([['extensions_wasm_event', { id: 'gmail', name: 'ticket.preview', agent: null, data: JSON.stringify({ panel: 'thread', key: 'Re: devis', url }) }]])
   })
 })

@@ -1,3 +1,4 @@
+import { mount, unmount } from 'svelte'
 import { MediaQuery } from 'svelte/reactivity'
 import { getVersion } from '@tauri-apps/api/app'
 import { invoke } from '@tauri-apps/api/core'
@@ -509,7 +510,27 @@ export async function openClicked({ extension, item, data }: { extension: string
 
 export const ticketPage = (extension: string) => extensionItems('header.pages').find((i) => i.extension === extension && i.tickets === true) ?? null
 
-export async function openTicket(extension: string, key: string, url: string) {
+export const ticketPreview = (extension: string) => panelsOf(extensions.list).find((p) => p.extension === extension && p.tickets === true) ?? null
+
+let preview: Record<string, unknown> | null = null
+
+export function closeTicketPreview() {
+  if (preview) unmount(preview)
+  preview = null
+}
+
+export async function openTicket(extension: string, key: string, url: string, title = '') {
+  const panel = ticketPreview(extension)
+  if (!panel) return openTicketPage(extension, key, url)
+  const { default: TicketPreview } = await import('./TicketPreview.svelte')
+  closeTicketPreview()
+  preview = mount(TicketPreview, { target: document.body, props: { panel, key, url, title, onclose: closeTicketPreview } })
+}
+
+export const ticketShown = (panel: Panel, key: string, url: string) =>
+  invoke('extensions_wasm_event', { id: panel.extension, name: 'ticket.preview', agent: null, data: JSON.stringify({ panel: panel.id, key, url }) }).catch(() => {})
+
+export async function openTicketPage(extension: string, key: string, url: string) {
   const page = ticketPage(extension)
   if (!page) return invoke('open_link', { url }).catch(() => {})
   await openPage(page.key)
