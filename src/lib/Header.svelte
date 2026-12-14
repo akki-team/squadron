@@ -49,6 +49,13 @@
 
 
   const appWindow = getCurrentWindow()
+  let maximized = $state(false)
+  $effect(() => {
+    const sync = async () => (maximized = (await appWindow.isMaximized()) || (await appWindow.isFullscreen()))
+    sync()
+    const off = appWindow.onResized(sync)
+    return () => off.then((stop) => stop())
+  })
   let headerWidth = $state(0)
   let startWidth = $state(0)
   let endWidth = $state(0)
@@ -561,9 +568,9 @@
         {/if}
       </div>
     {/if}
-    <button class="win" aria-label={t('shell.minimize')} onclick={() => appWindow.minimize()}>–</button>
-    <button class="win" aria-label={t('shell.maximize')} onclick={() => appWindow.toggleMaximize()}>□</button>
-    <button class="win" aria-label={t('common.close')} onclick={() => appWindow.close()}>×</button>
+    <button class="win" aria-label={t('shell.minimize')} onclick={() => appWindow.minimize()}><Icon name="minimize" /></button>
+    <button class="win" aria-label={maximized ? t('common.restore') : t('shell.maximize')} onclick={() => appWindow.toggleMaximize()}><Icon name={maximized ? 'restore' : 'maximize'} /></button>
+    <button class="win" aria-label={t('common.close')} onclick={() => appWindow.close()}><Icon name="close" /></button>
   </div>
 
   {#if context && target}
@@ -1315,6 +1322,8 @@
     border-radius: 4px;
     background: var(--surface-2);
     color: #c7bcb4;
+    display: grid;
+    place-items: center;
   }
 
   .win:hover {

@@ -89,6 +89,12 @@
     <rect x="7" y="7" width="10" height="10" rx="1" />
   {:else if name === 'pin'}
     <path d="M9 4h6l-1 6 4 4H6l4-4zM12 14v6" />
+  {:else if name === 'minimize'}
+    <path d="M5 12h14" />
+  {:else if name === 'maximize'}
+    <rect x="5" y="5" width="14" height="14" rx="1.5" />
+  {:else if name === 'restore'}
+    <rect x="4" y="9" width="11" height="11" rx="1.5" /><path d="M9 9V5.5A1.5 1.5 0 0 1 10.5 4h8A1.5 1.5 0 0 1 20 5.5v8a1.5 1.5 0 0 1-1.5 1.5H15" />
   {:else if name === 'close'}
     <path d="M18 6 6 18M6 6l12 12" />
   {:else if name === 'grid'}
