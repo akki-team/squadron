@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.91.0 · 2026-12-14
+
+### Agents
+- An agent waiting for a pull request that merges itself once its checks pass shows as a background task, no longer as waiting for you. A failing check puts the merge back on you. Needs a forge extension that reports auto-merge.
+- An agent that waits for your go (starting an agent, a permission, a question) shows it in the agent list even while it follows a pull request.
+
+### Extensions
+- A click on an extension's ticket chips can open that extension's own page.
+- An extension can preview its ticket chips in a dialog in the middle of the window, with a button to open its page.
+- Extension badges and labels no longer redraw when their value has not changed.
+
+### Interface
+- The maximize button shows a restore icon while the window is maximized or full screen.
+
 ## 0.90.1 · 2026-12-13
 
 ### Fixes

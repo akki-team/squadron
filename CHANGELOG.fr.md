@@ -1,5 +1,19 @@
 # Nouveautés
 
+## 0.91.0 · 2026-12-14
+
+### Agents
+- Un agent qui attend une pull request qui se fusionnera d’elle-même une fois ses checks passés apparaît en tâche de fond, et non plus comme vous attendant. Un check en échec vous rend la fusion. Nécessite une extension de forge qui signale l’auto-merge.
+- Un agent qui attend votre feu vert (lancer un agent, une permission, une question) l’affiche dans la liste des agents, même pendant qu’il suit une pull request.
+
+### Extensions
+- Un clic sur les puces de ticket d’une extension peut ouvrir la page de cette extension.
+- Une extension peut afficher l’aperçu de ses puces de ticket dans une fenêtre au milieu de l’écran, avec un bouton pour ouvrir sa page.
+- Les badges et libellés des extensions ne se redessinent plus quand leur valeur ne change pas.
+
+### Interface
+- Le bouton d’agrandissement affiche une icône de restauration quand la fenêtre est agrandie ou en plein écran.
+
 ## 0.90.1 · 2026-12-13
 
 ### Correctifs
