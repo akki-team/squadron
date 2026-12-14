@@ -1,7 +1,9 @@
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
+import { untrack } from 'svelte'
 import { SvelteSet } from 'svelte/reactivity'
+import { note as noteSlow } from './slowness'
 import { apiSignal, noted, type ClaudeApi } from './activity'
 import { catalogs, models, remember } from './catalogs.svelte'
 import { resolveAuto, settle as settleAuto } from './autoLaunch'
@@ -72,7 +74,9 @@ export function ensureLoaded(agent: Agent) {
   if (!pending) {
     pending = invoke<ArrayBuffer | string>('load_entries', { id: agent.id })
       .then((raw) => {
+        const start = performance.now()
         const kept = tidy(JSON.parse(typeof raw === 'string' ? raw : new TextDecoder().decode(raw)))
+        noteSlow(`loaded ${agent.name}: ${kept.length} entries, ${Math.round((typeof raw === 'string' ? raw.length : raw.byteLength) / 1024)} KB, parsed in ${Math.round(performance.now() - start)} ms`)
         const found = find(agent.id) ?? agent
         found.entries = [...kept, ...found.entries]
         onDisk.delete(agent.id)
@@ -84,6 +88,14 @@ export function ensureLoaded(agent: Agent) {
 }
 
 $effect.root(() => {
+  $effect(() => {
+    const id = shownAgent()
+    const project = projects.current.split('/').pop()
+    untrack(() => {
+      const agent = id ? find(id) : undefined
+      noteSlow(agent ? `show ${project} / ${agent.name} (${agent.entries.length} entries${onDisk.has(agent.id) ? ', on disk' : ''})` : `show ${project}`)
+    })
+  })
   $effect(() => {
     try {
       localStorage.setItem('squadron.current', JSON.stringify(agents.current))
@@ -207,6 +219,7 @@ captures.save = (agent, call, data) =>
 listen<{ id: string; line: string }>('agent-line', ({ payload }) => {
   const agent = find(payload.id)
   if (!agent) return
+  noteSlow(`line from ${agent.name}`)
   const d = JSON.parse(payload.line)
   const previous = agent.worktree
   const was = agent.status

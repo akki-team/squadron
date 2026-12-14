@@ -47,7 +47,7 @@ pub fn log_webview_error(text: String) {
 
 #[tauri::command]
 pub fn log_slow(text: String) {
-    log::warn!(target: "slow", "{}", text.chars().take(500).collect::<String>());
+    log::warn!(target: "slow", "{}", text.chars().take(1000).collect::<String>());
 }
 
 #[derive(Serialize, Deserialize)]
