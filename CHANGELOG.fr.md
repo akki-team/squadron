@@ -1,5 +1,13 @@
 # Nouveautés
 
+## 0.92.0 · 2026-12-14
+
+### Pull requests
+- Un agent peut répondre aux fils de relecture de sa propre pull request. Ses réponses attendent sous chaque fil dans Fils, où vous les modifiez, les supprimez ou les publiez une par une ou toutes à la fois, et résolvez le fil si vous le souhaitez ; la pastille de pull request de l’agent indique combien attendent. Quand vous le lui demandez, l’agent les publie lui-même une fois que vous l’avez autorisé.
+
+### Correctifs
+- Les extensions qui demandent la liste des agents ne ralentissent plus la fenêtre.
+
 ## 0.91.3 · 2026-12-14
 
 ### Correctifs

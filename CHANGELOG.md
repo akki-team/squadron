@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.92.0 · 2026-12-14
+
+### Pull requests
+- An agent can answer the review threads of its own pull request. Its replies wait under each thread in Threads, where you edit, delete or post them one by one or all at once, and resolve the thread if you want; the pull request chip of the agent shows how many are waiting. When you ask it to, the agent posts them itself once you allow it.
+
+### Fixes
+- Extensions that ask for the list of agents no longer slow the window down.
+
 ## 0.91.3 · 2026-12-14
 
 ### Fixes
