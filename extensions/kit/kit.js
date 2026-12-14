@@ -45,6 +45,7 @@
     post({ squadron: 'open', url: a.href })
   })
   addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') setTimeout(() => e.defaultPrevented || post({ squadron: 'escape' }))
     if (!(e.ctrlKey || e.altKey || e.metaKey || /^F\d{1,2}$/.test(e.key))) return
     const { key, ctrlKey, altKey, shiftKey, metaKey } = e
     setTimeout(() => e.defaultPrevented || post({ squadron: 'key', key, ctrlKey, altKey, shiftKey, metaKey }))

@@ -12,11 +12,15 @@
   const from = $derived(brand(panel.extension))
   const page = $derived(ticketPage(panel.extension))
   const open = () => (onclose(), openTicketPage(panel.extension, key, url))
+  let body = $state<HTMLElement>()
+  const escape = (e: MessageEvent) => e.data?.squadron === 'escape' && e.source === body?.querySelector('iframe')?.contentWindow && onclose()
 </script>
+
+<svelte:window onmessage={escape} />
 
 <Dialog title={key} sub={title} width={640} dismiss {onclose}>
   {#snippet icon()}<span class="tile"><ExtensionLogo {...from} size={18} /></span>{/snippet}
-  <div class="body">
+  <div class="body" bind:this={body}>
     <ExtensionPanel {panel} bare onready={() => ticketShown(panel, key, url)} />
   </div>
   <div class="foot">
