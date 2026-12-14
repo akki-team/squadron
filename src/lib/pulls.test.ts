@@ -135,7 +135,7 @@ describe('waiting on a pull request', () => {
     }) as unknown as Agent
 
   it('tells the checks wait from the merge wait, and lets any other background task show as background', () => {
-    owned.w1 = pull(50)
+    owned.w1 = pull(50, { checks: 'passing' })
     expect(pullWait(waiting('sleep 15; timeout 1800 gh pr checks 50 --watch --fail-fast'))?.merge).toBe(false)
     expect(pullWait(waiting(`timeout 7200 sh -c 'until [ "$(gh pr view 50 --json state -q .state)" != OPEN ]; do sleep 30; done'`))).toMatchObject({ merge: true, pull: { number: 50 } })
     expect(pullWait(waiting('gh pr view 50 --json state', 'pnpm test'))).toBeNull()
@@ -154,6 +154,16 @@ describe('waiting on a pull request', () => {
     const asked = { ...loop, pullWait: { number: 50, until: 'merged', since: 0, auto: true } } as Agent
     expect(pullWait(asked)).toMatchObject({ merge: false, auto: true })
     expect(pullWait({ ...asked, pullWait: { ...asked.pullWait!, auto: false } } as Agent)).toMatchObject({ merge: true, auto: false })
+  })
+
+  it('asks for the merge only once the checks are done', () => {
+    const loop = waiting('gh pr view 50 --json state')
+    owned.w1 = pull(50, { checks: 'pending' })
+    expect(pullWait(loop)).toMatchObject({ merge: false, auto: false })
+    delete owned.w1
+    const asked = { ...loop, pullWait: { number: 50, until: 'merged', since: 0, pending: true } } as Agent
+    expect(pullWait(asked)).toMatchObject({ merge: false, auto: false })
+    expect(pullWait({ ...asked, pullWait: { ...asked.pullWait!, pending: false } } as Agent)).toMatchObject({ merge: true })
   })
 })
 
