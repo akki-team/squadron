@@ -20,6 +20,7 @@ export default {
   badHint: 'Item {item}: the hint must be a text like { "en": "…" }.',
   badWords: 'Item {item}: words must be a list of one-line texts.',
   badSpotlight: 'Item {item}: spotlight must be true or false.',
+  badItemTickets: 'Item {item}: tickets must be true, on a single header.pages item of an extension with wasm.',
   badItemProjects: 'Item {item}: projects must be "opt-in", on an agent.tools item of an extension with wasm.',
   badKeys: 'Item {item}: keys is written like Ctrl+Shift+G or F9, with Ctrl, Alt or Meta unless it is a function key, and not in the Share menu.',
   badIcon: 'Item {item}: the icon must be one of {icons}.',

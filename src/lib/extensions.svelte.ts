@@ -507,6 +507,15 @@ export async function openClicked({ extension, item, data }: { extension: string
   invoke('extensions_wasm_event', { id: extension, name: 'notification.clicked', agent: null, data: JSON.stringify({ page: item, data: data ?? null }) }).catch(() => {})
 }
 
+export const ticketPage = (extension: string) => extensionItems('header.pages').find((i) => i.extension === extension && i.tickets === true) ?? null
+
+export async function openTicket(extension: string, key: string, url: string) {
+  const page = ticketPage(extension)
+  if (!page) return invoke('open_link', { url }).catch(() => {})
+  await openPage(page.key)
+  invoke('extensions_wasm_event', { id: extension, name: 'ticket.clicked', agent: null, data: JSON.stringify({ page: page.id, key, url }) }).catch(() => {})
+}
+
 function openInEditor(extension: string, id: string, path: string, line?: number) {
   const agent = find(id)
   if (!agent || agent.id !== shownAgent()) return console.warn(`${extension}: open-in-editor only opens in the project of the agent on screen`)
