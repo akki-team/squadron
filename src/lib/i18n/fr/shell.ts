@@ -66,6 +66,7 @@ export default {
   sortCreated: 'Date de création',
   waitingForYou: 'Vous attend',
   mergeYourPull: 'Vous attend · fusionner la PR #{number}',
+  pullAutoMerge: 'PR #{number} · se fusionnera seule après les checks',
   pullChecksRunning: 'PR #{number} · checks en cours',
   readyForFirst: 'Prêt pour votre premier message',
   doneAgo: 'Terminé {ago}',

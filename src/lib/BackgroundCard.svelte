@@ -45,8 +45,8 @@
     {:else if own}
       <span class="icon" aria-hidden="true"><StatusIcon status="background" size={16} /></span>
       <span class="what">
-        <strong>{t('conversation.pullChecksWait', { number: String(own.number) })}</strong>
-        <small>{t('conversation.pullChecksResumes')}</small>
+        <strong>{t(wait?.auto ? 'conversation.pullAutoMergeWait' : 'conversation.pullChecksWait', { number: String(own.number) })}</strong>
+        <small>{t(wait?.auto ? 'conversation.pullAutoMergeResumes' : 'conversation.pullChecksResumes')}</small>
       </span>
       <span class="mono">{duration(clock.now - started)}</span>
       {#if own.url}<button class="btn btn-secondary" onclick={() => invoke('open_link', { url: own.url })}>{t('conversation.openPullPage')}</button>{/if}

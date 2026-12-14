@@ -143,6 +143,18 @@ describe('waiting on a pull request', () => {
     expect(pullWait(waiting('gh pr view 50 --json state'))).toBeNull()
     delete owned.w1
   })
+
+  it('leaves a pull request that merges itself in the background until a check fails', () => {
+    const loop = waiting('gh pr view 50 --json state')
+    owned.w1 = pull(50, { auto_merge: true, checks: 'pending' })
+    expect(pullWait(loop)).toMatchObject({ merge: false, auto: true })
+    owned.w1 = pull(50, { auto_merge: true, checks: 'failing' })
+    expect(pullWait(loop)).toMatchObject({ merge: true, auto: false })
+    delete owned.w1
+    const asked = { ...loop, pullWait: { number: 50, until: 'merged', since: 0, auto: true } } as Agent
+    expect(pullWait(asked)).toMatchObject({ merge: false, auto: true })
+    expect(pullWait({ ...asked, pullWait: { ...asked.pullWait!, auto: false } } as Agent)).toMatchObject({ merge: true, auto: false })
+  })
 })
 
 describe('ignored pull requests', () => {
