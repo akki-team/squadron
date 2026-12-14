@@ -1,5 +1,13 @@
 # Nouveautés
 
+## 0.91.3 · 2026-12-14
+
+### Correctifs
+- Modifier des cartes, des projets ou des groupes ne fige plus la fenêtre pendant une seconde environ dans l’AppImage Linux, et chaque commande lancée par Squadron y démarre plus vite.
+- Squadron consomme beaucoup moins de mémoire avec les longues conversations : la fin de chaque tour ne charge plus toute la transcription de l’agent.
+- Les extensions GitHub et Bitbucket ne gardent plus plusieurs copies inactives d’elles-mêmes en mémoire.
+- Un agent qui attend une pull request qu’il vient d’ouvrir ne vous demande plus de la fusionner avant que ses vérifications apparaissent.
+
 ## 0.91.2 · 2026-12-14
 
 ### Correctifs
