@@ -40,12 +40,12 @@ fn tail(text: &str, count: usize) -> Vec<String> {
         .collect()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn log_webview_error(text: String) {
     log::error!(target: "webview", "{}", text.chars().take(4000).collect::<String>());
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn log_slow(text: String) {
     log::warn!(target: "slow", "{}", text.chars().take(1000).collect::<String>());
 }
