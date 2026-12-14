@@ -1,8 +1,8 @@
 <script lang="ts">
   import Icon from './Icon.svelte'
   import { invoke } from '@tauri-apps/api/core'
-  import { FitAddon } from '@xterm/addon-fit'
-  import { Terminal } from '@xterm/xterm'
+  import type { FitAddon } from '@xterm/addon-fit'
+  import type { Terminal } from '@xterm/xterm'
   import '@xterm/xterm/css/xterm.css'
   import { home } from './projects.svelte'
   import SidePanel from './SidePanel.svelte'
@@ -56,7 +56,7 @@
       fit.fit()
       resize()
     })
-    document.fonts.load("12.5px 'DM Mono'").finally(() => {
+    Promise.all([import('@xterm/xterm'), import('@xterm/addon-fit'), document.fonts.load("12.5px 'DM Mono'").catch(() => {})]).then(([{ Terminal }, { FitAddon }]) => {
       if (disposed) return
       created = new Terminal({
         fontFamily: "'DM Mono', monospace",
