@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.91.1 · 2026-12-14
+
+### Fixes
+- Linux AppImage: agents, terminals and extension programs no longer inherit the AppImage's own variables, so Python and other tools work in them again.
+
 ## 0.91.0 · 2026-12-14
 
 ### Agents
