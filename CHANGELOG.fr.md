@@ -9,7 +9,7 @@
 - Les extensions peuvent envoyer une image, un PDF ou un formulaire multipart, jusqu’à 200 Mo.
 - Sous Linux, les panneaux d’extension peuvent lire une image que vous collez avec Ctrl+V.
 
-### Corrections
+### Correctifs
 - L’effet Snake parcourt la bordure à vitesse régulière au lieu de filer sur les petits côtés des onglets et des lignes.
 
 ## 0.93.0 · 2026-12-15
