@@ -319,18 +319,6 @@ pre,
   box-shadow: inset 0 0 0 2px var(--err);
 }
 
-@property --snake {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 0deg;
-}
-
-@keyframes snake {
-  to {
-    --snake: 360deg;
-  }
-}
-
 @keyframes ping {
   from {
     transform: scale(1);
@@ -349,12 +337,19 @@ pre,
 }
 
 .effect-snake,
-.effect-pulse {
+.effect-pulse,
+.effect-comet,
+.effect-breathe,
+.live-snake,
+.live-sweep,
+.live-comet,
+.live-breathe,
+.live-ping .tile {
   position: relative;
 }
 
-.effect-snake::after,
-.effect-pulse::after {
+.effect-pulse::after,
+.live-ping .tile::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -368,75 +363,8 @@ pre,
   animation: pulse 2s ease-in-out infinite;
 }
 
-.effect-snake::after {
-  padding: 1.5px;
-  --tint: var(--project, var(--accent));
-  background: conic-gradient(
-    from var(--snake),
-    color-mix(in srgb, var(--tint) 35%, transparent) 0deg 230deg,
-    var(--tint) 300deg,
-    color-mix(in srgb, var(--tint) 15%, white) 345deg,
-    color-mix(in srgb, var(--tint) 35%, transparent) 360deg
-  );
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  animation: snake 2.4s linear infinite;
-}
-
-.live-snake,
-.live-sweep,
-.live-ping .tile {
-  position: relative;
-}
-
-.live-snake::after,
-.live-sweep::after,
 .live-ping .tile::after {
-  content: '';
-  position: absolute;
-  inset: 0;
   border-radius: inherit;
-  pointer-events: none;
-}
-
-.live-snake::after {
-  padding: 1.5px;
-  background: conic-gradient(
-    from var(--snake),
-    color-mix(in srgb, var(--ok) 35%, transparent) 0deg 230deg,
-    var(--ok) 300deg,
-    color-mix(in srgb, var(--ok) 15%, white) 345deg,
-    color-mix(in srgb, var(--ok) 35%, transparent) 360deg
-  );
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  animation: snake 2.4s linear infinite;
-}
-
-.live-sweep::after {
-  background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--ok) 12%, transparent) 50%, transparent 70%);
-  background-size: 250% 100%;
-  background-repeat: no-repeat;
-  animation: shine 1.8s linear infinite;
-}
-
-@keyframes shine {
-  0% {
-    background-position: 117% 0;
-  }
-  71%,
-  100% {
-    background-position: -17% 0;
-  }
-}
-
-.live-ping .tile::after {
   box-shadow: 0 0 0 1.5px var(--ok);
   animation: wave 1.8s ease-out infinite;
 }
@@ -449,6 +377,129 @@ pre,
   to {
     transform: scale(1.7);
     opacity: 0;
+  }
+}
+
+.fx {
+  --fx: var(--tint, var(--project, var(--accent)));
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.live-snake,
+.live-sweep,
+.live-comet,
+.live-breathe {
+  --tint: var(--ok);
+}
+
+.fx-snake {
+  padding: 1.5px;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
+.fx-snake > i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 300%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background: conic-gradient(
+    color-mix(in srgb, var(--fx) var(--fx-dim, 35%), transparent) 0deg 230deg,
+    var(--fx) 300deg,
+    color-mix(in srgb, var(--fx) 15%, white) 345deg,
+    color-mix(in srgb, var(--fx) var(--fx-dim, 35%), transparent) 360deg
+  );
+  animation: spin var(--fx-lap, 2.4s) linear infinite;
+}
+
+.fx-sweep > i {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 20%, color-mix(in srgb, var(--fx) 12%, transparent) 50%, transparent 80%);
+  animation: sweep 1.8s linear infinite;
+}
+
+@keyframes sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  71%,
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.fx-comet > span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1.5px;
+  overflow: hidden;
+}
+
+.fx-comet > span:first-child {
+  top: 0;
+}
+
+.fx-comet > span:last-child {
+  bottom: 0;
+}
+
+.fx-comet i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, var(--fx) 70%, color-mix(in srgb, var(--fx) 20%, white));
+  animation: comet 2.4s linear infinite;
+}
+
+.fx-comet > span:last-child i {
+  background: linear-gradient(270deg, transparent, var(--fx) 70%, color-mix(in srgb, var(--fx) 20%, white));
+  animation-name: comet-back;
+}
+
+@keyframes comet {
+  0% {
+    transform: translateX(-100%);
+  }
+  50%,
+  100% {
+    transform: translateX(250%);
+  }
+}
+
+@keyframes comet-back {
+  0%,
+  50% {
+    transform: translateX(250%);
+  }
+  100% {
+    transform: translateX(-100%);
+  }
+}
+
+.fx-breathe {
+  overflow: visible;
+  box-shadow:
+    inset 0 0 0 1.5px var(--fx),
+    0 0 14px color-mix(in srgb, var(--fx) 45%, transparent);
+  opacity: 0;
+  animation: breathe 2.4s ease-in-out infinite;
+}
+
+@keyframes breathe {
+  50% {
+    opacity: 1;
   }
 }
 
@@ -472,27 +523,37 @@ pre,
   background-image: linear-gradient(90deg, color-mix(in srgb, var(--project, var(--accent)) 10%, transparent), transparent 45%);
 }
 
-.stripe.effect-bar::before {
-  --tint: var(--project, var(--accent));
+.fx-bar {
+  inset: 8px auto 8px 0;
+  width: 3px;
+  border-radius: 0 2px 2px 0;
+  box-shadow: 0 0 12px 1px color-mix(in srgb, var(--fx) 70%, transparent);
+}
+
+.fx-bar > i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 600%;
   background: linear-gradient(
       180deg,
-      color-mix(in srgb, var(--tint) 30%, transparent),
-      var(--tint) 40%,
-      color-mix(in srgb, var(--tint) 30%, white) 50%,
-      var(--tint) 60%,
-      color-mix(in srgb, var(--tint) 30%, transparent)
+      color-mix(in srgb, var(--fx) 30%, transparent),
+      var(--fx) 40%,
+      color-mix(in srgb, var(--fx) 30%, white) 50%,
+      var(--fx) 60%,
+      color-mix(in srgb, var(--fx) 30%, transparent)
     )
-    0 0 / 100% 300%;
-  box-shadow: 0 0 12px 1px color-mix(in srgb, var(--tint) 70%, transparent);
-  animation: flow 1.6s linear infinite;
+    0 0 / 100% 50%;
+  animation: flow 0.8s linear infinite;
 }
 
 @keyframes flow {
   from {
-    background-position: 0 100%;
+    transform: translateY(-50%);
   }
   to {
-    background-position: 0 -200%;
+    transform: translateY(0);
   }
 }
 

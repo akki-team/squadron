@@ -13,6 +13,7 @@
   import StatusIcon from './StatusIcon.svelte'
   import { GOAL_RELAUNCHES, type Goal, type Options } from './stream'
   import { mounting } from './slowness'
+  import { fx } from './fx'
 
   $effect(mounting('Board'))
 
@@ -301,6 +302,7 @@
                 data-card={card.id}
                 style:--project={project.color}
                 class="card {agent ? look(agent) : 'task'} {agent && look(agent) === 'working' ? `effect-${settings.tab_effect}` : ''}"
+                use:fx={agent && look(agent) === 'working' ? settings.tab_effect : ''}
                 class:finished={column === 'done'}
                 class:dragging={drag?.id === card.id}
                 class:picked={picked.includes(card.id)}

@@ -36,6 +36,7 @@
   import { corrected, promptFor } from './dictation'
   import { binding, combo } from './shortcuts'
   import type { Options } from './stream'
+  import { fx } from './fx'
 
   let {
     project,
@@ -494,7 +495,7 @@
             </div>
           {/if}
           <DictationSetup />
-          <div class="bar" class:preparing={running} class:listening={dictation.phase === 'rec'}>
+          <div class="bar" class:preparing={running} class:listening={dictation.phase === 'rec'} use:fx={running ? 'snake' : ''}>
             <div class="message">
               <Composer
                 id="first-message"
@@ -886,31 +887,8 @@
 
   .bar.preparing {
     position: relative;
-  }
-
-  .bar.preparing::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    padding: 1.5px;
-    border-radius: 6px;
-    pointer-events: none;
-    background: conic-gradient(
-      from var(--snake),
-      color-mix(in srgb, var(--background) 25%, transparent) 0deg 230deg,
-      var(--background) 300deg,
-      color-mix(in srgb, var(--background) 15%, white) 345deg,
-      color-mix(in srgb, var(--background) 25%, transparent) 360deg
-    );
-    -webkit-mask:
-      linear-gradient(black 0 0) content-box,
-      linear-gradient(black 0 0);
-    mask:
-      linear-gradient(black 0 0) content-box,
-      linear-gradient(black 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
-    animation: snake 2.4s linear infinite;
+    --tint: var(--background);
+    --fx-dim: 25%;
   }
 
   .haiku {

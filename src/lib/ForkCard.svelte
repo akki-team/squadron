@@ -6,6 +6,7 @@
   import { labelOf } from './layout-slots.svelte'
   import PermissionCard from './PermissionCard.svelte'
   import { subagentOf, type Agent, type Subagent } from './stream'
+  import { fx } from './fx'
 
   let { agent, sub }: { agent: Agent; sub: Subagent } = $props()
 
@@ -20,7 +21,7 @@
   const label = $derived(state === 'fin' || state === 'err' ? last : p?.message || t('conversation.forkWorking'))
 </script>
 
-<section class="fork {state}" aria-label={name}>
+<section class="fork {state}" aria-label={name} use:fx={state === 'run' || state === 'ask' ? 'snake' : ''}>
   <div class="head">
     <span class="who" aria-hidden="true">
       {#if state === 'fin'}
@@ -51,6 +52,8 @@
 <style>
   .fork {
     --tone: var(--background);
+    --tint: var(--tone);
+    --fx-dim: 25%;
     position: relative;
     display: flex;
     flex-direction: column;
@@ -62,27 +65,6 @@
     transition: background 0.35s;
   }
 
-  .fork::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    padding: 1.5px;
-    border-radius: 6px;
-    pointer-events: none;
-    background: conic-gradient(
-      from var(--snake),
-      color-mix(in srgb, var(--tone) 25%, transparent) 0deg 230deg,
-      var(--tone) 300deg,
-      color-mix(in srgb, var(--tone) 15%, white) 345deg,
-      color-mix(in srgb, var(--tone) 25%, transparent) 360deg
-    );
-    mask:
-      linear-gradient(black 0 0) content-box,
-      linear-gradient(black 0 0);
-    mask-composite: exclude;
-    animation: snake 2.4s linear infinite;
-  }
-
   .fork.ask {
     --tone: var(--accent);
     background: var(--wait-bg);
@@ -90,8 +72,8 @@
     animation: glow 2.4s ease-in-out infinite;
   }
 
-  .fork.ask::after {
-    animation-duration: 3.4s;
+  .fork.ask {
+    --fx-lap: 3.4s;
   }
 
   .fork.fin {
@@ -104,10 +86,6 @@
     box-shadow: inset 0 0 0 1px var(--err-border);
   }
 
-  .fork.fin::after,
-  .fork.err::after {
-    display: none;
-  }
 
   .head {
     display: flex;
