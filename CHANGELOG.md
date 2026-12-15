@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.94.0 · 2026-12-15
+
+### Troubleshooting
+- Settings › Troubleshooting shows the memory used by Squadron, its pages and each extension, with a button to restart an extension.
+
+### Extensions
+- Extensions can upload an image, a PDF or a multipart form, up to 200 MB.
+- On Linux, extension panels can read an image you paste with Ctrl+V.
+
+### Fixes
+- The Snake effect runs along the border at a steady speed instead of racing across the short sides of tabs and rows.
+
 ## 0.93.0 · 2026-12-15
 
 ### Interface
