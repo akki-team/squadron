@@ -206,6 +206,8 @@
     )
     return [plugin, EditorView.atomicRanges.of((view) => view.plugin(plugin)?.decorations ?? Decoration.none)]
   }
+
+  const dark = EditorView.theme({}, { dark: true })
 </script>
 
 <script lang="ts">
@@ -276,7 +278,7 @@
           EditorView.atomicRanges.of((view) => view.plugin(linkChips)?.decorations ?? Decoration.none),
           chipping.of(fileChips(files)),
           EditorView.lineWrapping,
-          EditorView.theme({}, { dark: true }),
+          dark,
           hinting.of(hint(placeholder)),
           EditorView.contentAttributes.of({ ...(id ? { id } : {}), ...(autofocus ? { autofocus: '' } : {}), 'aria-label': label, 'aria-multiline': 'true', spellcheck: 'true' }),
           EditorView.updateListener.of((update) => {
