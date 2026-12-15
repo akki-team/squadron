@@ -724,7 +724,7 @@ An extension that calls it needs Squadron 0.86 and declares `"squadron": ">=0.86
 
 An extension that calls it needs Squadron 0.94 and declares `"squadron": ">=0.94.0"`; an older Squadron does not load it.
 
-- **`host::upload(request, body) -> result<response, string>`**: sends `body`, a `list<u8>`, as the request body, for an image, a PDF or a `multipart/form-data` the extension builds itself, boundary in its `Content-Type`. Same rules as `fetch` (hosts of `permissions.network` and of the accounts, `{{…}}` in the headers, `[secret]` in the answer, pauses on 429), for at most 120 s and 200 MB sent, 8 MB answered. `{{…}}` stays as it is in `body`. A `request.body` is refused. Records of the WIT never get a field, because an extension built against the old record would no longer load: a binary body is a new function, not a `body-bytes` in `request`.
+- **`host::upload(request, body) -> result<response, string>`**: sends `body`, a `list<u8>`, as the request body, for an image, a PDF or a `multipart/form-data` the extension builds itself, boundary in its `Content-Type`. Same rules as `fetch` (hosts of `permissions.network` and of the accounts, `{{…}}` in the headers, `[secret]` in the answer, pauses on 429), for at most 120 s and 200 MB sent, 8 MB answered. `{{…}}` stays as it is in `body`. A `request.body` is refused.
 
 ### Pull requests that merge themselves (API 1.35)
 
