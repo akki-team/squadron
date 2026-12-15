@@ -278,6 +278,61 @@ impl Sampler {
     }
 }
 
+#[cfg(target_os = "linux")]
+pub fn own_memory() -> (Option<u64>, Option<u64>) {
+    let page = unsafe { libc::sysconf(libc::_SC_PAGESIZE) }.max(1) as u64;
+    let procs: HashMap<u32, Stat> = fs::read_dir("/proc")
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| {
+            let pid = e.file_name().to_str()?.parse::<u32>().ok()?;
+            Some((
+                pid,
+                stat_of(&fs::read_to_string(e.path().join("stat")).ok()?)?,
+            ))
+        })
+        .collect();
+    let me = std::process::id();
+    let mine = |mut pid: u32| {
+        for _ in 0..8 {
+            match procs.get(&pid).map(|p| p.1) {
+                Some(parent) if parent == me => return true,
+                Some(parent) => pid = parent,
+                None => return false,
+            }
+        }
+        false
+    };
+    let pages: Vec<u64> = procs
+        .iter()
+        .filter(|(pid, p)| p.0.to_lowercase().contains("webkit") && mine(**pid))
+        .map(|(_, p)| p.3 * page)
+        .collect();
+    (
+        procs.get(&me).map(|p| p.3 * page),
+        (!pages.is_empty()).then(|| pages.iter().sum()),
+    )
+}
+
+#[cfg(target_os = "macos")]
+pub fn own_memory() -> (Option<u64>, Option<u64>) {
+    use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
+    let me = Pid::from_u32(std::process::id());
+    let mut system = System::new();
+    system.refresh_processes_specifics(
+        ProcessesToUpdate::Some(&[me]),
+        true,
+        ProcessRefreshKind::nothing().with_memory(),
+    );
+    (system.process(me).map(|p| p.memory()), None)
+}
+
+#[cfg(windows)]
+pub fn own_memory() -> (Option<u64>, Option<u64>) {
+    (None, None)
+}
+
 #[cfg(target_os = "macos")]
 pub struct Sampler(Mutex<(sysinfo::System, Option<Instant>)>);
 
