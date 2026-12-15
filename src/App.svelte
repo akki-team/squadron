@@ -33,7 +33,7 @@ import './lib/extensionWindows.svelte'
   import { trackHistory } from './lib/history.svelte'
   import './lib/pilot.svelte'
   import Board from './lib/Board.svelte'
-  import { follow, mirror, type Actions } from './lib/board'
+  import { boardStatus, follow, mirror, type Actions } from './lib/board'
   import Overview from './lib/Overview.svelte'
   import GlobalPage from './lib/ExtensionGlobalPage.svelte'
   import ProjectsPanel from './lib/ProjectsPanel.svelte'
@@ -105,7 +105,10 @@ import './lib/extensionWindows.svelte'
 
   $effect(() => {
     for (const p of projects.list) {
-      const cards = p.cards.map((c) => follow(c, mirrored.find((a) => a.id === c.agent)))
+      const cards = p.cards.map((c) => {
+        const agent = c.agent ? find(c.agent) : undefined
+        return follow(c, agent && { status: boardStatus(agent) })
+      })
       if (!cards.some((c, i) => c !== p.cards[i])) continue
       const reviewed = cards.filter((c, i) => c.column === 'review' && p.cards[i].column !== 'review' && c.agent)
       setCards(p.path, $state.snapshot(cards))

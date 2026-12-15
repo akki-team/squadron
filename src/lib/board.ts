@@ -23,13 +23,15 @@ export const COLUMNS: [Column, Key][] = [
   ['done', 'board.columnDone'],
 ]
 
+export const boardStatus = (a: Agent): Mirror['status'] => (tucked(a) ? 'done' : a.status)
+
 export function mirror(a: Agent, detail: string): Mirror {
   const files = changedFiles(calls(a))
   return {
     id: a.id,
     project: a.project,
     name: a.name,
-    status: tucked(a) ? 'done' : a.status,
+    status: boardStatus(a),
     attention: a.attention,
     goal: a.goal,
     held: a.held && !tucked(a),
@@ -41,9 +43,9 @@ export function mirror(a: Agent, detail: string): Mirror {
   }
 }
 
-export const stage = (agent: Mirror): Column => (agent.status === 'done' ? 'review' : 'progress')
+export const stage = (agent: Pick<Mirror, 'status'>): Column => (agent.status === 'done' ? 'review' : 'progress')
 
-export function follow(card: Card, agent?: Mirror): Card {
+export function follow(card: Card, agent?: Pick<Mirror, 'status'>): Card {
   if (card.column === 'done' || !agent) return card
   const now = stage(agent)
   return card.auto === now ? card : { ...card, column: now, auto: now }
