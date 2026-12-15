@@ -514,6 +514,15 @@ if (location.search.includes('stress'))
     console.log('stress', Math.round(performance.now() - started), 'ms', agent.entries.length, 'entries')
   }, 300)
 
+const BENCH_PEOPLE = [
+  { id: 'sleprovost', login: 'sleprovost', name: 'Sébastien Leprovost', avatar: '' },
+  { id: 'adhermy', login: 'adhermy', name: 'Adrien Dhermy', avatar: 'https://avatars.githubusercontent.com/u/9919?s=64' },
+  { id: 'lmarino', login: 'lmarino', name: 'Loris Marino', avatar: '' },
+  { id: 'atessier', login: 'atessier', name: 'Amandine Tessier', avatar: '' },
+  { id: 'lmoreau', login: 'lmoreau', name: 'Lucas Moreau', avatar: '' },
+]
+const benchReviewers: Record<number, { id: string; name: string; avatar: string; verdict: string }[]> = {}
+
 const orbitPull = () => ({
               host: 'bitbucket',
               number: 2108,
@@ -1046,11 +1055,11 @@ mockIPC(
           host: 'bitbucket', number, title, description: `## Result\n\n${title}.\n\n- First change\n- Second change`, url: `https://bitbucket.org/orbit/orbit/pull-requests/${number}`, state: 'open', draft: false,
           approvals: 0, changes_requested: false, comments: 0, checks: null, branch, base: 'main', head: 'd'.repeat(40), author,
           updated: new Date(Date.now() - number * 3_600_000).toISOString(), author_avatar: '', reviewed: null, conflicts: false, mergeable: false, reviewed_head: null, reviewed_at: null, head_at: null,
-          reviewers: [
-            { name: 'Sébastien Leprovost', avatar: '', verdict: number % 2 ? 'approved' : 'waiting' },
-            { name: 'Adrien Dhermy', avatar: 'https://avatars.githubusercontent.com/u/9919?s=64', verdict: number === 2101 ? 'changes_requested' : 'waiting' },
-            { name: 'Loris Marino', avatar: '', verdict: 'waiting' },
-          ],
+          reviewers: (benchReviewers[number] ??= [
+            { id: 'sleprovost', name: 'Sébastien Leprovost', avatar: '', verdict: number % 2 ? 'approved' : 'waiting' },
+            { id: 'adhermy', name: 'Adrien Dhermy', avatar: 'https://avatars.githubusercontent.com/u/9919?s=64', verdict: number === 2101 ? 'changes_requested' : 'waiting' },
+            { id: 'lmarino', name: 'Loris Marino', avatar: '', verdict: 'waiting' },
+          ]),
           ...extra,
         })
         return {
@@ -1158,7 +1167,21 @@ mockIPC(
           { id: '3', author: 'Amandine T.', avatar: '', body: 'Looks good once the test covers a missing channel.', path: null, line: null, removed: false, reply_to: null, at: '2026-10-23T09:30:00Z' },
         ]
       case 'pull_me':
-        return { name: 'Quentin Briais', avatar: '' }
+        return { id: 'qbriais', login: 'qbriais', name: 'Quentin Briais', avatar: '' }
+      case 'pull_people': {
+        const query = String(a.query ?? '').toLowerCase()
+        return BENCH_PEOPLE.filter((p) => !query || p.name.toLowerCase().includes(query) || p.login.includes(query))
+      }
+      case 'pull_reviewers': {
+        const { number, add, remove } = args as { number: number; add: string[]; remove: string[] }
+        const list = (benchReviewers[number] ??= [])
+        for (const id of add) {
+          const person = BENCH_PEOPLE.find((p) => p.id === id)
+          if (person && !list.some((r) => r.id === id)) list.push({ id, name: person.name, avatar: person.avatar, verdict: 'waiting' })
+        }
+        benchReviewers[number] = list.filter((r) => !remove.includes(r.id))
+        return new Promise((resolve) => setTimeout(() => resolve({}), 600))
+      }
       case 'pull_reply':
       case 'pull_resolve':
         return

@@ -84,6 +84,21 @@ pub struct UpdateArgs {
 
 #[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
+pub struct PeopleArgs {
+    pub number: u64,
+    pub query: String,
+}
+
+#[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ReviewersArgs {
+    pub number: u64,
+    pub add: Vec<String>,
+    pub remove: Vec<String>,
+}
+
+#[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Pull {
     pub number: u64,
     pub title: String,
@@ -118,6 +133,7 @@ pub struct Pull {
 #[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Reviewer {
+    pub id: String,
     pub name: String,
     pub avatar: String,
     pub verdict: String,
@@ -177,6 +193,8 @@ pub struct Posted {
 #[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Person {
+    pub id: String,
+    pub login: String,
     pub name: String,
     pub avatar: String,
 }

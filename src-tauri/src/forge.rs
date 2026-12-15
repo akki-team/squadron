@@ -40,6 +40,7 @@ pub struct Pull {
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Reviewer {
+    pub id: String,
     pub name: String,
     pub avatar: String,
     pub verdict: String,
@@ -56,6 +57,8 @@ pub struct Lists {
 #[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Person {
+    pub id: String,
+    pub login: String,
     pub name: String,
     pub avatar: String,
 }
