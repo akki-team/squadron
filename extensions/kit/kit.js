@@ -2,6 +2,8 @@
   const listeners = []
   const watchers = []
   const speakers = []
+  const asks = new Map()
+  let asked = 0
   let values = null
   let lang = null
   const post = (data) => parent.postMessage(data, '*')
@@ -13,6 +15,11 @@
       if (values) watcher(values)
     },
     setOption: (id, value) => post({ squadron: 'option', id, value }),
+    clipboard: () =>
+      new Promise((done) => {
+        asks.set(++asked, done)
+        post({ squadron: 'clipboard', id: asked })
+      }),
     get lang() {
       return lang
     },
@@ -30,6 +37,10 @@
         lang = data.lang
         for (const speaker of speakers) speaker(lang)
       }
+    }
+    if (data.squadron === 'clipboard') {
+      asks.get(data.id)?.(data.image ?? null)
+      asks.delete(data.id)
     }
     if (data.squadron === 'extension') for (const listener of listeners) listener(data.message)
     if (data.squadron === 'options') {

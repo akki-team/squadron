@@ -8,6 +8,7 @@
   import type { Gesture, WindowState } from './lib/extensionWindows.svelte'
   import { t } from './lib/i18n/index.svelte'
   import Icon from './lib/Icon.svelte'
+  import { framePaste } from './lib/paste'
 
   const me = getCurrentWindow()
   const query = new URLSearchParams(location.search)
@@ -36,6 +37,7 @@
     if (!frame || e.source !== frame.contentWindow) return
     if (e.data?.squadron === 'extension') tell('message', { message: e.data.message ?? null })
     if (e.data?.squadron === 'open' && document.activeElement === frame) tell('open', { url: e.data.url })
+    if (e.data?.squadron === 'clipboard') framePaste(frame, e.data.id)
     if (e.data?.squadron === 'option') tell('option', { id: String(e.data.id), value: e.data.value ?? null })
   }
 

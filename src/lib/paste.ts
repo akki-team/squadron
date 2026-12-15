@@ -20,6 +20,12 @@ export function copiedLinks(uris: string) {
   return uris.split(/\r?\n/).some((line) => /^[a-z][\w+.-]*:/i.test(line) && !line.startsWith('file:'))
 }
 
+export function framePaste(frame: HTMLIFrameElement | undefined, id: unknown) {
+  const reply = (image: unknown) => frame?.contentWindow?.postMessage({ squadron: 'clipboard', id, image }, '*')
+  if (!frame || !document.hasFocus() || document.activeElement !== frame) return reply(null)
+  invoke('paste_image').then(reply, () => reply(null))
+}
+
 type Field = { content: () => string; selection: () => { from: number; to: number }; insert: (text: string) => void }
 
 export function imagePaste(attach: (paths: string[]) => void, fail: (error: string) => void) {
