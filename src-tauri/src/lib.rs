@@ -3577,6 +3577,11 @@ fn restore_place(app: &tauri::App, config: &std::path::Path) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    // SAFETY: runs first, before Squadron starts any thread.
+    unsafe {
+        libc::mallopt(libc::M_ARENA_MAX, 2);
+    }
     for leaked in ["GIO_LAUNCHED_DESKTOP_FILE", "GIO_LAUNCHED_DESKTOP_FILE_PID"] {
         // SAFETY: runs first, before Squadron starts any thread.
         unsafe { std::env::remove_var(leaked) };
@@ -3902,6 +3907,12 @@ pub fn run() {
             }
         })
         .setup(|app| {
+            #[cfg(all(target_os = "linux", target_env = "gnu"))]
+            std::thread::spawn(|| loop {
+                std::thread::sleep(std::time::Duration::from_secs(300));
+                // SAFETY: malloc_trim only hands free pages back to the system.
+                unsafe { libc::malloc_trim(0) };
+            });
             #[cfg(all(debug_assertions, target_os = "linux"))]
             if let Some(dir) = std::env::var_os("SQUADRON_DEBUG_DIR") {
                 debug::watch(app.handle().clone(), dir.into());
