@@ -1,5 +1,12 @@
 # Nouveautés
 
+## 0.92.2 · 2026-12-15
+
+### Correctifs
+- Le texte de la conversation ne reste plus flou après un défilement : il se recale sur un pixel entier dès que le défilement s’arrête.
+- Afficher un fichier dans son dossier et ouvrir le dossier d’un projet, d’un artifact, une pièce jointe ou un fichier dans l’éditeur ne figent plus la fenêtre.
+- Squadron démarre un peu plus vite : le code du terminal ne se charge qu’à l’ouverture d’un terminal ou d’une carte de commande shell.
+
 ## 0.92.1 · 2026-12-14
 
 ### Correctifs
