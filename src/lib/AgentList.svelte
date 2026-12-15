@@ -24,6 +24,7 @@
   import { activity, blank, created, tucked, type Agent } from './stream'
   import { asking, count, tally } from './subagents'
   import { list as join, t, type Key } from './i18n/index.svelte'
+  import { fx } from './fx'
 
   let {
     project,
@@ -560,6 +561,7 @@
         {#each group as agent (agent.id)}
           <button
             class="agent review {look(agent)} {look(agent) === 'working' ? `live-${settings.agent_effect}` : ''}"
+            use:fx={look(agent) === 'working' ? settings.agent_effect : ''}
             class:picked={chosen.includes(agent.id)}
             class:fresh={agent.status === 'done' && agent.unread}
             data-item={agent.id}
@@ -584,12 +586,13 @@
       {#each shown as agent, i (agent.id)}
         {#if pinned && i === pinned}<span class="divider" aria-hidden="true"></span>{/if}
         {#if editing === agent.id}
-          <div class="agent {look(agent)} {look(agent) === 'working' ? `live-${settings.agent_effect}` : ''}" data-item={agent.id} data-keep={sort.by !== 'none' && !agent.pinned ? '' : undefined} aria-current={agent.id === current?.id ? 'true' : undefined}>
+          <div class="agent {look(agent)} {look(agent) === 'working' ? `live-${settings.agent_effect}` : ''}" use:fx={look(agent) === 'working' ? settings.agent_effect : ''} data-item={agent.id} data-keep={sort.by !== 'none' && !agent.pinned ? '' : undefined} aria-current={agent.id === current?.id ? 'true' : undefined}>
             {@render card(agent)}
           </div>
         {:else}
           <button
             class="agent {look(agent)} {look(agent) === 'working' ? `live-${settings.agent_effect}` : ''}"
+            use:fx={look(agent) === 'working' ? settings.agent_effect : ''}
             class:picked={chosen.includes(agent.id)}
             class:fresh={agent.status === 'done' && agent.unread}
             data-item={agent.id}

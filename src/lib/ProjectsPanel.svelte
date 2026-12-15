@@ -14,6 +14,7 @@
   import { tucked } from './stream'
   import { errorText, t } from './i18n/index.svelte'
   import Icon from './Icon.svelte'
+  import { fx } from './fx'
 
   type GroupRow = Extract<Row, { kind: 'group' }>
 
@@ -432,6 +433,7 @@
     {@const current = !projects.overview && !projects.usage && row.project.path === projects.current}
     <button
       class="row p {glow(row.project.path)}"
+      use:fx={stat(row.project.path).working ? settings.projects_effect : ''}
       class:on={current && !searching}
       class:selected={selected.includes(row.project.path)}
       class:cursor={at === cursor}

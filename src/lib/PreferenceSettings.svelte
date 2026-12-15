@@ -7,10 +7,13 @@
   import StatusIcon from './StatusIcon.svelte'
   import { ago } from './format'
   import type { Chip } from './newAgentDraft'
+  import { fx } from './fx'
 
   const EFFECTS: [TabEffect, Key, Key, number][] = [
     ['snake', 'settings.effectSnake', 'settings.effectSnakeHint', 2.4],
     ['pulse', 'settings.effectPulse', 'settings.effectPulseHint', 2],
+    ['comet', 'settings.effectComet', 'settings.effectCometHint', 2.4],
+    ['breathe', 'settings.effectBreathe', 'settings.effectBreatheHint', 2.4],
   ]
   const RINGS: [TabRing, Key, Key][] = [
     ['off', 'settings.ringOff', 'settings.ringOffHint'],
@@ -27,11 +30,15 @@
     ['snake', 'settings.effectSnake', 'settings.projectsSnakeHint', 2.4],
     ['bar', 'settings.effectBar', 'settings.projectsBarHint', 1.6],
     ['pulse', 'settings.effectPulse', 'settings.projectsPulseHint', 2],
+    ['comet', 'settings.effectComet', 'settings.projectsCometHint', 2.4],
+    ['breathe', 'settings.effectBreathe', 'settings.projectsBreatheHint', 2.4],
   ]
   const AGENT_EFFECTS: [AgentEffect, Key, Key, number][] = [
     ['snake', 'settings.effectSnake', 'settings.agentSnakeHint', 2.4],
     ['sweep', 'settings.effectSweep', 'settings.agentSweepHint', 1.8],
     ['ping', 'settings.effectPing', 'settings.agentPingHint', 1.8],
+    ['comet', 'settings.effectComet', 'settings.agentCometHint', 2.4],
+    ['breathe', 'settings.effectBreathe', 'settings.agentBreatheHint', 2.4],
     ['off', 'settings.effectNone', 'settings.agentNoneHint', 0],
   ]
   const MOTIONS: [ChipsMotion, Key, Key][] = [
@@ -90,6 +97,8 @@
   const order = $derived(ORDERS.find(([id]) => id === settings.tab_order))
   const projects = $derived(PROJECT_EFFECTS.find(([id]) => id === settings.projects_effect))
   const steps = $derived(STEPS.find(([id]) => id === settings.steps))
+  const sorted = <T extends [string, Key, Key, number]>(list: T[]) =>
+    [...list].sort((a, b) => Number(a[0] === 'off') - Number(b[0] === 'off') || t(a[1]).localeCompare(t(b[1])))
   const agentEffect = $derived(AGENT_EFFECTS.find(([id]) => id === settings.agent_effect))
   const motion = $derived(MOTIONS.find(([id]) => id === settings.chips_motion))
   const sampleAgo = $derived(settings.ago_style && ago(Date.now() - 50 * 86_400_000, Date.now()))
@@ -114,15 +123,13 @@
     <span class="label"><strong>{t('settings.overviewTab')}</strong><small>{t(settings.overview_tab ? 'settings.overviewTabHint' : 'settings.overviewTabHidden')}</small></span>
     <input class="switch" type="checkbox" role="switch" checked={settings.overview_tab} onchange={(e) => change({ overview_tab: e.currentTarget.checked })} />
   </label>
-  <div class="option">
+  <label class="option">
     <span class="label"><strong>{t('settings.workingTabEffect')}</strong><small>{effect && t(effect[2], { seconds: effect[3] })}</small></span>
-    <span class="sample effect-{settings.tab_effect}"><span class="dot" aria-hidden="true"></span>Orbit</span>
-    <div class="segments" role="group" aria-label={t('settings.workingTabEffect')}>
-      {#each EFFECTS as [id, title] (id)}
-        <button aria-pressed={settings.tab_effect === id} onclick={() => change({ tab_effect: id })}>{t(title)}</button>
-      {/each}
-    </div>
-  </div>
+    <span class="sample effect-{settings.tab_effect}" use:fx={settings.tab_effect}><span class="dot" aria-hidden="true"></span>Orbit</span>
+    <select class="field" value={settings.tab_effect} onchange={(e) => change({ tab_effect: e.currentTarget.value as TabEffect })}>
+      {#each sorted(EFFECTS) as [id, title] (id)}<option value={id}>{t(title)}</option>{/each}
+    </select>
+  </label>
   <div class="option">
     <span class="label"><strong>{t('settings.waitingTab')}</strong><small>{ring && t(ring[2], { seconds: 2.4 })}</small></span>
     <span class="sample" class:ring={settings.tab_ring !== 'off'}><span class="dot" aria-hidden="true"></span>Orbit<span class="badge">1</span></span>
@@ -148,28 +155,24 @@
 
 <h3>{t('settings.projectsPanel')}</h3>
 <div class="options">
-  <div class="option">
+  <label class="option">
     <span class="label"><strong>{t('settings.projectsEffect')}</strong><small>{projects && t(projects[2], { seconds: projects[3] })}</small></span>
-    <span class="sample card stripe effect-{settings.projects_effect}">Orbit</span>
-    <div class="segments" role="group" aria-label={t('settings.projectsEffect')}>
-      {#each PROJECT_EFFECTS as [id, title] (id)}
-        <button aria-pressed={settings.projects_effect === id} onclick={() => change({ projects_effect: id })}>{t(title)}</button>
-      {/each}
-    </div>
-  </div>
+    <span class="sample card stripe effect-{settings.projects_effect}" use:fx={settings.projects_effect}>Orbit</span>
+    <select class="field" value={settings.projects_effect} onchange={(e) => change({ projects_effect: e.currentTarget.value as ProjectsEffect })}>
+      {#each sorted(PROJECT_EFFECTS) as [id, title] (id)}<option value={id}>{t(title)}</option>{/each}
+    </select>
+  </label>
 </div>
 
 <h3>{t('settings.agentList')}</h3>
 <div class="options">
-  <div class="option">
+  <label class="option">
     <span class="label"><strong>{t('settings.agentEffect')}</strong><small>{agentEffect && t(agentEffect[2], { seconds: agentEffect[3] })}</small></span>
-    <span class="sample card working live-{settings.agent_effect}"><span class="tile"><StatusIcon status="working" /></span>Orbit</span>
-    <div class="segments" role="group" aria-label={t('settings.agentEffect')}>
-      {#each AGENT_EFFECTS as [id, title] (id)}
-        <button aria-pressed={settings.agent_effect === id} onclick={() => change({ agent_effect: id })}>{t(title)}</button>
-      {/each}
-    </div>
-  </div>
+    <span class="sample card working live-{settings.agent_effect}" use:fx={settings.agent_effect}><span class="tile"><StatusIcon status="working" /></span>Orbit</span>
+    <select class="field" value={settings.agent_effect} onchange={(e) => change({ agent_effect: e.currentTarget.value as AgentEffect })}>
+      {#each sorted(AGENT_EFFECTS) as [id, title] (id)}<option value={id}>{t(title)}</option>{/each}
+    </select>
+  </label>
   <div class="option">
     <span class="label"><strong>{t('settings.chipsMotion')}</strong><small>{motion && t(motion[2])}</small></span>
     <span class="sample card chips"><AgentChips chips={SAMPLE} turns onmore={() => {}} /></span>

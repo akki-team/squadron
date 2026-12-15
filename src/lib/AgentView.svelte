@@ -67,6 +67,7 @@
   import { find as findCommand, options, parse, type Command } from './commands'
   import { calls, known, prompt, relative, workdir, type Agent, type Comment, type Options, type Subagent, type Task, type ToolCall } from './stream'
   import { mounting } from './slowness'
+  import { fx } from './fx'
 
   $effect(mounting('AgentView'))
 
@@ -1113,6 +1114,7 @@
               <span class="anchor" data-remote-menu data-item={id}>
                 <button
                   class="chip {agent.remote ? `on effect-${settings.tab_effect}` : ''}"
+                  use:fx={agent.remote ? settings.tab_effect : ''}
                   aria-haspopup={agent.remote ? 'menu' : undefined}
                   aria-expanded={agent.remote ? remoteOpen : undefined}
                   title={agent.remote ? t('agent.remoteOnTitle') : t('agent.turnOnRemote')}
@@ -1254,6 +1256,7 @@
             {:else}
               <button
                 class="chip subagents {running > 0 ? `effect-${settings.tab_effect}` : ''}"
+                use:fx={running > 0 ? settings.tab_effect : ''}
                 aria-pressed={panel === 'subagents'}
                 title={t(
                   running

@@ -717,16 +717,19 @@ impl Settings {
 
     fn save(&self, mut config: Config) -> Result<(), String> {
         config.defaults.check_defaults()?;
-        if !["pulse", "snake"].contains(&config.tab_effect.as_str()) {
+        if !["pulse", "snake", "comet", "breathe"].contains(&config.tab_effect.as_str()) {
             return Err(format!("Unknown tab effect: {}", config.tab_effect));
         }
-        if !["snake", "bar", "pulse"].contains(&config.projects_effect.as_str()) {
+        if !["snake", "bar", "pulse", "comet", "breathe"].contains(&config.projects_effect.as_str())
+        {
             return Err(format!(
                 "Unknown projects effect: {}",
                 config.projects_effect
             ));
         }
-        if !["snake", "sweep", "ping", "off"].contains(&config.agent_effect.as_str()) {
+        if !["snake", "sweep", "ping", "comet", "breathe", "off"]
+            .contains(&config.agent_effect.as_str())
+        {
             return Err(format!("Unknown agent effect: {}", config.agent_effect));
         }
         if !["off", "fade", "down", "up"].contains(&config.chips_motion.as_str()) {

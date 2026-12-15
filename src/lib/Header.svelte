@@ -24,6 +24,7 @@
   import { t } from './i18n/index.svelte'
   import Icon from './Icon.svelte'
   import Trans from './Trans.svelte'
+  import { fx } from './fx'
 
   let { onadd }: { onadd: () => void } = $props()
 
@@ -312,7 +313,7 @@
     {#if noisy.length}
       <span class="section">{t('shell.groupNeedsYou')}</span>
       {#each noisy as project (project.path)}
-        <button role="menuitem" class={glow(working(project.path))} style:--project={project.color} aria-current={project.path === projects.current ? 'page' : undefined} onclick={() => choose(project.path)}>
+        <button role="menuitem" class={glow(working(project.path))} use:fx={working(project.path) ? settings.tab_effect : ''} style:--project={project.color} aria-current={project.path === projects.current ? 'page' : undefined} onclick={() => choose(project.path)}>
           <ProjectMark {project} size={16}><span class="dot" aria-hidden="true"></span></ProjectMark><span class="grow">{project.name}</span>
           <span class="count">{chain(projects.groups, project.group).at(-1)?.name}</span>
           {@render light(project)}
@@ -352,6 +353,7 @@
   <button
     role="menuitem"
     class={glow(working(project.path))}
+    use:fx={working(project.path) ? settings.tab_effect : ''}
     class:calm={!tabs.includes(project) && !waiting(project.path) && !failed(project.path) && !unread(project.path)}
     style:--project={project.color}
     style:padding-left="{10 + depth * 16}px"
@@ -439,6 +441,7 @@
           {@const project = item.project}
         <button
           class="tab {glow(working(project.path))}"
+          use:fx={working(project.path) ? settings.tab_effect : ''}
           aria-current={!projects.overview && !projects.usage && project.path === projects.current ? 'page' : undefined}
           class:ring={settings.tab_ring !== 'off' && waiting(project.path) > 0}
           style:--project={project.color}
@@ -465,6 +468,7 @@
           {@const rep = item.projects.find((p) => p.path === projects.current) ?? item.projects[0]}
           <div
             class="tab grp {glow(item.projects.some((p) => working(p.path)))}"
+            use:fx={item.projects.some((p) => working(p.path)) ? settings.tab_effect : ''}
             class:compact={fit.compact && !isActive(item)}
             class:ring={settings.tab_ring !== 'off' && members(g.id).some((p) => waiting(p.path))}
             aria-current={isActive(item) ? 'page' : undefined}
@@ -496,6 +500,7 @@
       <div class="anchor" data-menu>
         <button
           class="tab more {glow(hidden.some((p) => working(p.path)))}"
+          use:fx={hidden.some((p) => working(p.path)) ? settings.tab_effect : ''}
           class:ring={settings.tab_ring !== 'off' && hidden.some((p) => waiting(p.path))}
           aria-haspopup="menu"
           aria-expanded={moreOpen}
@@ -517,7 +522,7 @@
             </label>
             {#each found as project (project.path)}
               <span class="entry">
-                <button role="menuitem" class={glow(working(project.path))} style:--project={project.color} onclick={() => choose(project.path)}>
+                <button role="menuitem" class={glow(working(project.path))} use:fx={working(project.path) ? settings.tab_effect : ''} style:--project={project.color} onclick={() => choose(project.path)}>
                   <ProjectMark {project} size={16}><span class="dot" aria-hidden="true"></span></ProjectMark><span class="grow">{project.name}</span>
                   {@render light(project)}
                 </button>
