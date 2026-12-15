@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.92.2 · 2026-12-15
+
+### Fixes
+- Conversation text no longer stays blurry after you scroll: it lands on a whole pixel once scrolling stops.
+- Showing a file in its folder and opening a project folder, an artifact folder, an attachment or a file in the editor no longer freeze the window.
+- Squadron starts a little faster: the terminal code loads only when a terminal or a shell command card opens.
+
 ## 0.92.1 · 2026-12-14
 
 ### Fixes
