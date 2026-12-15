@@ -381,11 +381,20 @@ struct Loaded {
     allowed: Vec<String>,
     inbox: Inbox,
     queued: Queued,
+    used: Arc<AtomicUsize>,
 }
 
 type Inbox = Arc<Mutex<Vec<Admitted>>>;
 
 type Queued = Arc<(AtomicUsize, AtomicUsize)>;
+
+type Started = (
+    mpsc::Sender<Job>,
+    Inbox,
+    Queued,
+    Arc<Pool>,
+    Arc<AtomicUsize>,
+);
 
 fn page(name: &str) -> bool {
     matches!(name, "panel.message" | "settings.message")
@@ -397,7 +406,7 @@ struct Host {
     id: String,
     wasi: WasiCtx,
     table: ResourceTable,
-    limits: StoreLimits,
+    limits: Limits,
     file: PathBuf,
     data: PathBuf,
     root: PathBuf,
@@ -412,6 +421,66 @@ struct Host {
     kept: Arc<Mutex<Kept>>,
     deadline: Instant,
     files: Option<Vec<ToolFile>>,
+}
+
+struct Limits {
+    inner: StoreLimits,
+    used: Arc<AtomicUsize>,
+    mine: usize,
+}
+
+impl Limits {
+    fn new(inner: StoreLimits, used: Arc<AtomicUsize>) -> Self {
+        Self {
+            inner,
+            used,
+            mine: 0,
+        }
+    }
+}
+
+impl wasmtime::ResourceLimiter for Limits {
+    fn memory_growing(
+        &mut self,
+        current: usize,
+        desired: usize,
+        maximum: Option<usize>,
+    ) -> wasmtime::Result<bool> {
+        let allowed = self.inner.memory_growing(current, desired, maximum)?;
+        if allowed {
+            let grown = desired.saturating_sub(current);
+            self.mine += grown;
+            self.used.fetch_add(grown, Ordering::Relaxed);
+        }
+        Ok(allowed)
+    }
+
+    fn table_growing(
+        &mut self,
+        current: usize,
+        desired: usize,
+        maximum: Option<usize>,
+    ) -> wasmtime::Result<bool> {
+        self.inner.table_growing(current, desired, maximum)
+    }
+
+    fn instances(&self) -> usize {
+        self.inner.instances()
+    }
+
+    fn tables(&self) -> usize {
+        self.inner.tables()
+    }
+
+    fn memories(&self) -> usize {
+        self.inner.memories()
+    }
+}
+
+impl Drop for Limits {
+    fn drop(&mut self) {
+        self.used.fetch_sub(self.mine, Ordering::Relaxed);
+    }
 }
 
 #[derive(Debug)]
@@ -2023,6 +2092,7 @@ struct Maker {
     hooks: Hooks,
     kept: Arc<Mutex<Kept>>,
     state: State,
+    used: Arc<AtomicUsize>,
 }
 
 impl Maker {
@@ -2031,7 +2101,10 @@ impl Maker {
             id: self.id.clone(),
             wasi: WasiCtx::builder().build(),
             table: ResourceTable::new(),
-            limits: StoreLimitsBuilder::new().memory_size(MEMORY).build(),
+            limits: Limits::new(
+                StoreLimitsBuilder::new().memory_size(MEMORY).build(),
+                self.used.clone(),
+            ),
             state: self.state.clone(),
             file: self.file.clone(),
             data: self.data.clone(),
@@ -2310,6 +2383,21 @@ impl Runtime {
         self.states.with_file_name("extensions-data").join(id)
     }
 
+    pub fn memory(&self) -> Vec<(String, usize)> {
+        let loaded = self.loaded.lock().unwrap();
+        loaded
+            .iter()
+            .map(|(id, l)| (id.clone(), l.used.load(Ordering::Relaxed)))
+            .collect()
+    }
+
+    pub fn restart(&self, id: &str) -> Result<(), String> {
+        let gone = self.loaded.lock().unwrap().remove(id);
+        self.pools.lock().unwrap().remove(id);
+        gone.map(|_| ())
+            .ok_or_else(|| "This extension is not running.".into())
+    }
+
     pub fn save_as(&self, id: &str, file: &str, to: Option<&Path>) -> Result<(), String> {
         if !crate::extensions::valid_id(id)
             || file.is_empty()
@@ -2371,7 +2459,7 @@ impl Runtime {
                 continue;
             }
             match self.start(&spec, &path) {
-                Ok((tx, inbox, queued, pool)) => {
+                Ok((tx, inbox, queued, pool, used)) => {
                     pools.insert(spec.id.clone(), pool);
                     let allowed = spec.allowed;
                     loaded.insert(
@@ -2383,6 +2471,7 @@ impl Runtime {
                             allowed,
                             inbox,
                             queued,
+                            used,
                         },
                     );
                 }
@@ -2396,11 +2485,7 @@ impl Runtime {
         errors
     }
 
-    fn start(
-        &self,
-        spec: &Spec,
-        path: &Path,
-    ) -> Result<(mpsc::Sender<Job>, Inbox, Queued, Arc<Pool>), String> {
+    fn start(&self, spec: &Spec, path: &Path) -> Result<Started, String> {
         let component = Component::from_file(&self.engine, path).map_err(|e| format!("{e:#}"))?;
         let file = self.states.join(format!("{}.json", spec.id));
         let state = std::fs::read(&file)
@@ -2419,7 +2504,9 @@ impl Runtime {
             hooks: self.hooks.clone(),
             kept: Arc::default(),
             state: Arc::new(Mutex::new(state)),
+            used: Arc::default(),
         };
+        let used = maker.used.clone();
         let (mut allowed, mut panels) = (spec.allowed.clone(), spec.panels.clone());
         let pool = Arc::new(Pool::new(maker.clone(), allowed.clone(), panels.clone()));
         let provides = spec.forge.is_some();
@@ -2571,7 +2658,7 @@ impl Runtime {
         ready_rx
             .recv()
             .map_err(|_| "The extension did not start.".to_string())??;
-        Ok((tx, inbox, queued, pool))
+        Ok((tx, inbox, queued, pool, used))
     }
 
     fn page_event(&self, id: &str, data: &str) -> bool {
@@ -2783,6 +2870,24 @@ fn pump(fed: &mpsc::Receiver<Admitted>, running: &Running, every: Duration) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn counts_the_memory_its_instances_hold_until_they_go() {
+        use wasmtime::ResourceLimiter;
+        let used = Arc::new(AtomicUsize::new(0));
+        let limit = || StoreLimitsBuilder::new().memory_size(MEMORY).build();
+        let mut one = Limits::new(limit(), used.clone());
+        let mut two = Limits::new(limit(), used.clone());
+        assert!(one.memory_growing(0, 1 << 20, None).unwrap());
+        assert!(one.memory_growing(1 << 20, 3 << 20, None).unwrap());
+        assert!(two.memory_growing(0, 2 << 20, None).unwrap());
+        assert!(!two.memory_growing(2 << 20, MEMORY + 1, None).unwrap());
+        assert_eq!(used.load(Ordering::Relaxed), 5 << 20);
+        drop(one);
+        assert_eq!(used.load(Ordering::Relaxed), 2 << 20);
+        drop(two);
+        assert_eq!(used.load(Ordering::Relaxed), 0);
+    }
 
     #[test]
     fn names_the_platform_as_os_and_short_arch() {
@@ -3003,7 +3108,7 @@ mod tests {
             id: "jira".into(),
             wasi: WasiCtx::builder().build(),
             table: ResourceTable::new(),
-            limits: StoreLimitsBuilder::new().build(),
+            limits: Limits::new(StoreLimitsBuilder::new().build(), Arc::default()),
             file: std::env::temp_dir().join(format!("squadron-wasm-{}.json", uuid::Uuid::new_v4())),
             data: std::env::temp_dir().join(format!("squadron-data-{}", uuid::Uuid::new_v4())),
             root: std::env::temp_dir().join(format!("squadron-root-{}", uuid::Uuid::new_v4())),
@@ -3508,6 +3613,7 @@ mod tests {
                     allowed: vec![allowed.into()],
                     inbox,
                     queued: Queued::default(),
+                    used: Arc::default(),
                 },
             );
         }
@@ -3571,6 +3677,7 @@ mod tests {
                     allowed,
                     inbox: Inbox::default(),
                     queued: Queued::default(),
+                    used: Arc::default(),
                 },
             );
         }

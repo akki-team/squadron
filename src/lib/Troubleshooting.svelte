@@ -8,8 +8,9 @@
   import HostLogo from './HostLogo.svelte'
   import Icon from './Icon.svelte'
   import InstallDialog from './InstallDialog.svelte'
-  import { catalog, checks, extensions, loadCatalog } from './extensions.svelte'
-  import { named } from './extension-pages.svelte'
+  import { catalog, checks, extensions, loadCatalog, restartExtension } from './extensions.svelte'
+  import { brand, named } from './extension-pages.svelte'
+  import ExtensionLogo from './ExtensionLogo.svelte'
   import { projects } from './projects.svelte'
   import { settings } from './settings.svelte'
   import { t } from './i18n/index.svelte'
@@ -31,7 +32,27 @@
     homeDir().then((h) => (home = h)).catch(() => {})
     invoke<boolean>('can_report').then((v) => (ready = v)).catch(() => {})
     if (!catalog.entries) void loadCatalog()
+    readMemory()
+    const timer = setInterval(readMemory, 5000)
+    return () => clearInterval(timer)
   })
+
+  const MAX = 64 * 1024 * 1024
+  let memory = $state<{ app: number | null; pages: number | null; extensions: [string, number][] } | null>(null)
+  let restarting = $state('')
+  const readMemory = () =>
+    invoke<typeof memory>('memory_usage')
+      .then((m) => (memory = m))
+      .catch(() => {})
+  const size = (bytes: number | null | undefined) =>
+    bytes == null ? '—' : bytes >= 1024 ** 3 ? t('shell.gigabytesOne', { value: (bytes / 1024 ** 3).toFixed(1) }) : t('shell.megabytes', { value: Math.round(bytes / 1024 ** 2) })
+  const heaviest = $derived([...(memory?.extensions ?? [])].sort((a, b) => b[1] - a[1]))
+  async function restart(id: string) {
+    restarting = id
+    await restartExtension(id).catch(() => {})
+    restarting = ''
+    readMemory()
+  }
 
   const errors = $derived(errorsOf(log))
   const recent = $derived(errors.slice(-3))
@@ -133,6 +154,30 @@
     {t('trouble.copyHint')}
     <button class="btn btn-ghost" onclick={copy}><Icon name="copy" />{copied ? t('trouble.copied') : t('trouble.copy')}</button>
   </div>
+</div>
+
+<h3>{t('trouble.memory')}</h3>
+<div class="options">
+  <div class="sys three">
+    <div><small>Squadron</small><span>{size(memory?.app)}</span></div>
+    <div><small>{t('trouble.memoryPages')}</small><span>{size(memory?.pages)}</span></div>
+    <div><small>{t('trouble.memoryExtensions')}</small><span>{memory ? size(heaviest.reduce((sum, [, bytes]) => sum + bytes, 0)) : '—'}</span></div>
+  </div>
+  {#if heaviest.length}
+    <div class="mem">
+      {#each heaviest as [id, bytes] (id)}
+        {@const who = brand(id)}
+        <div class="mrow">
+          <ExtensionLogo {id} name={who.name} logo={who.logo} size={20} />
+          <span class="mname">{who.name}</span>
+          <span class="meter" class:full={bytes >= MAX * 0.875}><i style:width="{Math.min(100, (bytes / MAX) * 100)}%"></i></span>
+          <span class="msize"><b>{size(bytes)}</b> / {size(MAX)}</span>
+          <button class="btn btn-ghost" title={t('trouble.restartTitle')} disabled={restarting === id} onclick={() => restart(id)}><Icon name="retry" />{t('trouble.restart')}</button>
+        </div>
+      {/each}
+    </div>
+  {/if}
+  <div class="sysbar">{heaviest.length ? t('trouble.memoryNote') : t('trouble.memoryNone')}</div>
 </div>
 
 <h3>{t('trouble.report')}</h3>
@@ -337,6 +382,75 @@
   .sys span {
     font: 12.5px var(--mono);
     color: var(--text-3);
+  }
+
+  .sys.three {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .mem {
+    border-top: 1px solid var(--border);
+  }
+
+  .mrow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    padding: 6px 14px;
+  }
+
+  .mrow + .mrow {
+    border-top: 1px solid var(--border);
+  }
+
+  .mname {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .meter {
+    flex: none;
+    width: 140px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--surface-3);
+    overflow: hidden;
+  }
+
+  .meter i {
+    display: block;
+    height: 100%;
+    border-radius: 2px;
+    background: var(--ok);
+    transition: width 0.4s;
+  }
+
+  .meter.full i {
+    background: var(--err);
+  }
+
+  .msize {
+    flex: none;
+    min-width: 96px;
+    text-align: right;
+    font: 12px var(--mono);
+    color: var(--text-3);
+  }
+
+  .msize b {
+    font-weight: 600;
+    color: var(--text-2);
+  }
+
+  .mrow .btn {
+    height: 30px;
+    padding: 0 12px;
   }
 
   .sysbar {

@@ -405,6 +405,11 @@ const syncSkills = (list: Extension[]) =>
     for (const error of errors) console.warn(error)
   })
 
+export async function restartExtension(id: string) {
+  await invoke('extensions_wasm_restart', { id })
+  await syncWasm(extensions.list)
+}
+
 const syncWasm = (list: Extension[]) =>
   invoke<Record<string, string>>('extensions_wasm_sync', {
     list: active(list)

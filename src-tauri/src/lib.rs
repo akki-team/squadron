@@ -2433,6 +2433,31 @@ async fn extensions_wasm_sync(
         .map_err(|e| e.to_string())
 }
 
+#[tauri::command(async)]
+fn extensions_wasm_restart(runtime: State<wasm::Runtime>, id: String) -> Result<(), String> {
+    runtime.restart(&id)
+}
+
+#[derive(Serialize)]
+struct MemoryUsage {
+    app: Option<u64>,
+    pages: Option<u64>,
+    extensions: Vec<(String, usize)>,
+}
+
+#[tauri::command]
+async fn memory_usage(app: AppHandle) -> Result<MemoryUsage, String> {
+    let extensions = app.state::<wasm::Runtime>().memory();
+    let (app, pages) = tauri::async_runtime::spawn_blocking(system::own_memory)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(MemoryUsage {
+        app,
+        pages,
+        extensions,
+    })
+}
+
 #[tauri::command]
 fn extensions_wasm_event(
     runtime: State<wasm::Runtime>,
@@ -3838,6 +3863,8 @@ pub fn run() {
             extensions_account_remove,
             extensions_field_link,
             extensions_wasm_sync,
+            extensions_wasm_restart,
+            memory_usage,
             extensions_wasm_event,
             extensions_save_as,
             extensions_wasm_feed,
