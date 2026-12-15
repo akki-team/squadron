@@ -3081,6 +3081,71 @@ async fn paste_clipboard(app: AppHandle, window: tauri::Window) -> Result<Vec<Pa
     }
 }
 
+#[cfg(target_os = "linux")]
+static PASTED: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+
+fn fresh_paste(stamp: &mut Option<std::time::Instant>, now: std::time::Instant) -> bool {
+    stamp
+        .take()
+        .is_some_and(|at| now.saturating_duration_since(at) < std::time::Duration::from_secs(2))
+}
+
+#[cfg(target_os = "linux")]
+fn watch_paste_keys() {
+    use gtk::gdk::{EventType, ModifierType, keys::Key};
+    gtk::gdk::Event::set_handler(Some(|event: &mut gtk::gdk::Event| {
+        if event.event_type() == EventType::KeyPress
+            && event
+                .state()
+                .is_some_and(|s| s.contains(ModifierType::CONTROL_MASK))
+            && event
+                .keyval()
+                .and_then(|k| Key::from(k).to_lower().to_unicode())
+                == Some('v')
+        {
+            *PASTED.lock().unwrap_or_else(|e| e.into_inner()) = Some(std::time::Instant::now());
+        }
+        gtk::main_do_event(event);
+    }));
+}
+
+#[derive(serde::Serialize)]
+struct PastedImage {
+    mime: &'static str,
+    data: String,
+}
+
+#[tauri::command]
+async fn paste_image(window: tauri::Window) -> Result<Option<PastedImage>, String> {
+    #[cfg(target_os = "linux")]
+    {
+        use base64::Engine;
+        let now = std::time::Instant::now();
+        if !fresh_paste(&mut PASTED.lock().unwrap_or_else(|e| e.into_inner()), now) {
+            return Ok(None);
+        }
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        window
+            .run_on_main_thread(move || {
+                gtk::Clipboard::get(&gtk::gdk::SELECTION_CLIPBOARD).request_image(
+                    move |_, image| {
+                        let _ = tx.send(image.and_then(|p| p.save_to_bufferv("png", &[]).ok()));
+                    },
+                );
+            })
+            .map_err(|e| e.to_string())?;
+        Ok(rx.await.ok().flatten().map(|png| PastedImage {
+            mime: "image/png",
+            data: base64::engine::general_purpose::STANDARD.encode(png),
+        }))
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = window;
+        Ok(None)
+    }
+}
+
 #[cfg(target_os = "macos")]
 fn copied_files() -> Vec<PathBuf> {
     use objc2::ClassType;
@@ -3899,6 +3964,7 @@ pub fn run() {
             open_attachment,
             reveal_attachment,
             paste_clipboard,
+            paste_image,
             copy_text,
             copy_image,
             project_sessions,
@@ -3934,6 +4000,8 @@ pub fn run() {
             }
         })
         .setup(|app| {
+            #[cfg(target_os = "linux")]
+            watch_paste_keys();
             #[cfg(all(target_os = "linux", target_env = "gnu"))]
             std::thread::spawn(|| loop {
                 std::thread::sleep(std::time::Duration::from_secs(300));
@@ -4173,6 +4241,20 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_paste_reads_the_clipboard_once_and_soon() {
+        let at = std::time::Instant::now();
+        let later = |s| at + std::time::Duration::from_millis(s);
+        let mut stamp = None;
+        assert!(!fresh_paste(&mut stamp, at));
+        stamp = Some(at);
+        assert!(fresh_paste(&mut stamp, later(300)));
+        assert!(!fresh_paste(&mut stamp, later(400)));
+        stamp = Some(at);
+        assert!(!fresh_paste(&mut stamp, later(2500)));
+        assert!(stamp.is_none());
+    }
 
     #[test]
     fn entries_stay_in_the_project() {

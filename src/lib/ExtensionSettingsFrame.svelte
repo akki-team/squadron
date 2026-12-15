@@ -3,6 +3,7 @@
   import { locale } from './i18n/index.svelte'
   import { PAGE_THEME } from './extensions'
   import { currentTheme, extensions, onPanelPost, openLink, SETTINGS_PAGE, setOption, settingsMessage } from './extensions.svelte'
+  import { framePaste } from './paste'
 
   let { extension, page, title }: { extension: string; page: string; title: string } = $props()
 
@@ -37,6 +38,7 @@
     if (data.squadron === 'extension') settingsMessage(extension, data.message)
     if (data.squadron === 'option') setOption(extension, String(data.id), data.value ?? null).catch((err) => console.warn(err))
     if (data.squadron === 'open' && document.activeElement === frame) openLink(data.url)
+    if (data.squadron === 'clipboard') framePaste(frame, data.id)
     if (data.squadron === 'height') height = Math.min(2000, Math.max(40, Number(data.height) || 0))
   }
 </script>

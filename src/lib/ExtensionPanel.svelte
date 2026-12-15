@@ -7,6 +7,7 @@
   import SidePanel from './SidePanel.svelte'
   import type { Agent } from './stream'
   import { mounting } from './slowness'
+  import { framePaste } from './paste'
 
   $effect(mounting('ExtensionPanel'))
 
@@ -70,6 +71,7 @@
     if (!frame || e.source !== frame.contentWindow) return
     if (e.data?.squadron === 'extension') panelMessage(panel, agent ?? project, e.data.message)
     if (e.data?.squadron === 'open' && document.activeElement === frame) openLink(e.data.url)
+    if (e.data?.squadron === 'clipboard') framePaste(frame, e.data.id)
     if (e.data?.squadron === 'option') setOption(panel.extension, String(e.data.id), e.data.value ?? null).catch((err) => console.warn(err))
   }
 </script>
