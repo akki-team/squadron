@@ -597,15 +597,29 @@
   function touch() {
     touched = Date.now()
     picked = -1
+    snapped = -1
   }
 
   let following = false
+  let settling = 0
+  let snapped = -1
+
+  $effect(() => () => clearTimeout(settling))
+
+  function snap() {
+    const top = scroller.scrollTop
+    // WebKitGTK can rest at a fractional offset that scrollTop hides, blurring the text: a 1 px round trip lands on a whole pixel.
+    scroller.scrollTop = top + (top > 0 ? -1 : 1)
+    scroller.scrollTop = snapped = top
+  }
 
   function scrolled() {
     if (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 40) stuck = true
     else if (Date.now() - touched < 500) stuck = false
     if (following) following = false
     else measure()
+    clearTimeout(settling)
+    if (scroller.scrollTop !== snapped) settling = window.setTimeout(snap, 150)
   }
 
   $effect(() => {
