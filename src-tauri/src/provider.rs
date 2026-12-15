@@ -527,6 +527,51 @@ pub async fn update(
         .map(|_| ())
 }
 
+pub async fn people(
+    app: &AppHandle,
+    dir: &Path,
+    number: u64,
+    query: &str,
+) -> Result<Vec<Person>, String> {
+    let Some(target) = of_dir(app, dir) else {
+        return Err(NOT_HOSTED.into());
+    };
+    let args = json!({ "number": number, "query": query.trim() });
+    call(app, target, "people", args).await
+}
+
+fn reviewers_args(number: u64, add: Vec<String>, remove: Vec<String>) -> Result<Value, String> {
+    let clean = |ids: Vec<String>| -> Vec<String> {
+        let mut ids: Vec<String> = ids.into_iter().filter(|id| !id.trim().is_empty()).collect();
+        ids.dedup();
+        ids
+    };
+    let (add, remove) = (clean(add), clean(remove));
+    if add.is_empty() && remove.is_empty() {
+        return Err("Give reviewers to add or to remove.".into());
+    }
+    if add.iter().any(|id| remove.contains(id)) {
+        return Err("A reviewer cannot be added and removed at once.".into());
+    }
+    Ok(json!({ "number": number, "add": add, "remove": remove }))
+}
+
+pub async fn reviewers(
+    app: &AppHandle,
+    dir: &Path,
+    number: u64,
+    add: Vec<String>,
+    remove: Vec<String>,
+) -> Result<(), String> {
+    let Some(target) = of_dir(app, dir) else {
+        return Err(NOT_HOSTED.into());
+    };
+    let args = reviewers_args(number, add, remove)?;
+    call::<Value>(app, target, "reviewers", args)
+        .await
+        .map(|_| ())
+}
+
 pub async fn runs(app: &AppHandle, dir: &Path, repository: &str) -> Result<Vec<Run>, String> {
     let given = repository.trim();
     let remote = if given.is_empty() {
@@ -553,6 +598,16 @@ pub async fn runs(app: &AppHandle, dir: &Path, repository: &str) -> Result<Vec<R
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reviewers_args_drop_blanks_and_refuse_nothing_or_both() {
+        assert_eq!(
+            reviewers_args(7, vec!["ann".into(), " ".into()], vec![]).unwrap(),
+            json!({ "number": 7, "add": ["ann"], "remove": [] })
+        );
+        assert!(reviewers_args(7, vec![], vec!["".into()]).is_err());
+        assert!(reviewers_args(7, vec!["ann".into()], vec!["ann".into()]).is_err());
+    }
 
     fn github() -> Provider {
         Provider {

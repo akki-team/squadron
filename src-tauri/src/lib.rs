@@ -1923,6 +1923,27 @@ async fn update_pull(
 }
 
 #[tauri::command]
+async fn pull_people(
+    app: AppHandle,
+    dir: PathBuf,
+    number: u64,
+    query: String,
+) -> Result<Vec<forge::Person>, String> {
+    provider::people(&app, &dir, number, &query).await
+}
+
+#[tauri::command]
+async fn pull_reviewers(
+    app: AppHandle,
+    dir: PathBuf,
+    number: u64,
+    add: Vec<String>,
+    remove: Vec<String>,
+) -> Result<(), String> {
+    provider::reviewers(&app, &dir, number, add, remove).await
+}
+
+#[tauri::command]
 async fn forge_coverage(app: AppHandle, projects: Vec<PathBuf>) -> Vec<provider::Coverage> {
     tauri::async_runtime::spawn_blocking(move || provider::coverage(&app, projects))
         .await
@@ -3880,6 +3901,8 @@ pub fn run() {
             pull_outline,
             suggest_pull,
             update_pull,
+            pull_people,
+            pull_reviewers,
             forge_coverage,
             subagent_log,
             get_settings,

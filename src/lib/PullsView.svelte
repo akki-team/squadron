@@ -14,10 +14,11 @@
   import Icon from './Icon.svelte'
   import StatusIcon from './StatusIcon.svelte'
   import Reviewers from './Reviewers.svelte'
+  import PullReviewers from './PullReviewers.svelte'
   import PullReview from './PullReview.svelte'
   import type { Agent } from './stream'
   import Trans from './Trans.svelte'
-  import { coverage, lookUpCoverage, offerFor, remoteHost } from './forges.svelte'
+  import { can, coverage, lookUpCoverage, offerFor, remoteHost } from './forges.svelte'
   import { catalog, extensions, loadCatalog } from './extensions.svelte'
   import type { CatalogEntry } from './extensions'
   import { named } from './extension-pages.svelte'
@@ -368,9 +369,9 @@
   {@const agent = agentOn(pull)}
   {@const others = agent ? [{ label: t('review.goToAgent', { name: agent.name }), title: t('review.agentWorkingOn', { branch: pull.branch }), run: () => show(agent) }] : []}
   {@const reviewing = { label: t('review.review'), always: true, run: () => review(pull) }}
-  <article>
+  <article class="mine">
     <span class="verdict {standing(pull)[0]}">{standing(pull)[1]}</span>
-    {@render about(pull)}
+    {@render about(pull, false, true)}
     {@render split(`mine-${pull.number}`, { main: reviewing, more: [openOn(pull), ...others], pressed: opened?.number === pull.number, first: pull.mergeable ? merging(pull) : undefined, firstPrimary: true })}
   </article>
 {/snippet}
@@ -446,7 +447,7 @@
   </div>
 {/snippet}
 
-{#snippet about(pull: Pull, ready = false)}
+{#snippet about(pull: Pull, ready = false, mine = false)}
   <span class="author" title={t('review.by', { author: pull.author })}><Avatar name={pull.author} src={pull.author_avatar} size={30} /></span>
   <div class="about">
     <strong>{pull.title}</strong>
@@ -463,7 +464,9 @@
         ><span class="checks {pull.checks}" aria-hidden="true"></span>{pull.checks === 'passing' ? t('review.buildsPass') : pull.checks === 'failing' ? t('review.buildsFail') : t('review.building')}</span
       >
     {/if}
-    {#if pull.reviewers.length || pull.approvals}
+    {#if mine && can(pull.host, 'people') && can(pull.host, 'reviewers')}
+      <span class="managed"><PullReviewers dir={project.path} {pull} /></span>
+    {:else if pull.reviewers.length || pull.approvals}
       <span class="review" title="{progress(pull)}">
         <Reviewers reviewers={pull.reviewers} />
         <span class="count">{progress(pull)}</span>
@@ -1077,6 +1080,16 @@
     }
 
     .facts {
+      display: none;
+    }
+
+    article.mine .facts:has(.managed) {
+      display: flex;
+      grid-column: 2;
+      grid-row: 3;
+    }
+
+    article.mine .facts:has(.managed) > :not(.managed) {
       display: none;
     }
 

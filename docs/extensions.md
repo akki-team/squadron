@@ -570,7 +570,7 @@ fn forge(call: String, input: String) -> Result<String, String> {
 ```
 
 - **Export `forge(call, input) -> result<string, string>`**: added to the world `squadron-extension` and looked up apart, like `check-account`: an extension built before 1.8.0 still loads, and a forge call gets "This extension does not export forge". The crate's default answers `{ "code": "unsupported" }`.
-- **Calls**: `pull`, `numbered`, `lists`, `remarks`, `me`, `reply`, `resolve`, `post`, `merge`, `update`, `runs`. `input` is `{ "host", "repo", "groups", "args" }`, never the raw remote, which can hold a token. The types are in `squadron_extension_api::forge`, every field with a default, so a field added later needs no WIT change.
+- **Calls**: `pull`, `numbered`, `lists`, `remarks`, `me`, `reply`, `resolve`, `post`, `merge`, `update`, `runs`, `people`, `reviewers`. `input` is `{ "host", "repo", "groups", "args" }`, never the raw remote, which can hold a token. The types are in `squadron_extension_api::forge`, every field with a default, so a field added later needs no WIT change.
 - **Errors**: plain text, or `{ "code", "title", "detail" }` with texts as strings or `{ "en", "fr" }`. `account` leads the user to Settings › Pull requests, `unsupported` hides the feature.
 - **Pool**: forge calls run on up to 4 instances of the extension, made on demand and dropped when it reloads. A fifth call waits for a free one. Events, `run`, `call-tool` and `check-account` stay on the main instance, which never takes a forge call. Pool instances get no `started` and no events, and their `set-timer` is ignored. A call identical to one in flight (same call and input) gets its answer instead of running again.
 - **State**: one map per extension, shared by every instance and written through to its file. Memory is never shared. `state-get` then `state-set` of one key is not atomic across instances: keep a key per thing rather than a counter that several calls bump.
@@ -719,6 +719,15 @@ An extension that calls it needs Squadron 0.80 and declares `"squadron": ">=0.80
 An extension that calls it needs Squadron 0.86 and declares `"squadron": ">=0.86.0"`; an older Squadron does not load it.
 
 - **`host::lang() -> string`**: the language of Squadron's interface, `en` or `fr`, the one its pages get from `squadron.language`: the user's choice in Settings › Preferences, or the system's when they left it to the system. It changes as soon as the user changes it, so read it at each use rather than once on `started`. No permission to declare.
+
+### Reviewers of a pull request (API 1.37)
+
+An extension that answers these calls needs Squadron 0.95 and declares `"squadron": ">=0.95.0"`. An older Squadron never sends them and ignores the new fields.
+
+- **`forge::Reviewer.id`** and **`forge::Person.id`**: the identifier the forge takes to ask or drop a reviewer (GitHub login, GitLab user id, Bitbucket uuid, Azure DevOps id). **`forge::Person.login`**: the handle shown under the name, left empty when it is the name.
+- **`people`** (`forge::PeopleArgs { number, query }`) answers a `Vec<Person>`: who can be asked to review pull request `number`, filtered by `query` (empty: the forge's suggestions or the first members), 50 at most, without its author.
+- **`reviewers`** (`forge::ReviewersArgs { number, add, remove }`) asks the people of `add` and drops the pending requests of `remove`, by their `id`, then answers `{}`. Squadron fetches the pull request again afterwards: `Reviewer.verdict` is `waiting` for a pending request.
+- Squadron shows the reviewers of the user's own pull requests as a button that manages them only when the manifest's `calls` has both `people` and `reviewers`, and only drops a reviewer whose verdict is `waiting`.
 
 ### Binary request bodies (API 1.36)
 

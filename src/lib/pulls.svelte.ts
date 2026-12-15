@@ -44,7 +44,7 @@ export type Pull = {
   auto_merge?: boolean
 }
 
-export type Reviewer = { name: string; avatar: string; verdict: 'approved' | 'changes_requested' | 'commented' | 'waiting' }
+export type Reviewer = { id?: string; name: string; avatar: string; verdict: 'approved' | 'changes_requested' | 'commented' | 'waiting' }
 
 export function progress(pull: Pull) {
   const approved = pull.reviewers.filter((r) => r.verdict === 'approved').length
