@@ -11,7 +11,7 @@ import { watchSlowness } from './lib/slowness'
 document.documentElement.lang = locale()
 
 document.addEventListener('animationstart', (event) => {
-  if (!['snake', 'pulse', 'ring', 'shine', 'wave'].includes(event.animationName)) return
+  if (!event.animationName.startsWith('lap-') && !['pulse', 'ring', 'shine', 'wave'].includes(event.animationName)) return
   for (const a of (event.target as Element).getAnimations({ subtree: true })) if (a instanceof CSSAnimation && a.animationName === event.animationName) a.startTime = 0
 })
 
