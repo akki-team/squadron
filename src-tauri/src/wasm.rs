@@ -993,6 +993,27 @@ impl squadron::api::host::Host for Host {
         })
     }
 
+    fn upload(&mut self, request: Request, body: Vec<u8>) -> Result<Response, String> {
+        if request.body.is_some() {
+            return Err("upload takes its body as bytes, not in the request.".into());
+        }
+        if body.len() > MAX_DOWNLOAD {
+            return Err("The body is over 200 MB.".into());
+        }
+        let accounts = with_trial((self.hooks.accounts)(&self.id), self.trial.as_ref());
+        let secret = self.secret();
+        send_body(
+            &self.allowed,
+            &accounts,
+            request,
+            Some(body),
+            MAX_BODY,
+            DOWNLOAD,
+            &secret,
+        )
+        .map(response)
+    }
+
     fn save_file(&mut self, name: String, bytes: Vec<u8>) -> Result<String, String> {
         if bytes.len() > MAX_DOWNLOAD {
             return Err("The file is over 200 MB.".into());
@@ -1839,6 +1860,18 @@ fn send(
     timeout: Duration,
     secret: &impl Fn(&str) -> Result<Option<String>, String>,
 ) -> Result<Sent, String> {
+    send_body(allowed, accounts, request, None, max, timeout, secret)
+}
+
+fn send_body(
+    allowed: &[String],
+    accounts: &[Stored],
+    request: Request,
+    bytes: Option<Vec<u8>>,
+    max: usize,
+    timeout: Duration,
+    secret: &impl Fn(&str) -> Result<Option<String>, String>,
+) -> Result<Sent, String> {
     let hosts: Vec<String> = allowed
         .iter()
         .cloned()
@@ -1885,7 +1918,10 @@ fn send(
         }))
         .build()
         .map_err(why)?;
-    let body = form_body(&request, &resolve, &mut used)?;
+    let body: Option<reqwest::Body> = match bytes {
+        Some(bytes) => Some(bytes.into()),
+        None => form_body(&request, &resolve, &mut used)?.map(Into::into),
+    };
     let mut send = client.request(method, url).headers(headers);
     if let Some(body) = body {
         send = send.body(body);
@@ -2990,6 +3026,36 @@ mod tests {
             files: None,
         };
         (host, told)
+    }
+
+    #[test]
+    fn uploads_bytes_by_the_rules_of_fetch() {
+        use squadron::api::host::Host as _;
+        let (mut host, _) = host(&["net:api.acme.com"], |_, _| Ok(Value::Null));
+        let request = |url: &str, body: Option<String>| Request {
+            method: "POST".into(),
+            url: url.into(),
+            headers: vec![],
+            body,
+        };
+        assert!(
+            host.upload(request("https://evil.com/", None), vec![1, 2])
+                .unwrap_err()
+                .contains("permissions.network")
+        );
+        assert!(
+            host.upload(request("https://api.acme.com/", Some("x".into())), vec![1])
+                .unwrap_err()
+                .contains("not in the request")
+        );
+        assert!(
+            host.upload(
+                request("https://api.acme.com/", None),
+                vec![0; MAX_DOWNLOAD + 1]
+            )
+            .unwrap_err()
+            .contains("200 MB")
+        );
     }
 
     #[test]
@@ -4840,6 +4906,40 @@ mod tests {
             "Hello"
         );
         assert_eq!(told[4]["body"], "Ada started from the Hello draft.");
+    }
+
+    #[test]
+    #[ignore = "needs the network"]
+    fn uploads_real_bytes_as_they_are_and_scrubs_the_echo() {
+        let mut body = b"--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.bin\"\r\nContent-Type: application/octet-stream\r\n\r\n{{token}}".to_vec();
+        body.extend_from_slice(b"\r\n--b--\r\n");
+        let answer = send_body(
+            &["net:postman-echo.com".into()],
+            &[],
+            Request {
+                method: "POST".into(),
+                url: "https://postman-echo.com/post".into(),
+                headers: vec![
+                    (
+                        "Content-Type".into(),
+                        "multipart/form-data; boundary=b".into(),
+                    ),
+                    ("X-Token".into(), "{{token}}".into()),
+                ],
+                body: None,
+            },
+            Some(body),
+            MAX_BODY,
+            DOWNLOAD,
+            &|k: &str| Ok((k == "token").then(|| "s3cr3t".to_string())),
+        )
+        .map(response)
+        .unwrap();
+        assert_eq!(answer.status, 200, "{}", answer.body);
+        let echo: Value = serde_json::from_str(&answer.body).unwrap();
+        assert_eq!(echo["headers"]["x-token"], "[secret]");
+        assert!(answer.body.contains("a.bin"), "{}", answer.body);
+        assert!(!answer.body.contains("s3cr3t"), "{}", answer.body);
     }
 
     #[test]

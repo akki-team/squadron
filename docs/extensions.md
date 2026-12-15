@@ -720,6 +720,12 @@ An extension that calls it needs Squadron 0.86 and declares `"squadron": ">=0.86
 
 - **`host::lang() -> string`**: the language of Squadron's interface, `en` or `fr`, the one its pages get from `squadron.language`: the user's choice in Settings › Preferences, or the system's when they left it to the system. It changes as soon as the user changes it, so read it at each use rather than once on `started`. No permission to declare.
 
+### Binary request bodies (API 1.36)
+
+An extension that calls it needs Squadron 0.94 and declares `"squadron": ">=0.94.0"`; an older Squadron does not load it.
+
+- **`host::upload(request, body) -> result<response, string>`**: sends `body`, a `list<u8>`, as the request body, for an image, a PDF or a `multipart/form-data` the extension builds itself, boundary in its `Content-Type`. Same rules as `fetch` (hosts of `permissions.network` and of the accounts, `{{…}}` in the headers, `[secret]` in the answer, pauses on 429), for at most 120 s and 200 MB sent, 8 MB answered. `{{…}}` stays as it is in `body`. A `request.body` is refused. Records of the WIT never get a field, because an extension built against the old record would no longer load: a binary body is a new function, not a `body-bytes` in `request`.
+
 ### Pull requests that merge themselves (API 1.35)
 
 An extension that uses it needs Squadron 0.91 and declares `"squadron": ">=0.91.0"`. An older Squadron ignores the field.

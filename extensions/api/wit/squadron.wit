@@ -1,4 +1,4 @@
-package squadron:api@1.35.0;
+package squadron:api@1.36.0;
 
 interface types {
   /// The agent a call is about.
@@ -273,6 +273,8 @@ interface host {
   tool-file: func(path: string) -> result<_, string>;
   /// Opens a file of the project of `agent`, the agent on screen, in Squadron's editor, at `line` when given, counted from 1. `path` is relative to the agent's folder, its worktree when it has one, made of plain names. Since 1.20.0.
   open-in-editor: func(agent: string, path: string, line: option<u32>) -> result<_, string>;
+  /// Like `fetch`, sending `body` as it is, for an image or a file: `request.body` stays empty, `{{…}}` is replaced in the headers but never in `body`, for at most 120 s and 200 MB. For `multipart/form-data`, the extension builds the parts and gives the boundary in the `Content-Type` header. Since 1.36.0.
+  upload: func(request: request, body: list<u8>) -> result<response, string>;
 }
 
 /// The exports every version of the API has. Squadron binds to it, so that an extension built before 1.6.0 still loads.
