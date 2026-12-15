@@ -1,5 +1,15 @@
 # Nouveautés
 
+## 0.93.0 · 2026-12-15
+
+### Interface
+- Deux nouveaux effets de travail, Comète et Respiration, pour les onglets, les lignes du panneau Projets et les cartes d’agent.
+- Les effets de travail se choisissent dans une liste déroulante, dans Paramètres › Préférences.
+
+### Correctifs
+- Les effets de travail consomment beaucoup moins de CPU : Serpent, Balayage et la barre vivante ne redessinent plus leur élément à chaque image.
+- Linux : la mémoire de Squadron ne grimpe plus au fil de la journée, la mémoire libérée est rendue au système.
+
 ## 0.92.2 · 2026-12-15
 
 ### Correctifs

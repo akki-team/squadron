@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.93.0 · 2026-12-15
+
+### Interface
+- Two new working effects, Comet and Breathe, for tabs, Projects panel rows and agent cards.
+- The working effects are chosen from a select in Settings › Preferences.
+
+### Fixes
+- Working effects use far less CPU: Snake, Sweep and the live stripe no longer redraw their element on every frame.
+- Linux: Squadron's memory no longer creeps up over a working day, freed memory goes back to the system.
+
 ## 0.92.2 · 2026-12-15
 
 ### Fixes
