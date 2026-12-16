@@ -4,6 +4,7 @@ const TICK = 100
 const FREEZE = 200
 const KEPT = 200
 const MOUNT = 30
+const SLEPT = 1000
 
 type Note = { at: number; text: string }
 
@@ -22,9 +23,9 @@ export function mounting(name: string) {
   }
 }
 
-export function lateBy(previous: number, now: number) {
+export function lateBy(previous: number, now: number, wall = now - previous) {
   const late = now - previous - TICK
-  return late >= FREEZE && late < 60_000 ? Math.round(late) : 0
+  return late >= FREEZE && late < 60_000 && wall - (now - previous) < SLEPT ? Math.round(late) : 0
 }
 
 export function during(list: Note[], from: number, to: number) {
@@ -35,12 +36,15 @@ export function during(list: Note[], from: number, to: number) {
 
 export function watchSlowness(invoke: typeof Send, window: string) {
   let last = performance.now()
-  document.addEventListener('visibilitychange', () => (last = performance.now()))
+  let lastWall = Date.now()
+  document.addEventListener('visibilitychange', () => ((last = performance.now()), (lastWall = Date.now())))
   setInterval(() => {
     const now = performance.now()
-    const late = lateBy(last, now)
+    const wall = Date.now()
+    const late = lateBy(last, now, wall - lastWall)
     const seen = during(notes, last - TICK, now)
     last = now
+    lastWall = wall
     if (late && document.visibilityState === 'visible')
       void invoke('log_slow', { text: `ui blocked ${late} ms · window ${window} · ${document.getElementsByTagName('*').length} nodes · up ${Math.round(now / 60_000)} min${seen ? ` · ${seen}` : ''}` }).catch(() => {})
   }, TICK)
