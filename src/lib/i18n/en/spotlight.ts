@@ -24,6 +24,8 @@ export default {
   hintRemove: '⌫ again to remove {name} · any other key keeps it',
   projects: 'Projects',
   agentsIn: 'Agents in {name}',
+  inProject: 'In {name}',
+  otherProjects: 'Other projects',
   withoutProject: 'Without a project',
   project: 'Project',
   currentProject: 'Current project',

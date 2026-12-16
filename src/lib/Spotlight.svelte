@@ -55,7 +55,7 @@
     | ({ kind: 'pull' } & Listed)
     | { kind: 'act'; act: PullAct }
     | { kind: 'item'; item: Item; agent?: Agent }
-  type Group = { title: string; lines: Line[] }
+  type Group = { title: string; lines: Line[]; project?: Project; count?: boolean }
 
   const textOf = (agent: Agent) =>
     agent.entries
@@ -140,7 +140,7 @@
         const project = projectOf(path)
         return project ? [{ project, count }] : []
       })
-      .sort((a, b) => b.count - a.count)
+      .sort((a, b) => Number(b.project.path === home?.path) - Number(a.project.path === home?.path) || b.count - a.count)
   })
 
   let open = $state(false)
@@ -174,7 +174,13 @@
   const shelfCount = $derived(scoped.filter((hit) => hit.archived).length)
   const shelfShown = $derived(!focus && (shelf || (shelfCount > 0 && shelfCount < scoped.length)))
 
-  const hits = $derived(scoped.filter((hit) => focus || !shelf || hit.archived).slice(0, 50))
+  const home = $derived(!focus && query.trim() ? world.current : undefined)
+  const hits = $derived(
+    scoped
+      .filter((hit) => focus || !shelf || hit.archived)
+      .sort((a, b) => Number(b.agent.project === home?.path) - Number(a.agent.project === home?.path))
+      .slice(0, 50),
+  )
 
   const listed = $derived(
     projects.list.flatMap((project) => {
@@ -261,11 +267,18 @@
     ]
     const actions = [...lead, ...rows.map(row), ...itemsFor(world.shown)].slice(0, 8)
     const pulls = pullsNamed(query, listed).map((found): Line => ({ kind: 'pull', ...found }))
+    const here = home ? hits.filter((h) => h.agent.project === home.path) : []
+    const hit = (hit: Hit): Line => ({ kind: 'hit', hit })
     return [
       { title: t('spotlight.waiting'), lines: !query.trim() && waiting.length ? [{ kind: 'waiting' }] : [] },
       { title: t('spotlight.actions'), lines: actions },
       { title: t('spotlight.pulls'), lines: pulls },
-      { title: actions.length || pulls.length ? t('spotlight.agents') : query.trim() ? '' : t('spotlight.recent'), lines: found },
+      ...(here.length
+        ? [
+            { title: t('spotlight.inProject', { name: home!.name }), lines: here.map(hit), project: home, count: true },
+            { title: t('spotlight.otherProjects'), lines: hits.filter((h) => !here.includes(h)).map(hit), count: true },
+          ]
+        : [{ title: actions.length || pulls.length ? t('spotlight.agents') : query.trim() ? '' : t('spotlight.recent'), lines: found }]),
     ]
   })
   const lines = $derived(groups.flatMap((g) => g.lines))
@@ -511,7 +524,11 @@
     {/if}
     <ul role="listbox" aria-label={t('shell.searchTitle')}>
       {#each groups as group, g (g)}
-        {#if group.lines.length && group.title}<li class="section" role="presentation">{group.title}</li>{/if}
+        {#if group.lines.length && group.title}
+          <li class="section" role="presentation">
+            {#if group.project}<i style:--project={group.project.color}></i>{/if}{group.title}{#if group.count}<small>{group.lines.length}</small>{/if}
+          </li>
+        {/if}
         {#each group.lines as line, j (j)}
           {@const i = starts[g] + j}
           {@const chained = i === active && !!next(line)}
@@ -523,7 +540,7 @@
                 <span class="line" style:--project={project?.color}>
                   {#if project}<ProjectMark {project} size={16}><span class="square" aria-hidden="true"></span></ProjectMark>{:else}<span class="square" aria-hidden="true"></span>{/if}
                   <strong>{#each parts(hit.agent.name) as part, p (p)}{#if part.hit}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}</strong>
-                  {#if !focus}<span class="where">{project?.name ?? ''}</span>{/if}
+                  {#if !focus && !group.project}<span class="where">{project?.name ?? ''}</span>{/if}
                   {#if hit.archived}<span class="tag">{t('shell.searchArchivedTag')}</span>{/if}
                   <span class="when">{ago(hit.agent.since, Date.now())}</span>
                   {#if chained}<kbd>Tab</kbd>{/if}
@@ -854,12 +871,28 @@
   }
 
   .section {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     padding: 8px 12px 3px;
     font-size: 11px;
     font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--text-dim);
+  }
+
+  .section i {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    background: var(--project);
+  }
+
+  .section small {
+    font: 500 11px var(--mono);
+    letter-spacing: 0;
   }
 
   .icon {

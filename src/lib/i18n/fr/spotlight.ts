@@ -26,6 +26,8 @@ export default {
   hintRemove: '⌫ encore pour retirer {name} · toute autre touche le garde',
   projects: 'Projets',
   agentsIn: 'Agents de {name}',
+  inProject: 'Dans {name}',
+  otherProjects: 'Autres projets',
   withoutProject: 'Sans projet',
   project: 'Projet',
   currentProject: 'Projet courant',
