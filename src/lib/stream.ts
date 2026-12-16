@@ -201,6 +201,7 @@ export type Agent = {
   guess?: string
   push?: { id: string; message: string }
   stored?: { count: number; created: number | null; users?: number }
+  lines?: { add: number; del: number }
   onDemand?: string[]
   enabledTools?: string[]
   toolsPending?: string[]

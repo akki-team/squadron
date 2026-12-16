@@ -18,7 +18,7 @@ import ExtensionBanners from './lib/ExtensionBanners.svelte'
   import TaskDialog from './lib/TaskDialog.svelte'
   import { writeDossier } from './lib/dossier.svelte'
   import { loadSettings, settings, shortcut } from './lib/settings.svelte'
-  import { agents, archive, archiveIdle, closeAll, find, followWaits, rescan, restore, selected, shelveHidden, show, sleepIdle, startCard, waitingDetail } from './lib/agents.svelte'
+  import { agents, archive, archiveIdle, closeAll, find, followWaits, onDisk, rescan, restore, selected, shelveHidden, show, sleepIdle, startCard, waitingDetail } from './lib/agents.svelte'
   import { run, ui } from './lib/actions.svelte'
   import { appMenu, showWindow, tray } from './lib/tray'
   import Customize from './lib/Customize.svelte'
@@ -61,7 +61,7 @@ import './lib/extensionWindows.svelte'
   let task = $state<string | null>(null)
 
   const mirrored = $derived(
-    agents.list.map((a) => mirror(a, a.status === 'waiting' ? waitingDetail(a) : a.status === 'working' ? activity(a) : a.attention)),
+    agents.list.map((a) => mirror(a, a.status === 'waiting' ? waitingDetail(a) : a.status === 'working' ? activity(a) : a.attention, onDisk.has(a.id))),
   )
 
   const actions: Actions = {
