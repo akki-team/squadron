@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.95.1 · 2026-12-16
+
+### Fixes
+- Ticket and mail chips of agents in another project no longer show over the agent list of the project on screen.
+- A focused group tab gets one rounded ring around the whole tab instead of a square one around its name.
+
 ## 0.95.0 · 2026-12-16
 
 ### Tab bar

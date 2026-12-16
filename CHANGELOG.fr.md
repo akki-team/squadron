@@ -1,5 +1,11 @@
 # Nouveautés
 
+## 0.95.1 · 2026-12-16
+
+### Correctifs
+- Les chips de ticket et de mail des agents d’un autre projet ne s’affichent plus par-dessus la liste d’agents du projet à l’écran.
+- Un onglet de groupe qui a le focus reçoit un seul anneau arrondi autour de tout l’onglet, et non plus un carré autour de son nom.
+
 ## 0.95.0 · 2026-12-16
 
 ### Barre d’onglets
