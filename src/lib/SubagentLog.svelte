@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { viewShown } from './shownView'
   import { copyText } from './clipboard'
   import { invoke } from '@tauri-apps/api/core'
   import { tick } from 'svelte'
@@ -87,7 +88,10 @@
     if (follow) tick().then(() => scroller?.scrollTo({ top: scroller.scrollHeight }))
   })
 
+  const inView = viewShown()
+
   function keys(event: KeyboardEvent) {
+    if (!inView()) return
     const target = event.target as HTMLElement
     if (target.closest('input, textarea, [contenteditable], dialog')) return
     if (is(event, 'nextSubagent') && next) onview(next.id)
@@ -96,7 +100,7 @@
   }
 
   function leave(event: KeyboardEvent) {
-    if (event.key !== 'Escape' || size !== 'screen') return
+    if (event.key !== 'Escape' || size !== 'screen' || !inView()) return
     event.stopImmediatePropagation()
     event.preventDefault()
     onsize('panel')
