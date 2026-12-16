@@ -8,6 +8,7 @@ import { apiSignal, noted, type ClaudeApi } from './activity'
 import { catalogs, models, remember } from './catalogs.svelte'
 import { resolveAuto, settle as settleAuto } from './autoLaunch'
 import { isDemo } from './demoId'
+import { lineCounts } from './board'
 import { EDITS } from './diff'
 import { insideArtifacts } from './artifacts'
 import type { Chip } from './newAgentDraft'
@@ -306,7 +307,7 @@ function save(agent: Agent, extra: Record<string, unknown> = {}) {
       const { live, alive, processCost, interrupting, held, jobs, asks, stored, ...kept } = $state.snapshot(agent)
       const { entries, ...header } = kept
       const subagents = kept.subagents.map(({ log, ...s }) => ({ ...s, log: [] }))
-      return invoke('save_agent', { id: agent.id, data: JSON.stringify({ ...(onDisk.has(agent.id) ? header : kept), subagents, ...extra }) })
+      return invoke('save_agent', { id: agent.id, data: JSON.stringify({ ...(onDisk.has(agent.id) ? header : { ...kept, lines: lineCounts(agent) }), subagents, ...extra }) })
     })
   const done = () => writes.get(agent.id) === write && writes.delete(agent.id)
   write.then(done, done)
@@ -374,6 +375,7 @@ export function shelveHidden() {
       save(agent).then(() => {
         if (!shelvable(agent)) return
         agent.stored = { count: agent.entries.length, created: created(agent) || null }
+        agent.lines = lineCounts(agent)
         agent.entries = []
         agent.subagents = agent.subagents.map((s) => ({ ...s, log: [] }))
         onDisk.add(agent.id)

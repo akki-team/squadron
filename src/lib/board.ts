@@ -25,8 +25,12 @@ export const COLUMNS: [Column, Key][] = [
 
 export const boardStatus = (a: Agent): Mirror['status'] => (tucked(a) ? 'done' : a.status)
 
-export function mirror(a: Agent, detail: string): Mirror {
+export function lineCounts(a: Agent) {
   const files = changedFiles(calls(a))
+  return { add: files.reduce((n, f) => n + f.add, 0), del: files.reduce((n, f) => n + f.del, 0) }
+}
+
+export function mirror(a: Agent, detail: string, shelved = false): Mirror {
   return {
     id: a.id,
     project: a.project,
@@ -38,8 +42,7 @@ export function mirror(a: Agent, detail: string): Mirror {
     detail,
     done: a.tasks.filter((t) => t.status === 'completed').length,
     total: a.tasks.length,
-    add: files.reduce((n, f) => n + f.add, 0),
-    del: files.reduce((n, f) => n + f.del, 0),
+    ...(shelved ? (a.lines ?? { add: 0, del: 0 }) : lineCounts(a)),
   }
 }
 

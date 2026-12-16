@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { follow, moveCard, type Card, type Mirror } from './board'
+import { follow, mirror, moveCard, type Card, type Mirror } from './board'
+import { newAgent, type Agent } from './stream'
 
 const card = (id: string, column: Card['column'] = 'todo'): Card => ({ id, key: '', title: id, prompt: '', column, agent: null })
 const agent = (status: Mirror['status']): Mirror => ({ id: 'a', project: '/p', name: 'a', status, attention: '', goal: null, held: false, detail: '', done: 0, total: 0, add: 0, del: 0 })
@@ -21,5 +22,12 @@ describe('board', () => {
     expect(moveCard(cards, 'c', 'todo', 'a').map((c) => c.id)).toEqual(['c', 'a', 'b'])
     expect(moveCard(cards, 'b', 'done', 'b').map((c) => [c.id, c.column])).toEqual([['a', 'todo'], ['b', 'done'], ['c', 'review']])
     expect(moveCard(cards, 'x', 'done')).toBe(cards)
+  })
+
+  it('counts the lines of an agent whose history is shelved from what was saved', () => {
+    const shelved = { ...newAgent('a', '/p', 'a', {} as Agent['options']), lines: { add: 12, del: 3 } }
+    expect(mirror(shelved, '', true)).toMatchObject({ add: 12, del: 3 })
+    expect(mirror(shelved, '')).toMatchObject({ add: 0, del: 0 })
+    expect(mirror({ ...shelved, lines: undefined }, '', true)).toMatchObject({ add: 0, del: 0 })
   })
 })
