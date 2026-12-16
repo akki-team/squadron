@@ -3,6 +3,7 @@ pub mod agents;
 pub mod artifacts;
 pub mod askpass;
 pub mod attach;
+pub mod badge;
 pub mod browser;
 pub mod browser_mcp;
 pub mod capture;
@@ -568,6 +569,8 @@ struct Config {
     notify_runs: String,
     notify_remote: String,
     remote_new_agents: bool,
+    badge: bool,
+    badge_sources: Vec<String>,
     merge_others: String,
     merge_method: String,
     merge_review: String,
@@ -647,6 +650,8 @@ impl Default for Config {
             notify_runs: "failures".into(),
             notify_remote: "keep".into(),
             remote_new_agents: false,
+            badge: true,
+            badge_sources: ["waiting", "turn"].map(String::from).to_vec(),
             merge_others: "menu".into(),
             merge_method: "repo".into(),
             merge_review: "banner".into(),
@@ -3755,6 +3760,7 @@ pub fn run() {
         .invoke_handler({
             let commands: fn(tauri::ipc::Invoke) -> bool = tauri::generate_handler![
             agent_definition,
+            badge::set_badge_count,
             dictation::dictation_model,
             dictation::dictation_folder,
             dictation::dictation_download,

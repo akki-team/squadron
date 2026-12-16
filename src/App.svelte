@@ -44,6 +44,7 @@ import './lib/extensionWindows.svelte'
   import { followPullWaits, lookUpAll, lookUpLists } from './lib/pulls.svelte'
   import { watchRuns } from './lib/pipelines.svelte'
   import { watchNotifications } from './lib/notify.svelte'
+  import { watchDockBadge } from './lib/dockBadge.svelte'
   import { followKey, syncFollows } from './lib/plugins.svelte'
   import PullsView from './lib/PullsView.svelte'
   import SidePanel from './lib/SidePanel.svelte'
@@ -165,6 +166,7 @@ import './lib/extensionWindows.svelte'
       setInterval(() => (followPullWaits(), followWaits()), 20_000)
       watchRuns()
       watchNotifications()
+      watchDockBadge()
     })
 
   $effect(() => {

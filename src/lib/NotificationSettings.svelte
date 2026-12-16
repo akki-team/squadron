@@ -2,6 +2,7 @@
   import { invoke } from '@tauri-apps/api/core'
   import { agents } from './agents.svelte'
   import { applySetting } from './claudeConfig.svelte'
+  import { AGENT_BADGES, agentCount, badgeItems, badgeTotal, EXT, PULL_BADGES, pullCount } from './dockBadge.svelte'
   import Icon from './Icon.svelte'
   import { errorText, t, type Key } from './i18n/index.svelte'
   import { testNotification, type NotifyEvent } from './notify.svelte'
@@ -38,7 +39,7 @@
     }
   }
 
-  const toggle = (list: string[], event: NotifyEvent, keep: boolean) => (keep ? [...list.filter((e) => e !== event), event] : list.filter((e) => e !== event))
+  const toggle = (list: string[], event: string, keep: boolean) => (keep ? [...list.filter((e) => e !== event), event] : list.filter((e) => e !== event))
 
   async function flag(key: string, value: boolean) {
     if (!flags) return
@@ -65,6 +66,17 @@
       testNotification().catch((e) => (error = errorText(e)))
     }, 1000)
   }
+
+  const BADGE_TEXT: Record<string, [Key, Key]> = {
+    waiting: ['notify.badgeWaiting', 'notify.badgeWaitingHint'],
+    turn: ['notify.turnLabel', 'notify.badgeTurnHint'],
+    error: ['notify.errorLabel', 'notify.errorHint'],
+    review: ['notify.badgeReview', 'notify.badgeReviewHint'],
+    changes: ['notify.badgeChanges', 'notify.badgeChangesHint'],
+  }
+  const badgeOff = $derived(!settings.badge)
+  const total = $derived(badgeTotal())
+  const items = $derived(badgeItems())
 
   const turnLabel = (secs: number) => (!secs ? t('notify.turnAny') : secs < 60 ? t('notify.turnSeconds', { count: secs }) : t('notify.turnMinutes', { count: secs / 60 }))
 </script>
@@ -147,6 +159,40 @@
   {#if error}<p class="bad" role="alert">{error}</p>{:else}<p class="hint">{t('notify.testHint')}</p>{/if}
   <button class="btn btn-ghost" disabled={countdown > 0} onclick={test}>{countdown ? t('notify.testIn', { count: countdown }) : t('notify.test')}</button>
 </div>
+
+<h2>{t('notify.badge')}</h2>
+<p class="intro">{t('notify.badgeIntro')}</p>
+<div class="options">
+  <label class="option">
+    <span class="label"><strong>{t('notify.badgeShow')}</strong><small>{t('notify.badgeShowHint')}</small></span>
+    {#if settings.badge}<span class="tally" class:on={total > 0}>{total}</span>{/if}
+    <input class="switch" type="checkbox" role="switch" checked={settings.badge} onchange={(e) => change({ badge: e.currentTarget.checked })} />
+  </label>
+</div>
+
+{#snippet source(id: string, label: string, hint: string, count: number)}
+  {@const counted = settings.badge_sources.includes(id)}
+  <label class="option">
+    <span class="label"><strong>{label}</strong><small>{hint}</small></span>
+    <span class="tally" class:on={counted && count > 0}>{count}</span>
+    <input class="switch" type="checkbox" role="switch" checked={counted} disabled={badgeOff} onchange={(e) => change({ badge_sources: toggle(settings.badge_sources, id, e.currentTarget.checked) })} />
+  </label>
+{/snippet}
+
+<h3>{t('notify.agents')}</h3>
+<div class="options" class:off={badgeOff}>
+  {#each AGENT_BADGES as id (id)}{@render source(id, t(BADGE_TEXT[id][0]), t(BADGE_TEXT[id][1]), agentCount(id))}{/each}
+</div>
+<h3>{t('notify.codeHosting')}</h3>
+<div class="options" class:off={badgeOff}>
+  {#each PULL_BADGES as id (id)}{@render source(id, t(BADGE_TEXT[id][0]), t(BADGE_TEXT[id][1]), pullCount(id))}{/each}
+</div>
+{#if items.length}
+  <h3>{t('notify.badgeExtensions')}</h3>
+  <div class="options" class:off={badgeOff}>
+    {#each items as item (item.key)}{@render source(EXT + item.key, `${item.extension} · ${item.name}`, t('notify.badgeItemHint', { item: item.name }), item.count)}{/each}
+  </div>
+{/if}
 
 <h2>
   {t('notify.remote')}
@@ -274,6 +320,25 @@
     height: 32px;
     padding: 0 10px;
     font-size: 12.5px;
+  }
+
+  .tally {
+    flex: none;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9px;
+    background: var(--surface-3);
+    color: var(--text-faint);
+    font: 700 11px var(--sans);
+  }
+
+  .tally.on {
+    background: var(--accent);
+    color: var(--accent-ink);
   }
 
   .sound {

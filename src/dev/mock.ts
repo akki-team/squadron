@@ -74,7 +74,7 @@ let keyMap: Record<string, string> = {}
 let editorApps: unknown[] = []
 let language = 'system'
 let runsConfig = { runs: true, runs_linger: 10, runs_hidden: [] as string[] }
-let notifyConfig = { notify_when: 'background', notify_off: [] as string[], notify_sound: ['question', 'permission', 'plan', 'password'], notify_turn_secs: 60, notify_runs: 'failures', notify_remote: 'keep', remote_new_agents: false }
+let notifyConfig = { notify_when: 'background', notify_off: [] as string[], notify_sound: ['question', 'permission', 'plan', 'password'], notify_turn_secs: 60, notify_runs: 'failures', notify_remote: 'keep', remote_new_agents: false, badge: true, badge_sources: ['waiting', 'turn'] }
 const claudeFlags: Record<string, boolean> = { inputNeededNotifEnabled: false, agentPushNotifEnabled: true, autoUploadSessions: false }
 
 const asks: Record<string, [string, Record<string, unknown>]> = {
@@ -941,7 +941,7 @@ mockIPC(
         language = (a as unknown as { config: { language: string } }).config.language
         reviewPrompt = (a as unknown as { config: { review_prompt: string } }).config.review_prompt
         runsConfig = (({ runs, runs_linger, runs_hidden }) => ({ runs, runs_linger, runs_hidden }))((a as unknown as { config: typeof runsConfig }).config)
-        notifyConfig = (({ notify_when, notify_off, notify_sound, notify_turn_secs, notify_runs, notify_remote, remote_new_agents }) => ({ notify_when, notify_off, notify_sound, notify_turn_secs, notify_runs, notify_remote, remote_new_agents }))((a as unknown as { config: typeof notifyConfig }).config)
+        notifyConfig = (({ notify_when, notify_off, notify_sound, notify_turn_secs, notify_runs, notify_remote, remote_new_agents, badge, badge_sources }) => ({ notify_when, notify_off, notify_sound, notify_turn_secs, notify_runs, notify_remote, remote_new_agents, badge, badge_sources }))((a as unknown as { config: typeof notifyConfig }).config)
         return
       case 'suggest_title':
         return new Promise((resolve) => setTimeout(() => resolve('Plugin upgrade to 2.3'), 800))
