@@ -355,7 +355,8 @@ import './lib/extensionWindows.svelte'
     flex-direction: column;
   }
 
-  .kept:not(.shown) {
-    visibility: hidden;
+  .kept:not(.shown),
+  .kept:not(.shown) :global(*) {
+    visibility: hidden !important;
   }
 </style>
