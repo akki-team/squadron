@@ -532,6 +532,7 @@
       {@const fresh = id !== tab && group.some((a) => a.unread)}
       <button role="tab" aria-selected={tab === id} class:fresh onclick={() => setAgentTab(project.path, id)}>
         {#if fresh}<span class="dot" role="img" aria-label={t('shell.unread')} title={t('shell.unread')}></span>{/if}
+        {#if group.some((a) => look(a) === 'working')}<StatusIcon status="working" size={12} />{/if}
         {t(key)}
         {#if waits}<span class="badge" title={t('shell.waitingInTab', { count: waits })}>{waits}</span>{/if}
       </button>
@@ -1484,6 +1485,7 @@
     background: var(--text);
     color: var(--ink);
     font-weight: 700;
+    --working: var(--ink);
   }
 
   .tabs .fresh {

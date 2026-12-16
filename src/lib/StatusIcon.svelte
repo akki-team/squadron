@@ -8,8 +8,8 @@
 
 {#if status === 'working'}
   <svg class="spin" width={size} height={size} viewBox="0 0 24 24" role="img" aria-label={t('conversation.statusWorking')}>
-    <circle cx="12" cy="12" r="9" fill="none" stroke="color-mix(in srgb, var(--ok) 25%, transparent)" stroke-width="3" />
-    <circle cx="12" cy="12" r="9" fill="none" stroke="var(--ok)" stroke-width="3" stroke-linecap="round" pathLength="100" stroke-dasharray="30 70" />
+    <circle cx="12" cy="12" r="9" fill="none" stroke="color-mix(in srgb, var(--working, var(--ok)) 25%, transparent)" stroke-width="3" />
+    <circle cx="12" cy="12" r="9" fill="none" stroke="var(--working, var(--ok))" stroke-width="3" stroke-linecap="round" pathLength="100" stroke-dasharray="30 70" />
   </svg>
 {:else if status === 'background'}
   <span class="hop" style:font-size="{size}px" role="img" aria-label={t('conversation.statusBackground')}><i></i><i></i><i></i></span>
