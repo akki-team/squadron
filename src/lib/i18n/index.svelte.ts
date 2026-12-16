@@ -28,8 +28,23 @@ const TAGS: Record<Locale, string> = { en: 'en-GB', fr: 'fr-FR' }
 
 const supported = (code: string) => LANGUAGES.find(([id]) => code.toLowerCase().startsWith(id))?.[0]
 
+let system: Locale | undefined
+
 export const systemLocale = (): Locale =>
-  (typeof navigator === 'undefined' ? [] : navigator.languages ?? [navigator.language]).map(supported).find(Boolean) ?? 'en'
+  (system ??= (typeof navigator === 'undefined' ? [] : navigator.languages ?? [navigator.language]).map(supported).find(Boolean) ?? 'en')
+
+if (typeof window !== 'undefined') window.addEventListener('languagechange', () => (system = undefined))
+
+type Format = Intl.NumberFormat | Intl.DateTimeFormat | Intl.PluralRules
+
+const formats = new Map<string, Format>()
+
+function format<T extends Format>(Kind: new (tag: string, options?: object) => T, tag: string, options?: object): T {
+  const key = `${Kind.name}|${tag}|${options ? JSON.stringify(options) : ''}`
+  let found = formats.get(key) as T | undefined
+  if (!found) formats.set(key, (found = new Kind(tag, options)))
+  return found
+}
 
 const state = $state<{ language: Language }>({ language: 'system' })
 
@@ -50,10 +65,10 @@ function message(loc: Locale, key: Key, count: unknown) {
   if (typeof value === 'string' || value === undefined) return value ?? key
   const n = typeof count === 'number' ? count : 0
   if (n === 0 && value.zero !== undefined) return value.zero
-  return new Intl.PluralRules(TAGS[loc]).select(n) === 'one' ? value.one : value.other
+  return format(Intl.PluralRules, TAGS[loc]).select(n) === 'one' ? value.one : value.other
 }
 
-const show = (loc: Locale, value: unknown) => (typeof value === 'number' ? new Intl.NumberFormat(TAGS[loc]).format(value) : String(value))
+const show = (loc: Locale, value: unknown) => (typeof value === 'number' ? format(Intl.NumberFormat, TAGS[loc]).format(value) : String(value))
 
 function translate(loc: Locale, key: Key, params?: Params) {
   const text = message(loc, key, params?.count)
@@ -89,8 +104,8 @@ export function errorText(error: unknown) {
   return text
 }
 
-export const number = (n: number, options?: Intl.NumberFormatOptions) => new Intl.NumberFormat(tag(), options).format(n)
+export const number = (n: number, options?: Intl.NumberFormatOptions) => format(Intl.NumberFormat, tag(), options).format(n)
 
-export const date = (at: number | Date, options?: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(tag(), options).format(at)
+export const date = (at: number | Date, options?: Intl.DateTimeFormatOptions) => format(Intl.DateTimeFormat, tag(), options).format(at)
 
 export const list = (items: string[], type: Intl.ListFormatType = 'conjunction') => new Intl.ListFormat(tag(), { type }).format(items)
