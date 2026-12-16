@@ -467,8 +467,10 @@
           {@const g = item.group}
           {@const rep = item.projects.find((p) => p.path === projects.current) ?? item.projects[0]}
           <div
+            role="group"
             class="tab grp {glow(item.projects.some((p) => working(p.path)))}"
             use:fx={item.projects.some((p) => working(p.path)) ? settings.tab_effect : ''}
+            oncontextmenu={(e) => (e.preventDefault(), (context = { path: rep.path, x: e.clientX, y: e.clientY }))}
             class:compact={fit.compact && !isActive(item)}
             class:ring={settings.tab_ring !== 'off' && members(g.id).some((p) => waiting(p.path))}
             aria-current={isActive(item) ? 'page' : undefined}
