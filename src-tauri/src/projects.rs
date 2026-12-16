@@ -124,6 +124,8 @@ pub struct Group {
     pub image: String,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub tab: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub pinned: bool,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub label: String,
 }
@@ -134,6 +136,7 @@ pub struct Look {
     pub icon: Option<String>,
     pub image: Option<String>,
     pub tab: Option<bool>,
+    pub pinned: Option<bool>,
     pub label: Option<String>,
 }
 
@@ -271,6 +274,9 @@ pub fn restyle_group(groups: &mut [Group], id: &str, look: Look) -> Result<(), S
     }
     if let Some(tab) = look.tab {
         group.tab = tab;
+    }
+    if let Some(pinned) = look.pinned {
+        group.pinned = pinned;
     }
     Ok(())
 }
@@ -732,12 +738,13 @@ mod tests {
             color: Some("#4ADE80".into()),
             icon: Some("cart".into()),
             tab: Some(true),
+            pinned: Some(true),
             label: Some("top".into()),
             ..Look::default()
         };
         restyle_group(&mut groups, "a", look).unwrap();
         assert_eq!(groups[0].color, "#4ADE80");
-        assert!(groups[0].tab);
+        assert!(groups[0].tab && groups[0].pinned);
         let bad = Look {
             label: Some("middle".into()),
             ..Look::default()

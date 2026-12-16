@@ -34,9 +34,9 @@ export type Project = {
   branch: string | null
 }
 
-export type Group = { id: string; name: string; parent: string; color?: string; icon?: string; image?: string; tab?: boolean; label?: '' | 'top' | 'low' }
+export type Group = { id: string; name: string; parent: string; color?: string; icon?: string; image?: string; tab?: boolean; pinned?: boolean; label?: '' | 'top' | 'low' }
 
-export type Look = Partial<Pick<Group, 'color' | 'icon' | 'image' | 'tab' | 'label'>>
+export type Look = Partial<Pick<Group, 'color' | 'icon' | 'image' | 'tab' | 'pinned' | 'label'>>
 
 type Tree = { groups: Group[]; projects: Project[] }
 

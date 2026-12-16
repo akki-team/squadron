@@ -8,7 +8,7 @@
   import { needsYou, pullWait } from './pulls.svelte'
   import { tucked } from './stream'
   import { ALWAYS, contained, inBar, rows, tabClosed, within } from './groups'
-  import { chain, logoFor, nameFor, tabItems, type TabItem } from './grouptabs'
+  import { chain, logoFor, nameFor, owner, tabItems, type TabItem } from './grouptabs'
   import GroupTile from './GroupTile.svelte'
     import { getVersion } from '@tauri-apps/api/app'
   import { checkNow, update } from './update.svelte'
@@ -19,7 +19,7 @@
   import { badgeOf, extensionItem, extensionWaits, runItem, waitCount } from './extensions.svelte'
   import ExtensionPages from './ExtensionPages.svelte'
   import { hint, saveSettings, settings } from './settings.svelte'
-  import { editProject, ordered, orderProjects, projects, type Project } from './projects.svelte'
+  import { editProject, ordered, orderProjects, projects, restyleGroup, type Project } from './projects.svelte'
   import { showPulls } from './linked.svelte'
   import { t } from './i18n/index.svelte'
   import Icon from './Icon.svelte'
@@ -70,16 +70,17 @@
   let moreOpen = $state(false)
   let pullsOpen = $state(false)
   let search = $state('')
-  let context = $state<{ path: string; x: number; y: number } | null>(null)
+  let context = $state<{ path?: string; group?: string; row?: boolean; x: number; y: number } | null>(null)
   const activity = (path: string) => {
     const list = ofProject(path)
     return { busy: list.some((a) => a.status === 'working' || calling(a)), last: Math.max(0, ...list.map((a) => a.since)) }
   }
   const target = $derived(projects.list.find((p) => p.path === context?.path))
   const closed = $derived(!!target && tabClosed(target, activity(target.path).last))
+  const targetGroup = $derived(projects.groups.find((g) => g.id === context?.group))
 
   const minute = $derived(Math.floor(clock.now / 60_000) * 60_000)
-  const tabs = $derived(ordered().filter((p) => inBar(p, projects.current, activity(p.path), minute, settings.tab_hours)))
+  const tabs = $derived(ordered().filter((p) => owner(projects.groups, p)?.pinned || inBar(p, projects.current, activity(p.path), minute, settings.tab_hours)))
   const items = $derived(tabItems(projects.groups, tabs))
   const keyOf = (item: TabItem) => (item.kind === 'group' ? `group:${item.group.id}` : item.project.path)
   const holds = (item: TabItem, path: string) => (item.kind === 'group' ? item.projects.some((p) => p.path === path) : item.project.path === path)
@@ -184,6 +185,11 @@
     for (const path of paths) await editProject(path, { tab_closed_at: now })
   }
 
+  async function removeGroupTab(id: string) {
+    if (projects.groups.find((g) => g.id === id)?.pinned) await restyleGroup(id, { pinned: false })
+    await removeTab(...tabs.filter((p) => owner(projects.groups, p)?.id === id).map((p) => p.path))
+  }
+
   function closeMenus(event: MouseEvent) {
     if (!(event.target as HTMLElement).closest('[data-menu]')) {
       menuOpen = false
@@ -281,10 +287,12 @@
   {#if cur}
     {#if name}<span class="gname">{name}</span><span class="crumbsep" aria-hidden="true">›</span>{/if}
     {cur.name}
+    {#if item.group.pinned}{@render pin()}{/if}
     {@render together(cur, all.filter((p) => p !== cur))}
   {:else if !compact}
     {#if name}<span class="gname">{name}</span>{/if}
     {rep.name}
+    {#if item.group.pinned}{@render pin()}{/if}
     {@render urgent(all)}
   {/if}
 {/snippet}
@@ -303,7 +311,7 @@
     <div class="ghead">
       <GroupTile group={logoFor(projects.groups, g, item.projects.find((p) => p.path === projects.current))} size={30} />
       <span
-        ><strong>{g.name}</strong><small
+        ><strong>{g.name}{#if g.pinned}{@render pin()}{/if}</strong><small
           >{[chain(projects.groups, g.id).slice(0, -1).map((x) => x.name).join(' › '), t('shell.groupOpen', { count: item.projects.length }), t('shell.groupProjects', { count: all.length })]
             .filter(Boolean)
             .join(' · ')}</small
@@ -359,6 +367,7 @@
     style:padding-left="{10 + depth * 16}px"
     aria-current={project.path === projects.current ? 'page' : undefined}
     onclick={() => choose(project.path)}
+    oncontextmenu={(e) => (e.preventDefault(), (context = { path: project.path, row: true, x: e.clientX, y: e.clientY }))}
   >
     <ProjectMark {project} size={16}><span class="dot" aria-hidden="true"></span></ProjectMark><span class="grow">{project.name}</span>
     {#if place}<span class="count">{place}</span>{/if}
@@ -470,7 +479,7 @@
             role="group"
             class="tab grp {glow(item.projects.some((p) => working(p.path)))}"
             use:fx={item.projects.some((p) => working(p.path)) ? settings.tab_effect : ''}
-            oncontextmenu={(e) => (e.preventDefault(), (context = { path: rep.path, x: e.clientX, y: e.clientY }))}
+            oncontextmenu={(e) => (e.preventDefault(), (groupOpen = null), (context = { group: g.id, x: e.clientX, y: e.clientY }))}
             class:compact={fit.compact && !isActive(item)}
             class:ring={settings.tab_ring !== 'off' && members(g.id).some((p) => waiting(p.path))}
             aria-current={isActive(item) ? 'page' : undefined}
@@ -489,8 +498,8 @@
               data-keep
               aria-label={t('shell.removeNamedFromTabBar', { name: g.name })}
               title={t('shell.removeFromTabBar')}
-              onclick={(e) => (e.stopPropagation(), removeTab(...item.projects.map((p) => p.path)))}
-              onkeydown={(e) => e.key === 'Enter' && (e.stopPropagation(), removeTab(...item.projects.map((p) => p.path)))}
+              onclick={(e) => (e.stopPropagation(), removeGroupTab(g.id))}
+              onkeydown={(e) => e.key === 'Enter' && (e.stopPropagation(), removeGroupTab(g.id))}
               ><Icon name="close" size={8} /></span
             >
           </div>
@@ -580,8 +589,22 @@
     <button class="win" aria-label={t('common.close')} onclick={() => appWindow.close()}><Icon name="close" /></button>
   </div>
 
-  {#if context && target}
-    <div class="menu context" role="menu" aria-label={t('shell.actionsOf', { name: target.name })} data-menu use:inView={context}>
+  {#if context && targetGroup}
+    {@const g = targetGroup}
+    <div class="menu context wide" role="menu" aria-label={t('shell.actionsOf', { name: g.name })} data-menu use:inView={context}>
+      <span class="section head"><GroupTile group={logoFor(projects.groups, g)} /><span class="grow">{g.name}</span></span>
+      <button role="menuitem" onclick={() => (restyleGroup(g.id, { pinned: !g.pinned }), (context = null))}>
+        <Icon name="pin" />
+        {g.pinned ? t('shell.unpinGroupFromTabBar') : t('shell.pinGroupToTabBar')}
+      </button>
+      <button role="menuitem" onclick={() => (removeGroupTab(g.id), (context = null))}>
+        <Icon name="close" />
+        {t('shell.removeGroupFromTabBar')}
+      </button>
+    </div>
+  {:else if context && target}
+    <div class="menu context" class:wide={context.row} role="menu" aria-label={t('shell.actionsOf', { name: target.name })} data-menu use:inView={context}>
+      {#if context.row}<span class="section head" style:--project={target.color}><ProjectMark project={target} size={16}><span class="dot" aria-hidden="true"></span></ProjectMark><span class="grow">{target.name}</span></span>{/if}
       <button role="menuitem" onclick={() => (editProject(target.path, { pinned: !target.pinned }), (context = null))}>
         <Icon name="pin" />
         {target.pinned ? t('shell.unpinFromTabBar') : t('shell.pinToTabBar')}
@@ -752,6 +775,23 @@
   .menu.context {
     position: fixed;
     width: 220px;
+  }
+
+  .menu.context.wide {
+    width: 300px;
+  }
+
+  .section.head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .section.head .grow {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .menu.context svg,
@@ -1132,6 +1172,9 @@
   }
 
   .ghead strong {
+    display: flex;
+    align-items: center;
+    gap: 6px;
     font-weight: 700;
     color: var(--text-strong);
   }
