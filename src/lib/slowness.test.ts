@@ -12,6 +12,10 @@ describe('lateBy', () => {
   it('ignores a system sleep', () => {
     expect(lateBy(0, 3_600_000)).toBe(0)
   })
+  it('ignores the wake from a system sleep, whose clock only counts the resume', () => {
+    expect(lateBy(0, 2351, 4_380_000)).toBe(0)
+    expect(lateBy(0, 2351, 2360)).toBe(2251)
+  })
 })
 
 describe('during', () => {
