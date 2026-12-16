@@ -78,6 +78,8 @@ export type Config = {
   notify_runs: NotifyRuns
   notify_remote: NotifyRemote
   remote_new_agents: boolean
+  badge: boolean
+  badge_sources: string[]
   merge_others: 'second' | 'menu' | 'hidden'
   merge_review: 'banner' | 'header'
   merge_method: 'repo' | MergeMethod
@@ -149,6 +151,8 @@ export const settings = $state<Config>({
   notify_runs: 'failures',
   notify_remote: 'keep',
   remote_new_agents: false,
+  badge: true,
+  badge_sources: ['waiting', 'turn'],
   merge_others: 'menu',
   merge_review: 'banner',
   merge_method: 'repo',
