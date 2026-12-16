@@ -313,6 +313,28 @@ mod tests {
     }
 
     #[test]
+    fn reads_reviewers_and_people_with_or_without_ids() {
+        let old: Reviewer =
+            serde_json::from_str(r#"{"name":"Ada","avatar":"a.png","verdict":"waiting"}"#).unwrap();
+        assert_eq!((old.id.as_str(), old.verdict.as_str()), ("", "waiting"));
+        let old: Person = serde_json::from_str(r#"{"name":"Ada","avatar":"a.png"}"#).unwrap();
+        assert!(old.id.is_empty() && old.login.is_empty() && old.name == "Ada");
+        let new: Person =
+            serde_json::from_str(r#"{"id":"42","login":"ada","name":"Ada","avatar":""}"#).unwrap();
+        assert_eq!((new.id.as_str(), new.login.as_str()), ("42", "ada"));
+        let people: Input<PeopleArgs> = input(r#"{"args":{"number":7}}"#).unwrap();
+        assert_eq!((people.args.number, people.args.query.as_str()), (7, ""));
+        let asked: Input<ReviewersArgs> =
+            input(r#"{"args":{"number":7,"add":["ada"],"remove":["bob"]}}"#).unwrap();
+        assert_eq!(
+            (asked.args.add, asked.args.remove),
+            (vec!["ada".to_string()], vec!["bob".to_string()])
+        );
+        let bare: Input<ReviewersArgs> = input(r#"{"args":{"number":7}}"#).unwrap();
+        assert!(bare.args.add.is_empty() && bare.args.remove.is_empty());
+    }
+
+    #[test]
     fn writes_errors_the_core_reads() {
         let error: Value = serde_json::from_str(&unsupported("runs")).unwrap();
         assert_eq!(error["code"], "unsupported");
