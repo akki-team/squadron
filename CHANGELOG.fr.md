@@ -1,5 +1,25 @@
 # Nouveautés
 
+## 0.95.0 · 2026-12-16
+
+### Barre d’onglets
+- Clic droit sur l’onglet d’un groupe pour épingler le groupe à la barre d’onglets : tous ses projets y restent, avec une épingle après son nom. Le même menu retire le groupe de la barre d’onglets.
+- Clic droit sur un projet dans la liste d’un onglet de groupe pour l’épingler, le retirer de la barre d’onglets ou ouvrir ses paramètres.
+
+### Notifications
+- L’icône de Squadron dans le dock affiche le nombre de ce qui vous attend, avec ses sources choisies dans Paramètres › Notifications.
+
+### Spotlight
+- Spotlight affiche d’abord les agents du projet en cours, dans leur propre section, puis les autres projets.
+
+### Pull requests
+- Sur vos propres pull requests, vous pouvez demander ou retirer des relecteurs depuis la liste, quand l’extension de la forge le permet.
+
+### Correctifs
+- Revenir sur l’un des trois derniers projets l’affiche aussitôt, et changer d’agent est plus léger.
+- Le bouton Voir le diff du Kanban apparaît sur les cartes dont l’agent n’a pas été ouvert depuis le lancement de Squadron.
+- Le journal des gels ne signale plus le réveil après une mise en veille comme un gel.
+
 ## 0.94.0 · 2026-12-15
 
 ### Dépannage

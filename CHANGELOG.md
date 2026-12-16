@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.95.0 · 2026-12-16
+
+### Tab bar
+- Right-click a group tab to pin the group to the tab bar: all its projects stay there, with a pin after its name. Remove the group from the tab bar from the same menu.
+- Right-click a project in a group tab's list to pin it, remove it from the tab bar or open its settings.
+
+### Notifications
+- Squadron's dock icon shows a count of what waits for you, with its sources chosen in Settings › Notifications.
+
+### Spotlight
+- Spotlight lists the current project's agents first, under their own section, then the other projects.
+
+### Pull requests
+- On your own pull requests, ask or drop reviewers from the list, when the forge extension supports it.
+
+### Fixes
+- Switching back to one of the last three projects shows it at once, and switching agents is lighter.
+- The Kanban's See the diff button shows on cards whose agent has not been opened since Squadron started.
+- The freeze log no longer reports the wake from a system sleep as a freeze.
+
 ## 0.94.0 · 2026-12-15
 
 ### Troubleshooting
