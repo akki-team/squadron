@@ -6,6 +6,7 @@
 </script>
 
 <script lang="ts">
+  import { viewShown } from './shownView'
   import { invoke } from '@tauri-apps/api/core'
   import { tick, untrack, type Snippet } from 'svelte'
   import { slide } from 'svelte/transition'
@@ -392,8 +393,10 @@
     })
   })
 
+  const inView = viewShown()
+
   function nextKey(e: KeyboardEvent) {
-    if (!reviewing || !spots.length || !(is(e, 'nextSpot') || is(e, 'previousSpot')) || !body?.offsetParent) return
+    if (!inView() || !reviewing || !spots.length || !(is(e, 'nextSpot') || is(e, 'previousSpot')) || !body?.offsetParent) return
     if ((e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable="true"]')) return
     e.preventDefault()
     step(is(e, 'nextSpot') ? 1 : -1)

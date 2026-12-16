@@ -39,14 +39,16 @@
   import { load, move, projects, toggleBoard, togglePulls, type Project } from './projects.svelte'
   import { errorText, t } from './i18n/index.svelte'
   import { mounting } from './slowness'
+  import { provideShown } from './shownView'
 
   $effect(mounting('ProjectView'))
 
-  let { project, overlay }: { project: Project; overlay?: Snippet } = $props()
+  let { project, overlay, shown: visible = true }: { project: Project; overlay?: Snippet; shown?: boolean } = $props()
+  provideShown(() => visible)
   let error = $state('')
 
   $effect(() => {
-    if (!ui.creating) return
+    if (!ui.creating || !visible) return
     untrack(() => {
       ui.creating = false
       composing[project.path] = true

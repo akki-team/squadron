@@ -37,7 +37,7 @@
 
   function measure() {
     view = { w: innerWidth, h: innerHeight }
-    const el = stop?.el ? document.querySelector(stop.el) : null
+    const el = stop?.el ? [...document.querySelectorAll(stop.el)].find((e) => !e.closest('[inert]')) : null
     const r = el?.getBoundingClientRect()
     const next = r && r.width && r.height ? { x: r.left - PAD, y: r.top - PAD, w: r.width + PAD * 2, h: r.height + PAD * 2 } : null
     if (JSON.stringify(next) !== JSON.stringify(rect)) rect = next
@@ -99,7 +99,7 @@
   function focusables() {
     const box = tour.end ? end : card
     const own = [...(box?.querySelectorAll<HTMLElement>('button:not(:disabled)') ?? [])]
-    const allow = stop?.you && stop.el && !tour.allowed ? [...document.querySelectorAll<HTMLElement>(`${stop.el} button:not(:disabled)`)] : []
+    const allow = stop?.you && stop.el && !tour.allowed ? [...document.querySelectorAll<HTMLElement>(`${stop.el} button:not(:disabled)`)].filter((e) => !e.closest('[inert]')) : []
     return [...allow, ...own]
   }
 

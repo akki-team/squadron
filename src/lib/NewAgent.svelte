@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { viewShown } from './shownView'
   import { hint, is, settings } from './settings.svelte'
   import { getCurrentWebview } from '@tauri-apps/api/webview'
   import { open as chooseFiles } from '@tauri-apps/plugin-dialog'
@@ -163,7 +164,10 @@
     stopDictation(promptFor(hints, words.map((w) => w.text)), words, (said) => message.dictate(said))
   }
 
+  const inView = viewShown()
+
   function dictationKeys(e: KeyboardEvent) {
+    if (!inView()) return
     const shortcut = binding(settings.keys, 'dictate')
     const own = combo(e).split('+').pop() === shortcut.split('+').pop()
     if (e.type === 'keyup') {
@@ -229,6 +233,7 @@
   const clip = imagePaste(attach, (e) => (attachError = e))
 
   $effect(() => {
+    if (!inView()) return
     let stop: (() => void) | undefined
     let gone = false
     untrack(() => ui.drops++)

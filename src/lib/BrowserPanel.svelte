@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { viewShown } from './shownView'
   import Icon from './Icon.svelte'
   import { invoke } from '@tauri-apps/api/core'
   import { untrack } from 'svelte'
@@ -88,6 +89,7 @@
   })
 
   const viewed = $derived(tab?.id)
+  const inView = viewShown()
   const painted = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
 
   $effect(() => {
@@ -99,8 +101,10 @@
     const tick = async () => {
       frame = requestAnimationFrame(tick)
       if (busy || !screen) return
-      const b = screen.getBoundingClientRect()
-      const hide = annotating || !b.width || !b.height || covered(b)
+      const away = !inView()
+      if (away && placed === 'hidden') return
+      const b = away ? new DOMRect() : screen.getBoundingClientRect()
+      const hide = away || annotating || !b.width || !b.height || covered(b)
       const key = hide ? 'hidden' : landed.has(id) ? [b.x, b.y, b.width, b.height].map(Math.round).join() : 'away'
       if (key === placed) return
       busy = true

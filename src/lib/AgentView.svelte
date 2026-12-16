@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { viewShown } from './shownView'
   import { copyText } from './clipboard'
   import { invoke } from '@tauri-apps/api/core'
   import { tick, untrack, type Snippet } from 'svelte'
@@ -197,7 +198,10 @@
 
   let down = false
 
+  const inView = viewShown()
+
   function dictationKeys(e: KeyboardEvent) {
+    if (!inView()) return
     const shortcut = binding(settings.keys, 'dictate')
     const own = combo(e).split('+').pop() === shortcut.split('+').pop()
     if (e.type === 'keyup') {
@@ -678,7 +682,7 @@
   $effect(() => closeFind)
 
   $effect(() => {
-    if (ui.finding !== findAsked) untrack(() => ((finding = true), tick().then(() => (field?.focus(), field?.select()))))
+    if (ui.finding !== findAsked && untrack(inView)) untrack(() => ((finding = true), tick().then(() => (field?.focus(), field?.select()))))
   })
 
   function paintMatches() {
@@ -784,6 +788,7 @@
   const clip = imagePaste(attach, (e) => (attachError = e))
 
   $effect(() => {
+    if (!inView()) return
     let stop: (() => void) | undefined
     let gone = false
     untrack(() => ui.drops++)

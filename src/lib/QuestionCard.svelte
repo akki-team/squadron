@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { viewShown } from './shownView'
   import { answer } from './agents.svelte'
   import { t } from './i18n/index.svelte'
   import type { Agent, Ask } from './stream'
@@ -40,8 +41,10 @@
     field.style.height = `${field.scrollHeight + 2}px`
   }
 
+  const inView = viewShown()
+
   function keys(event: KeyboardEvent) {
-    if (!simple || (event.target as HTMLElement).closest('input, textarea, [contenteditable]')) return
+    if (!inView() || !simple || (event.target as HTMLElement).closest('input, textarea, [contenteditable]')) return
     const option = questions[0].options[Number(event.key) - 1]
     if (option) choose(questions[0], option.label)
   }

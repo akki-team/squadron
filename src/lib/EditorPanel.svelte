@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { viewShown } from './shownView'
   import { invoke } from '@tauri-apps/api/core'
   import { ask } from './asking.svelte'
   import { tick, untrack } from 'svelte'
@@ -97,7 +98,10 @@
     open(path)
   }
 
+  const inView = viewShown()
+
   function keys(event: KeyboardEvent) {
+    if (!inView()) return
     if (event.key === 'Escape' && dragging) return (event.preventDefault(), (pressed = null), (dragging = null))
     if (shortcut(event) !== 'quickOpen' || document.querySelector('dialog[open]')) return
     event.preventDefault()

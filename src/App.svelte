@@ -58,6 +58,13 @@ import './lib/extensionWindows.svelte'
   import { isDemo } from './lib/demoId'
 
   const project = $derived(current())
+  const elsewhere = $derived((projects.usage && !!projects.page) || projects.overview || projects.list.length === 0)
+  const KEEP = 3
+  let recent: string[] = []
+  const kept = $derived.by(() => {
+    if (project) recent = [project.path, ...recent.filter((path) => path !== project.path)].slice(0, KEEP)
+    return recent.flatMap((path) => projects.list.find((p) => p.path === path) ?? [])
+  })
   let task = $state<string | null>(null)
 
   const mirrored = $derived(
@@ -249,38 +256,42 @@ import './lib/extensionWindows.svelte'
   }
 </script>
 
+{#snippet overlay()}
+  {#if project && projects.board}
+    <SidePanel kind="kanban" title={t('shell.kanban')} onclose={() => (projects.board = false)}>
+      <Board {project} agents={mirrored} {actions} onpopout={popOut} onopen={(id) => (task = id)}>
+        {#snippet controls()}<PanelButtons kind="kanban" onclose={() => (projects.board = false)} />{/snippet}
+      </Board>
+    </SidePanel>
+  {:else if project && projects.pulls}
+    <SidePanel kind="pulls" title={t('shell.pullRequests')} onclose={() => (projects.pulls = false)}>
+      <PullsView {project}>
+        {#snippet controls()}<PanelButtons kind="pulls" onclose={() => (projects.pulls = false)} />{/snippet}
+      </PullsView>
+    </SidePanel>
+  {/if}
+{/snippet}
+
 <svelte:window onkeydown={shortcuts} onmessage={frameKeys} onfocus={rescan} />
 
 <div class="app">
   <Header onadd={() => (ui.adding = '')} />
   <ExtensionBanners />
-  {#if projects.usage && projects.page}
-    {#key projects.page}<GlobalPage key={projects.page} />{/key}
-  {:else if projects.overview}
-    <Overview />
-  {:else if projects.list.length === 0}
-    <EmptyProjects onadd={() => (ui.adding = '')} />
-  {:else if project}
-    {#key project.path}
-      <ProjectView {project}>
-        {#snippet overlay()}
-          {#if projects.board}
-            <SidePanel kind="kanban" title={t('shell.kanban')} onclose={() => (projects.board = false)}>
-              <Board {project} agents={mirrored} {actions} onpopout={popOut} onopen={(id) => (task = id)}>
-                {#snippet controls()}<PanelButtons kind="kanban" onclose={() => (projects.board = false)} />{/snippet}
-              </Board>
-            </SidePanel>
-          {:else if projects.pulls}
-            <SidePanel kind="pulls" title={t('shell.pullRequests')} onclose={() => (projects.pulls = false)}>
-              <PullsView {project}>
-                {#snippet controls()}<PanelButtons kind="pulls" onclose={() => (projects.pulls = false)} />{/snippet}
-              </PullsView>
-            </SidePanel>
-          {/if}
-        {/snippet}
-      </ProjectView>
-    {/key}
-  {/if}
+  <div class="views">
+    {#if projects.usage && projects.page}
+      <div class="page">{#key projects.page}<GlobalPage key={projects.page} />{/key}</div>
+    {:else if projects.overview}
+      <div class="page"><Overview /></div>
+    {:else if projects.list.length === 0}
+      <div class="page"><EmptyProjects onadd={() => (ui.adding = '')} /></div>
+    {/if}
+    {#each kept as view (view.path)}
+      {@const shown = !elsewhere && view.path === project?.path}
+      <div class="kept" class:shown inert={!shown}>
+        <ProjectView project={view} {shown} overlay={shown ? overlay : undefined} />
+      </div>
+    {/each}
+  </div>
   <StatusBar />
 </div>
 
@@ -326,5 +337,23 @@ import './lib/extensionWindows.svelte'
     display: flex;
     flex-direction: column;
     background: var(--bg-app);
+  }
+
+  .views {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .page,
+  .kept {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .kept:not(.shown) {
+    visibility: hidden;
   }
 </style>
