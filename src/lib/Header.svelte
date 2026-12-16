@@ -1069,6 +1069,15 @@
     border-radius: 4px 0 0 4px;
   }
 
+  .gmain:focus-visible {
+    outline: none;
+  }
+
+  .tab.grp:has(.gmain:focus-visible) {
+    outline: 2px solid var(--accent-soft);
+    outline-offset: 2px;
+  }
+
   .tab.grp.compact .gmain {
     padding-right: 2px;
   }
