@@ -1,4 +1,4 @@
-package squadron:api@1.37.0;
+package squadron:api@1.38.0;
 
 interface types {
   /// The agent a call is about.
@@ -237,6 +237,8 @@ interface host {
   open-new-agent: func(agent: string, draft: string) -> string;
   /// Like `open-new-agent`, in the project `project`, its folder as `agents` gives it, even without an open agent. Only within 2 s of a message from one of the extension's panels or pages, while it is on screen, holds the focus and has the pointer over it, as `show-agent`, and once a second at most with it. Since 1.22.0.
   open-new-agent-in: func(project: string, draft: string) -> result<string, string>;
+  /// Starts an agent at once in the project `project`, its folder as `agents` gives it, from `draft` as `open-new-agent` takes it, and returns the agent's id. Only `name`, `text`, `goal`, `context` and `link` are read, and `text` is required. No window opens and the view does not move: the agent shows in the agent list, `link` as its first chip. From a panel beside an agent, only in that agent's project. Same guard as `open-new-agent-in`, with which it shares its limit of one call a second. Since 1.38.0.
+  start-agent-in: func(project: string, draft: string) -> result<string, string>;
   /// Fills the open draft `id` with the keys of `draft`. `name`, `text` and `goal` stay as the user left them once they edited them. Since 1.5.0.
   update-new-agent: func(id: string, draft: string);
   /// Puts the extension's chips on the row of `agent` in the agent list, in place of those it put before; `[]` removes them. `chips` is a JSON list of 8 at most, each `{ "key": "…", "title": "…" }` with optional `url` (`https://…`, opened on click), `tone` (`ok`, `err` or `info`, a coloured dot before the key) and `logo` (`false` to leave the extension's logo out). The row shows one chip at a time, turning through those of every extension, and stops on a chip with `tone` `err`. Since 1.15.0.

@@ -959,11 +959,11 @@ export async function startCard(path: string, card: string, name: string, option
   setCards(path, cards.map((c) => (c.id === card ? { ...c, agent: id, column: 'progress' } : c)))
 }
 
-type Launch = { from?: { by: string; id?: string }; goal?: string; worktree?: string | null; dir?: string; files?: string[]; link?: Chip; review?: Agent['review'] }
+type Launch = { id?: string; quiet?: boolean; from?: { by: string; id?: string }; goal?: string; worktree?: string | null; dir?: string; files?: string[]; link?: Chip; review?: Agent['review'] }
 
-export async function create(project: string, name: string, options: Options, text: string, { from, goal = '', worktree = null, dir, files = [], link, review }: Launch = {}) {
+export async function create(project: string, name: string, options: Options, text: string, { id, quiet, from, goal = '', worktree = null, dir, files = [], link, review }: Launch = {}) {
   const fallback = text.trim().split(/\s+/).slice(0, 5).join(' ')
-  agents.list.push(newAgent(crypto.randomUUID(), project, name || fallback || t('common.newAgent'), options))
+  agents.list.push(newAgent(id ?? crypto.randomUUID(), project, name || fallback || t('common.newAgent'), options))
   const agent = agents.list.at(-1)!
   if (goal) agent.goal = { condition: goal, state: 'planned', relaunches: 0, reason: '' }
   if (dir) agent.worktree = { path: dir, branch: '' }
@@ -973,7 +973,7 @@ export async function create(project: string, name: string, options: Options, te
   if (from) agent.entries.push({ kind: 'launched', at: Date.now(), by: from.by })
   if (from?.id) agent.startedBy = from.id
   if (settings.pin_new_agents) agent.pinned = true
-  if (!from?.id || find(from.id)?.project !== project) agents.current[project] = agent.id
+  if (!quiet && (!from?.id || find(from.id)?.project !== project)) agents.current[project] = agent.id
   if (text.trim() || files.length) userMessage(agent, text, [], files)
   else {
     agent.status = 'done'

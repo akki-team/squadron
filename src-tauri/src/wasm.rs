@@ -528,7 +528,7 @@ impl Host {
         let mut kept = self.kept.lock().unwrap();
         if kept.shown.is_some_and(|at| at.elapsed() < SHOW_EVERY) {
             return Err(format!(
-                "{call} waits a second after show-agent, open-new-agent-in or page-open."
+                "{call} waits a second after show-agent, open-new-agent-in, start-agent-in or page-open."
             ));
         }
         kept.shown = Some(Instant::now());
@@ -1284,6 +1284,17 @@ impl squadron::api::host::Host for Host {
             json!({"project": project, "draft": id, "fields": draft}),
         )?;
         Ok(id)
+    }
+
+    fn start_agent_in(&mut self, project: String, draft: String) -> Result<String, String> {
+        self.once_a_second("start-agent-in")?;
+        self.ask(
+            "start-agent-in",
+            json!({"project": project, "fields": draft}),
+        )?
+        .as_str()
+        .map(String::from)
+        .ok_or_else(|| "Squadron did not answer.".into())
     }
 
     fn update_new_agent(&mut self, id: String, draft: String) {
@@ -4349,6 +4360,28 @@ mod tests {
         assert_eq!(told.len(), 1);
         assert_eq!(told[0]["project"], "/p/app");
         assert_eq!(told[0]["fields"], "{}");
+    }
+
+    #[test]
+    fn starts_an_agent_in_a_project_once_a_second() {
+        use squadron::api::host::Host as _;
+        let (mut host, told) = self::host(&[], |call, _| match call {
+            "start-agent-in" => Ok(json!("a9")),
+            _ => Ok(Value::Null),
+        });
+        assert_eq!(
+            host.start_agent_in("/p/app".into(), r#"{"text":"Fix it"}"#.into()),
+            Ok("a9".into())
+        );
+        assert!(
+            host.open_new_agent_in("/p/app".into(), "{}".into())
+                .unwrap_err()
+                .contains("a second")
+        );
+        let told = told.lock().unwrap();
+        assert_eq!(told.len(), 1);
+        assert_eq!(told[0]["project"], "/p/app");
+        assert_eq!(told[0]["fields"], r#"{"text":"Fix it"}"#);
     }
 
     #[test]
