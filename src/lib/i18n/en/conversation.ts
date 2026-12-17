@@ -32,7 +32,7 @@ export default {
   hideTask: 'Hide',
   hideTaskHelp: 'Keep the task running without showing it in the conversation or the agent list',
   tuckedTasks: { one: '{count} task in the background', other: '{count} tasks in the background' },
-  pullMergeWait: 'PR #{number} is ready and waiting for your merge',
+  pullMergeWait: 'PR #{number} is waiting for your merge',
   pullMergeResumes: 'Claude will resume on its own once it is merged',
   openPullPage: 'Open the PR',
   pullChecksWait: 'Squadron is following the checks of PR #{number}',
