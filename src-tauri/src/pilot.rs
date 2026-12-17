@@ -154,7 +154,7 @@ struct EnableTools {
 struct WaitPull {
     /// The number of the pull request, in your project's repository.
     number: u64,
-    /// checks: until every check has finished. merged: until it is merged or closed without merge.
+    /// checks: until every check has finished. merged: until it is merged or closed without merge, or a check fails.
     until: String,
 }
 
@@ -558,7 +558,7 @@ impl Pilot {
         self.forward(&parts, "enable_tools", json!(args)).await
     }
 
-    /// Waits for a pull request in your place: Squadron follows it through the forge, with no call from you while it waits, and sends you one message when the state is reached. until=checks: once every check has finished (all green, a failed check with its link, or no checks). until=merged: once it is merged or closed without merge. End your turn right after this call and never poll the pull request yourself (no gh pr checks --watch, no loop on gh pr view).
+    /// Waits for a pull request in your place: Squadron follows it through the forge, with no call from you while it waits, and sends you one message when the state is reached. until=checks: once every check has finished (all green, a failed check with its link, or no checks). until=merged: once it is merged or closed without merge, or once a check fails. End your turn right after this call and never poll the pull request yourself (no gh pr checks --watch, no loop on gh pr view).
     #[tool]
     async fn wait_pull(
         &self,

@@ -1046,11 +1046,13 @@ export async function followWaits() {
     try {
       const dir = workdir(agent)
       const pull = await invoke<Pull>('numbered_pull', { dir, number: wait.number })
-      const runs = wait.until === 'checks' && pull.checks === 'failing' ? await invoke<Run[]>('pipeline_runs', { dir, repository: projects.list.find((p) => p.path === agent.project)?.repository ?? '' }).catch(() => []) : []
+      const runs = pull.checks === 'failing' && !(wait.until === 'merged' && wait.failing) ? await invoke<Run[]>('pipeline_runs', { dir, repository: projects.list.find((p) => p.path === agent.project)?.repository ?? '' }).catch(() => []) : []
       wait.auto = autoMerges(pull)
       wait.pending = pull.checks === 'pending'
       const text = pullOutcome(wait, pull, Date.now(), runs)
-      if (text && agent.pullWait === wait && (agent.status !== 'working' || agent.held)) {
+      const free = agent.status !== 'working' || agent.held
+      if (pull.checks !== 'failing' || free) wait.failing = pull.checks === 'failing'
+      if (text && agent.pullWait === wait && free) {
         agent.pullWait = undefined
         persist(agent)
         send(agent.id, text, [], [], '', 'Squadron followed this pull request for you.')

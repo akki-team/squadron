@@ -212,7 +212,7 @@ export type Agent = {
   mcpFailed?: boolean
 }
 
-export type PullWait = { number: number; until: 'checks' | 'merged'; since: number; url?: string; polled?: number; auto?: boolean; pending?: boolean }
+export type PullWait = { number: number; until: 'checks' | 'merged'; since: number; url?: string; polled?: number; auto?: boolean; pending?: boolean; failing?: boolean }
 
 export type LegacyArtifact = { id: string; title: string; kind: 'html' | 'svg' | 'markdown'; content: string; version: number; at: number; link?: string }
 

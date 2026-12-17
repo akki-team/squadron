@@ -22,6 +22,12 @@ describe('waiting for a pull request', () => {
     expect(pullOutcome(checks, pull('open', null), 1_000 + NO_CHECKS_AFTER)).toBe('PR #42: no checks')
   })
 
+  it('tells a check that starts failing to an agent waiting for the merge, once', () => {
+    expect(pullOutcome(merged, pull('open', 'failing'), 2_000, [run({})])).toBe('PR #42: check test failed: https://forge/run/7')
+    expect(pullOutcome({ ...merged, failing: true }, pull('open', 'failing'), 2_000)).toBeNull()
+    expect(pullOutcome({ ...merged, failing: true }, pull('merged', 'failing'), 2_000)).toBe('PR #42 merged')
+  })
+
   it('waits for the merge past the checks, and tells a merge or a close in both modes', () => {
     expect(pullOutcome(merged, pull('open', 'passing'), 2_000)).toBeNull()
     expect(pullOutcome(merged, pull('open', null), 10_000_000)).toBeNull()

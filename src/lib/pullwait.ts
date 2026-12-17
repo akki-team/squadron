@@ -8,7 +8,7 @@ export function pullOutcome(wait: PullWait, pull: Pick<Pull, 'state' | 'checks' 
   const n = `PR #${wait.number}`
   if (pull.state === 'merged') return `${n} merged`
   if (pull.state !== 'open') return `${n} closed without merge`
-  if (wait.until === 'merged') return null
+  if (wait.until === 'merged' && (pull.checks !== 'failing' || wait.failing)) return null
   if (pull.checks === 'passing') return `${n}: all checks green`
   if (pull.checks === 'failing') {
     const failed = runs.find((r) => r.status === 'failure' && (r.pull === wait.number || (r.pull == null && r.branch === pull.branch)))
