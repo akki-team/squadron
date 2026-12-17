@@ -3,7 +3,7 @@
 ## 0.96.0 · 2026-12-17
 
 ### Agents
-- Les onglets Agents et Reviews affichent un anneau qui tourne tant qu’un de leurs agents travaille.
+- Les onglets Agents et Relectures affichent un anneau qui tourne tant qu’un de leurs agents travaille.
 
 ### Extensions
 - API 1.38.0 : host::start-agent-in lance un agent depuis un clic dans un panneau, sans passer par le formulaire Nouvel agent, et laisse la vue et le panneau en place.
