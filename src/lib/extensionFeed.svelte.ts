@@ -5,7 +5,7 @@ import { isDemo } from './demoId'
 import { listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { activityOf, agentChanges, groupOf, projectChanges, projectOf, usageOf, type AgentActivity, type Fed } from './activity'
-import { agents, archived, archiveShown, claudeApi, shownQuietly, find, limits, show, shownAgent, type Archived } from './agents.svelte'
+import { agents, archived, archiveShown, claudeApi, create, shownQuietly, find, limits, show, shownAgent, type Archived } from './agents.svelte'
 import { boot, finished } from './boot.svelte'
 import { active, frameOf, grantsOf, panelOpening, panelsOf } from './extensions'
 import { frames } from './frames'
@@ -13,7 +13,8 @@ import { draftIn, extensionItem, extensions, openPage, openPanel, pagePanel, pan
 import { gestures, raiseMain } from './extensionWindows.svelte'
 import { layout } from './layout.svelte'
 import type { Details, Installed } from './plugins'
-import { projects } from './projects.svelte'
+import { parseDraft } from './newAgentDraft'
+import { defaultsFor, projects } from './projects.svelte'
 import { settings } from './settings.svelte'
 
 const ACTIVITY = 'agents:activity'
@@ -110,6 +111,23 @@ async function newAgentIn(extension: string, project: string, draft: string, fie
   draftIn(extension, draft, project, '', fields)
 }
 
+function startAgentIn(extension: string, project: string, fields: string) {
+  const windowed = gesture(extension, 'start-agent-in')
+  if (!windowed && !projects.usage && project !== projects.current) throw new Error(`From a panel beside an agent, start-agent-in only starts an agent in that agent's project, ${projects.current}.`)
+  if (isDemo(project) || !projects.list.some((p) => p.path === project && p.exists)) throw new Error(`No project has the folder ${project}.`)
+  const draft = parseDraft(fields)
+  const text = draft.text?.trim()
+  if (!text) throw new Error('The draft needs a "text", the first message of the agent.')
+  const id = crypto.randomUUID()
+  void create(project, draft.name?.trim() ?? '', defaultsFor(project), [text, draft.context?.trim()].filter(Boolean).join('\n\n'), {
+    id,
+    quiet: true,
+    goal: draft.goal?.trim(),
+    link: draft.link ? { ...draft.link, extension } : undefined,
+  })
+  return id
+}
+
 let saving = false
 
 function saveAs(extension: string, id: string, name: string) {
@@ -187,6 +205,7 @@ const CALLS: Record<string, (extension: string, args: Record<string, unknown>) =
   'show-agent': (extension, args) => showAgent(extension, String(args.agent)).then(() => null),
   'page-open': (extension, args) => pageOpen(extension, String(args.page)).then(() => null),
   'open-new-agent-in': (extension, args) => newAgentIn(extension, String(args.project), String(args.draft), String(args.fields)).then(() => null),
+  'start-agent-in': (extension, args) => startAgentIn(extension, String(args.project), String(args.fields)),
   'panel-open': (extension, args) => openFromHost(extension, String(args.panel)).then(() => null),
 }
 
