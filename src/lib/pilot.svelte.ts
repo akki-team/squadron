@@ -131,6 +131,7 @@ const tools: Record<string, (caller: Agent, args: Record<string, any>) => unknow
       model: pick(args.model ?? own(defined?.model ?? known.find((a) => a.name === persona)?.model, allowed), allowed, defaultsFor(project.path).model, 'model'),
       effort: pick(args.effort ?? own(defined?.effort, EFFORTS), EFFORTS, defaultsFor(project.path).effort, 'effort'),
       mode: pick(args.mode, MODES, defaultsFor(project.path).mode, 'mode'),
+      account: defaultsFor(project.path).account,
     }
     const name = String(args.name ?? '').trim() || card?.title || ''
     const goal = String(args.done_when ?? '').trim() || card?.goal || ''

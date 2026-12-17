@@ -129,6 +129,13 @@ impl Agents {
         }
     }
 
+    pub fn refresh_account(&self, account: &str) {
+        for agent in self.list.lock().unwrap().values_mut() {
+            agent.stale |= agent.options.account.as_deref() == Some(account)
+                && agent.session.as_ref().is_some_and(Session::alive);
+        }
+    }
+
     fn mcp(&self, id: &str) -> Option<String> {
         let endpoint = self.endpoint.lock().unwrap();
         let (port, dir) = endpoint.as_ref()?;
@@ -385,8 +392,9 @@ impl Agents {
                     .control(serde_json::json!({"subtype": "set_model", "model": options.model}))
                     .map_err(|e| e.to_string())?;
             }
-            agent.stale |=
-                options.effort != agent.options.effort || options.advisor != agent.options.advisor;
+            agent.stale |= options.effort != agent.options.effort
+                || options.advisor != agent.options.advisor
+                || options.account != agent.options.account;
         }
         agent.options = options;
         Ok(())
@@ -704,6 +712,7 @@ fn spawn(
         agent.at.as_deref(),
         agents.mcp(id).as_deref(),
     );
+    crate::accounts::apply(&mut cmd, agent.options.account.as_deref())?;
     let workdir = dir.to_path_buf();
     let isolated = agent.isolated_in(dir);
     if isolated || restricted {
@@ -857,6 +866,7 @@ mod tests {
             mode: "default".into(),
             agent: None,
             advisor: None,
+            account: None,
         };
         agents
             .register("a1", PathBuf::from("/tmp"), options, None, false, false)
@@ -883,6 +893,7 @@ mod tests {
             mode: "default".into(),
             agent: None,
             advisor: None,
+            account: None,
         };
         let session = "2654721f-e7e6-4b3c-a2a7-25979e1d1873";
         agents
@@ -921,6 +932,7 @@ mod tests {
             mode: "default".into(),
             agent: None,
             advisor: None,
+            account: None,
         };
         agents
             .register(
@@ -979,6 +991,7 @@ mod tests {
             mode: "default".into(),
             agent: None,
             advisor: None,
+            account: None,
         }
     }
 

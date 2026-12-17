@@ -2,7 +2,12 @@
   import { getVersion } from '@tauri-apps/api/app'
   import { invoke } from '@tauri-apps/api/core'
   import { onMount } from 'svelte'
-  import { clock, limits, type Limit } from './agents.svelte'
+  import { accountOf, severalAccounts } from './accounts.svelte'
+  import AccountsPanel from './AccountsPanel.svelte'
+  import { clock, find, shownAgent } from './agents.svelte'
+  import Avatar from './Avatar.svelte'
+  import { limitsOf, type Limit } from './limits.svelte'
+  import Meter from './Meter.svelte'
   import { time } from './format'
   import { update } from './update.svelte'
   import { date, number, t, type Key } from './i18n/index.svelte'
@@ -78,7 +83,15 @@
 
   const gb = (bytes: number) => number(bytes / 2 ** 30, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
   const percent = (ratio: number) => number(ratio, { style: 'percent', maximumFractionDigits: 0 })
-  const level = (ratio: number) => (ratio >= 0.9 ? 'high' : ratio >= 0.75 ? 'warm' : '')
+
+  const account = $derived(accountOf((find(shownAgent() ?? '')?.options ?? settings.defaults).account))
+  const limits = $derived(limitsOf(account.id))
+  let accountsAt = $state<{ right: number; bottom: number } | null>(null)
+
+  function toggleAccounts(e: MouseEvent) {
+    const box = (e.currentTarget as HTMLElement).getBoundingClientRect()
+    accountsAt = accountsAt ? null : { right: Math.max(8, innerWidth - box.right - 160), bottom: innerHeight - box.top + 6 }
+  }
 
   function resets(at: number, soon: Key, later: Key) {
     return Math.abs(at - clock.now) < 20 * 3600_000 ? t(soon, { time: time(at) }) : t(later, { day: date(at, { weekday: 'short' }), time: time(at) })
@@ -93,10 +106,6 @@
     ).filter((w): w is [string, string, Limit] => !!w[2]),
   )
 </script>
-
-{#snippet meter(ratio: number)}
-  <span class="meter {level(ratio)}" aria-hidden="true"><span style:width="{Math.min(ratio, 1) * 100}%"></span></span>
-{/snippet}
 
 <footer class="status">
   {#if version}<span class="item">Squadron <span class="mono">{version}</span></span>{/if}
@@ -113,7 +122,7 @@
       onmouseleave={leave}
       onclick={(e) => toggle('cpu', e)}
     >
-      {t('shell.cpu')} {@render meter(load.cpu / 100)}<span class="mono">{percent(load.cpu / 100)}</span>
+      {t('shell.cpu')} <Meter ratio={load.cpu / 100} /><span class="mono">{percent(load.cpu / 100)}</span>
     </button>
     <button
       class="item load"
@@ -124,7 +133,7 @@
       onmouseleave={leave}
       onclick={(e) => toggle('memory', e)}
     >
-      {t('shell.memory')} {@render meter(load.used / load.total)}<span class="mono">{t('shell.gigabytes', { used: gb(load.used), total: gb(load.total) })}</span>
+      {t('shell.memory')} <Meter ratio={load.used / load.total} /><span class="mono">{t('shell.gigabytes', { used: gb(load.used), total: gb(load.total) })}</span>
     </button>
   {/if}
   {#if update.checking && !ui.updates}
@@ -153,13 +162,18 @@
     <span class="item up-to-date"><Icon name="check" size={11} />{t('shell.allUpToDate')}</span>
   {/if}
   <span class="spacer"></span>
+  {#if severalAccounts()}
+    <button class="item who" aria-haspopup="dialog" aria-expanded={!!accountsAt} title={t('settings.claudeAccounts')} onclick={toggleAccounts}>
+      <Avatar name={account.email} size={16} />{account.email}
+    </button>
+  {/if}
   <span class="limits">
     {#each windows as [label, hint, limit] (label)}
       {@const at = limit.resetsAt * 1000}
       <span class="item" title={hint}>
         {label}
         {#if at > clock.now}
-          {@render meter(limit.utilization)}<span class="mono">{percent(limit.utilization)}</span>
+          <Meter ratio={limit.utilization} /><span class="mono">{percent(limit.utilization)}</span>
           <span class="reset">{resets(at, 'shell.resetsTime', 'shell.resetsDay')}</span>
         {:else}
           <span class="reset">{resets(at, 'shell.resetAtTime', 'shell.resetAtDay')}</span>
@@ -173,6 +187,8 @@
 
 {#if ui.updates}<Updates onclose={() => (ui.updates = false)} />{/if}
 
+{#if accountsAt && severalAccounts()}<AccountsPanel current={account.id} {...accountsAt} />{/if}
+
 {#if panel}
   {#key panel.kind}
     <Processes kind={panel.kind} left={panel.left} bottom={panel.bottom} onenter={() => clearTimeout(leaving)} onleave={leave} onclose={close} />
@@ -180,8 +196,15 @@
 {/if}
 
 <svelte:window
-  onclick={(e) => panel && !(e.target as HTMLElement).closest('.load, .processes') && close()}
-  onkeydown={(e) => e.key === 'Escape' && panel && close()}
+  onclick={(e) => {
+    if (panel && !(e.target as HTMLElement).closest('.load, .processes')) close()
+    if (accountsAt && !(e.target as HTMLElement).closest('.who, .accounts-panel')) accountsAt = null
+  }}
+  onkeydown={(e) => {
+    if (e.key !== 'Escape') return
+    if (panel) close()
+    accountsAt = null
+  }}
 />
 
 <style>
@@ -210,7 +233,8 @@
     color: var(--text-2);
   }
 
-  .load {
+  .load,
+  .who {
     height: 20px;
     margin: 0 -8px;
     padding: 0 8px;
@@ -219,7 +243,13 @@
     font: inherit;
   }
 
+  .who {
+    color: var(--text-2);
+  }
+
   .load:hover,
+  .who:hover,
+  .who[aria-expanded='true'],
   .load[aria-expanded='true'] {
     background: var(--surface-2);
   }
@@ -316,28 +346,5 @@
 
   .reset {
     color: var(--text-faint);
-  }
-
-  .meter {
-    display: inline-block;
-    width: 44px;
-    height: 4px;
-    border-radius: 2px;
-    background: var(--surface-2);
-    overflow: hidden;
-  }
-
-  .meter span {
-    display: block;
-    height: 100%;
-    background: var(--ok-line);
-  }
-
-  .meter.warm span {
-    background: var(--accent);
-  }
-
-  .meter.high span {
-    background: var(--err);
   }
 </style>

@@ -658,7 +658,8 @@ impl Host {
             Some(input) if input.contains("{{") => Some(self.piped(&program, input, &mut used)?),
             input => input,
         };
-        let program = if program == "claude" {
+        let claude = program == "claude";
+        let program = if claude {
             (self.hooks.claude)()
         } else if program.starts_with("./") {
             bundled(&self.root, &program)?
@@ -668,6 +669,9 @@ impl Host {
             program
         };
         let mut cmd = crate::process::command(&program);
+        if claude {
+            crate::accounts::apply_default(&mut cmd)?;
+        }
         cmd.args(&args);
         if let Some(dir) = dir
             .map(PathBuf::from)

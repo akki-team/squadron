@@ -828,6 +828,7 @@ mod tests {
             mode: "default".into(),
             agent: None,
             advisor: None,
+            account: None,
         };
         crate::keys::KEYS.set_pilot(true);
         let config = mcp_config(port, "agent-7", true, false);

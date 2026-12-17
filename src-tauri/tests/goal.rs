@@ -76,6 +76,7 @@ impl Agent {
             mode: self.mode.clone(),
             agent: None,
             advisor: None,
+            account: None,
         };
         let config = mcp_config(self.port, "agent-1", false, false);
         let mut cmd = command(

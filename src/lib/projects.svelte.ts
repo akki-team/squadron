@@ -1,12 +1,13 @@
 import { invoke } from '@tauri-apps/api/core'
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow'
+import { knownAccount, OWN } from './accounts.svelte'
 import type { Card } from './board'
 import { ofProject } from './agents.svelte'
 import { requestPanel, setPanel } from './layout.svelte'
 import { settings } from './settings.svelte'
 import type { Options } from './stream'
 
-export type Defaults = Partial<Pick<Options, 'model' | 'effort' | 'mode' | 'advisor'>>
+export type Defaults = Partial<Pick<Options, 'model' | 'effort' | 'mode' | 'advisor' | 'account'>>
 
 export type Project = {
   name: string
@@ -54,7 +55,8 @@ export function defaultsFor(path: string): Options {
   const own = projects.list.find((p) => p.path === path)?.defaults
   const base = settings.defaults
   const advisor = own?.advisor ?? base.advisor
-  return { model: own?.model ?? base.model, effort: own?.effort ?? base.effort, mode: own?.mode ?? base.mode, ...(advisor ? { advisor } : {}) }
+  const account = knownAccount(own?.account) ?? knownAccount(base.account)
+  return { model: own?.model ?? base.model, effort: own?.effort ?? base.effort, mode: own?.mode ?? base.mode, ...(advisor ? { advisor } : {}), ...(account && account !== OWN ? { account } : {}) }
 }
 
 export function current(): Project | undefined {

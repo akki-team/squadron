@@ -2,7 +2,9 @@
   import { invoke } from '@tauri-apps/api/core'
   import { open } from '@tauri-apps/plugin-dialog'
   import { ui } from './actions.svelte'
+  import { accounts } from './accounts.svelte'
   import { account } from './catalogs.svelte'
+  import ClaudeAccounts from './ClaudeAccounts.svelte'
   import { applySetting, claudeConfig, labelOf, loadSettings, loadValues } from './claudeConfig.svelte'
   import type { Setting } from './commands'
   import Select from './Select.svelte'
@@ -28,7 +30,7 @@
   const sections = $derived(
     SECTIONS.map(([title, keys]) => ({ title, settings: keys.flatMap((key) => claudeConfig.settings?.find((s) => s.key === key) ?? []) })).filter((s) => s.settings.length),
   )
-  const signedIn = $derived([account.value?.email, account.value?.organization, account.value?.subscriptionType].filter(Boolean).join(' · '))
+  const signedIn = $derived(accounts.supported ? '' : [account.value?.email, account.value?.organization, account.value?.subscriptionType].filter(Boolean).join(' · '))
 
   async function check() {
     version = ''
@@ -91,6 +93,8 @@
       <button class="btn btn-ghost" onclick={check}>{t('settings.check')}</button>
     </div>
   </div>
+
+  {#if accounts.supported}<ClaudeAccounts />{/if}
 
   {#if claudeConfig.loading}
     <p class="intro">{t('settings.claudeConfigLoading')}</p>

@@ -8,11 +8,12 @@
     label,
     icon,
     value,
+    note = '',
     tone = '',
     choices,
     selected,
     onpick,
-  }: { label: string; icon: Snippet; value: string; tone?: string; choices: Choice[]; selected: string; onpick: (value: string) => void } = $props()
+  }: { label: string; icon: Snippet; value: string; note?: string; tone?: string; choices: Choice[]; selected: string; onpick: (value: string) => void } = $props()
 
   let open = $state(false)
   let root = $state<HTMLElement>()
@@ -24,7 +25,7 @@
   <button type="button" class="option-trigger" aria-haspopup="listbox" aria-expanded={open} onclick={() => (open = !open)}>
     <span class="option-icon" aria-hidden="true">{@render icon()}</span>
     <span class="option-key">{label}</span>
-    <span class="option-value {tone}">{value}</span>
+    <span class="option-value {tone}">{value}{#if note}<span class="note">{' · '}{note}</span>{/if}</span>
     <Icon name="updown" class="option-updown" size={12} />
   </button>
   {#if open}
@@ -44,3 +45,9 @@
     </div>
   {/if}
 </div>
+
+<style>
+  .note {
+    color: var(--text-dim);
+  }
+</style>

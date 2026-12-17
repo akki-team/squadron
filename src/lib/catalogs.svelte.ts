@@ -26,8 +26,8 @@ try {
 
 export const account = $state({ value: signedIn })
 
-export function remember(project: string, response: Record<string, any>) {
-  if (response.account) {
+export function remember(project: string, response: Record<string, any>, own = true) {
+  if (own && response.account) {
     account.value = response.account
     try {
       localStorage.setItem('squadron.account', JSON.stringify(response.account))

@@ -5,7 +5,9 @@ import { untrack } from 'svelte'
 import { SvelteSet } from 'svelte/reactivity'
 import { note as noteSlow } from './slowness'
 import { apiSignal, noted, type ClaudeApi } from './activity'
+import { accountOf, OWN, severalAccounts } from './accounts.svelte'
 import { catalogs, models, remember } from './catalogs.svelte'
+import { limitHit, track } from './limits.svelte'
 import { resolveAuto, settle as settleAuto } from './autoLaunch'
 import { isDemo } from './demoId'
 import { lineCounts } from './board'
@@ -106,8 +108,6 @@ $effect.root(() => {
 
 export const clock = $state({ now: Date.now() })
 
-export type Limit = { utilization: number; resetsAt: number }
-
 export const claudeApi: ClaudeApi = $state({ state: navigator.onLine ? 'ok' : 'offline', retries: 0, since: Date.now() })
 
 const noteApi = (signal: Parameters<typeof noted>[1]) => Object.assign(claudeApi, noted(claudeApi, signal))
@@ -119,8 +119,6 @@ export const shownQuietly = { until: 0 }
 
 export const archiveShown = $state({ project: '', agent: '' })
 
-export const limits: { five_hour?: Limit; seven_day?: Limit } = $state(stored('limits', {}))
-
 function stored<T>(key: string, fallback: T): T {
   try {
     return JSON.parse(localStorage.getItem(key) ?? '') ?? fallback
@@ -129,12 +127,7 @@ function stored<T>(key: string, fallback: T): T {
   }
 }
 
-function track(windows: typeof limits) {
-  Object.assign(limits, windows)
-  try {
-    localStorage.setItem('limits', JSON.stringify(limits))
-  } catch {}
-}
+const ranOn = new Map<string, string>()
 
 export function branchOf(agent: Agent) {
   const worktree = agent.worktree
@@ -238,7 +231,12 @@ function receive(payload: { id: string; line: string }) {
   const d = JSON.parse(payload.line)
   const previous = agent.worktree
   const was = agent.status
+  const started = d.type === 'control_response' && d.response?.response?.commands
+  if (started) ranOn.set(agent.id, accountOf(agent.options.account).id)
   apply(agent, d)
+  const account = ranOn.get(agent.id) ?? accountOf(agent.options.account).id
+  const last = agent.entries.at(-1)
+  if (was !== 'error' && last?.kind === 'error') last.account = account === OWN ? undefined : account
   if (was !== 'error') autoContinue(agent)
   if (was !== 'done' && agent.status === 'done' && !onScreen(agent)) markUnread(agent.id, true)
   const next = agent.worktree
@@ -279,9 +277,9 @@ function receive(payload: { id: string; line: string }) {
   if ((d.subtype === 'init' && !agent.worktree?.branch) || d.type === 'result') branchOf(agent)
   if (d.type === 'result' || d.subtype === 'init' || d.subtype === 'compact_boundary') invoke('context_usage', { id: agent.id }).catch(() => {})
   if (d.type === 'result' || d.subtype === 'init' || d.response?.response?.maxTokens) persist(agent)
-  if (d.type === 'rate_limit_event' && d.rate_limit_info?.unifiedWindows) track(d.rate_limit_info.unifiedWindows)
+  if (d.type === 'rate_limit_event' && d.rate_limit_info?.unifiedWindows) track(d.rate_limit_info.unifiedWindows, account)
   noteApi(apiSignal(d))
-  if (d.type === 'control_response' && d.response?.response?.commands && !(agent.review && catalogs[agent.project])) remember(agent.project, d.response.response)
+  if (started && !(agent.review && catalogs[agent.project])) remember(agent.project, d.response.response, account === OWN)
   if (d.type === 'control_response' && d.response?.request_id?.startsWith('mcp:')) mcpAnswered(agent.id, d.response)
   if (d.type === 'result' && agent.status === 'done') deliver(agent)
   if (d.type === 'result' && agent.toolsPending) toolsArrived(agent)
@@ -458,7 +456,7 @@ const CONTINUE =
 
 function autoContinue(agent: Agent) {
   const entry = settings.auto_continue && continuable(agent)
-  if (!entry) return
+  if (!entry || (severalAccounts() && limitHit(entry.message))) return
   setTimeout(() => {
     const now = find(agent.id)
     if (!now || !settings.auto_continue || continuable(now) !== entry) return
@@ -586,6 +584,7 @@ export async function importSession(project: string, found: Elsewhere, name = ''
     model: found.model && /^[a-z0-9][a-z0-9.\-[\]]*$/i.test(found.model) ? found.model : base.model,
     effort: pick(found.effort, ['low', 'medium', 'high', 'xhigh', 'max'] as const, base.effort),
     mode: pick(found.mode, ['default', 'plan', 'acceptEdits', 'auto'] as const, base.mode),
+    account: base.account,
   }
   const entries = entriesOf(transcript)
   const data: Agent = {
@@ -1217,6 +1216,14 @@ export async function setOptions(id: string, options: Options) {
   agent.options = options
   persist(agent)
   await invoke('set_agent_options', { id, options }).catch((e) => fail(agent, String(e)))
+}
+
+export async function continueOn(id: string, account: string) {
+  const agent = find(id)
+  if (!agent) return
+  await setOptions(id, { ...$state.snapshot(agent.options), account: account === OWN ? undefined : account })
+  agent.entries.push({ kind: 'decision', at: Date.now(), tone: 'ok', title: t('agent.continuedOn', { account: accountOf(account).email }), detail: '' })
+  await send(id, t('agent.continue'))
 }
 
 export async function remote(id: string, enabled: boolean) {

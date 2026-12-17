@@ -65,6 +65,7 @@ const views = () => projects.map((p, i) => ({ group: p.group ?? '', ...folder(p.
 const loaded = Date.now()
 const timers = new Map<string, number>()
 let claudePath = 'claude'
+let claudeAccounts: { id: string; email: string; signed_in: number }[] = []
 let reviewPrompt = ''
 let tabEffect = 'pulse'
 let projectsEffect = 'snake'
@@ -956,6 +957,20 @@ mockIPC(
         if (project) project.rules = project.rules.filter((r) => r !== a.rule)
         return views()
       }
+      case 'claude_accounts':
+        return claudeAccounts
+      case 'add_claude_account':
+        return new Promise((resolve) =>
+          setTimeout(() => {
+            claudeAccounts = [...claudeAccounts, { id: `acc-${claudeAccounts.length + 1}`, email: String((a as unknown as { email: string }).email), signed_in: Date.now() }]
+            resolve(claudeAccounts)
+          }, 1500),
+        )
+      case 'cancel_claude_account':
+        return
+      case 'remove_claude_account':
+        claudeAccounts = claudeAccounts.filter((x) => x.id !== a.id)
+        return claudeAccounts
       case 'set_claude_path':
         claudePath = a.path
         return
