@@ -397,6 +397,8 @@ pre,
 }
 
 .fx-snake {
+  /* With 0, the top edge of a ring on a half pixel breaks up and flickers on 1x screens. */
+  inset: 0.02px;
   padding: 1.5px;
   -webkit-mask:
     linear-gradient(#000 0 0) content-box,
