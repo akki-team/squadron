@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.97.0 · 2026-12-17
+
+### Claude accounts
+- Add several Claude accounts in Settings › Claude Code, and pick the one each project or agent uses.
+- When an account reaches its limit, continue the conversation on another one right where it stopped.
+
+### Conversation
+- Background tasks unfold to show their full command and live output, even while Claude waits for the command.
+
+### Fixes
+- An agent waiting for its pull request to merge resumes as soon as a check fails, instead of waiting forever on a card that called the pull request ready.
+- A turn with actions auto mode could not check ends normally instead of showing "The session stopped".
+- Hovering a tag inside an agent card shows one tooltip instead of two.
+
 ## 0.96.0 · 2026-12-17
 
 ### Agents
