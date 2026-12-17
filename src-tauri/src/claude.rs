@@ -206,6 +206,7 @@ pub fn command(
     let mut cmd = crate::process::command(program);
     cmd.current_dir(dir)
         .env("CLAUDE_CODE_ENABLE_TODO_TOOLS", "1")
+        .env("CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR", "1")
         .args([
             "-p",
             "--input-format",
@@ -738,6 +739,31 @@ mod tests {
         assert!(
             cmd.get_envs()
                 .any(|(k, v)| k == "CLAUDE_CODE_DISABLE_ADVISOR_TOOL" && v.is_some())
+        );
+    }
+
+    #[test]
+    fn unchecked_actions_do_not_fail_the_turn() {
+        let options = Options {
+            model: "haiku".into(),
+            effort: "low".into(),
+            mode: "auto".into(),
+            agent: None,
+            advisor: None,
+            account: None,
+        };
+        let cmd = command(
+            "claude",
+            Path::new("/tmp"),
+            &options,
+            None,
+            false,
+            None,
+            None,
+        );
+        assert!(
+            cmd.get_envs()
+                .any(|(k, v)| k == "CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR" && v.is_some())
         );
     }
 
