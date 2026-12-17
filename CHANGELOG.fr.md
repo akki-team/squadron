@@ -1,5 +1,19 @@
 # Nouveautés
 
+## 0.97.0 · 2026-12-17
+
+### Comptes Claude
+- Ajoutez plusieurs comptes Claude dans Paramètres › Claude Code, et choisissez celui de chaque projet ou de chaque agent.
+- Quand un compte atteint sa limite, continuez la conversation sur un autre, là où elle s’est arrêtée.
+
+### Conversation
+- Les tâches de fond se déplient pour montrer leur commande complète et leur sortie en direct, même pendant que Claude attend la commande.
+
+### Correctifs
+- Un agent qui attend la fusion de sa pull request reprend dès qu’un check échoue, au lieu d’attendre sans fin sur une carte qui la disait prête.
+- Un tour dont le mode auto n’a pas pu vérifier certaines actions se termine normalement, sans afficher « La session s’est arrêtée ».
+- Survoler une étiquette dans la carte d’un agent affiche une seule infobulle au lieu de deux.
+
 ## 0.96.0 · 2026-12-17
 
 ### Agents
