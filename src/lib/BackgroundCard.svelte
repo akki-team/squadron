@@ -5,6 +5,7 @@
   import { t } from './i18n/index.svelte'
   import Icon from './Icon.svelte'
   import StatusIcon from './StatusIcon.svelte'
+  import TaskOutput from './TaskOutput.svelte'
   import { pullWait } from './pulls.svelte'
   import { calls, folded, type Agent } from './stream'
 
@@ -16,11 +17,7 @@
   const plain = $derived(!merge && !own)
   const fold = (value: boolean) => agent.background.forEach((b) => (b.folded = value))
   const started = $derived(own?.since ?? Math.min(...agent.background.map((b) => b.started)))
-  const callOf = (id: string) => calls(agent).find((c) => c.id === id)
-  const outputOf = (id: string) =>
-    /^\s*sleep\s+\S+\s*$/.test(String(callOf(id)?.input?.command ?? ''))
-      ? undefined
-      : /Output is being written to: (\S+?)\.?(\s|$)/.exec(callOf(id)?.result?.text ?? '')?.[1]
+  const commandOf = (id: string) => String(calls(agent).find((c) => c.id === id)?.input?.command ?? '')
 </script>
 
 {#if plain && folded(agent)}
@@ -62,15 +59,20 @@
     {/if}
   </div>
   {#each agent.background as task (task.id)}
-    {@const output = outputOf(task.toolUseId)}
+    {@const command = commandOf(task.toolUseId)}
     <div class="task">
-      <span class="name">
-        <span>{task.name}</span>
-        <span class="command">{callOf(task.toolUseId)?.input?.command ?? ''}</span>
-      </span>
-      <span class="mono">{duration(clock.now - task.started)}</span>
-      {#if output}<button class="link" onclick={() => onterminal(`tail -f '${output}'\n`)}>{t('conversation.viewOutput')}</button>{/if}
-      <button class="btn btn-secondary" onclick={() => invoke('stop_task', { id: agent.id, taskId: task.id })}>{t('conversation.stopTask')}</button>
+      <div class="row">
+        <button class="toggle" aria-expanded={!!task.open} onclick={() => (task.open = !task.open)}>
+          <span class="chevron" aria-hidden="true"><Icon name="next" size={12} /></span>
+          <span class="name">
+            <span>{task.name}</span>
+            {#if !task.open}<span class="command">{command}</span>{/if}
+          </span>
+        </button>
+        <span class="mono">{duration(clock.now - task.started)}</span>
+        <button class="btn btn-secondary" onclick={() => invoke('stop_task', { id: agent.id, taskId: task.id })}>{t('conversation.stopTask')}</button>
+      </div>
+      {#if task.open}<TaskOutput session={agent.sessionId} task={task.id} {command} {onterminal} />{/if}
     </div>
   {/each}
 </section>
@@ -160,13 +162,38 @@
   }
 
   .task {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 8px 12px;
     border-radius: 4px;
     background: var(--bg-main);
     box-shadow: inset 0 0 0 1px var(--border-strong);
+  }
+
+  .row,
+  .toggle {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .row {
+    padding: 8px 12px;
+  }
+
+  .toggle {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+  }
+
+  .toggle:hover .command {
+    color: var(--text-muted);
+  }
+
+  .toggle .chevron :global(svg) {
+    transition: transform 0.15s;
+  }
+
+  .toggle[aria-expanded='true'] .chevron :global(svg) {
+    transform: rotate(90deg);
   }
 
   .command {
@@ -175,17 +202,6 @@
     text-overflow: ellipsis;
     font: 11.5px var(--mono);
     color: var(--text-faint);
-  }
-
-  .link {
-    flex: none;
-    font-size: 12.5px;
-    font-weight: 600;
-    color: var(--accent-link);
-  }
-
-  .link:hover {
-    color: var(--accent-soft);
   }
 
   .btn {

@@ -76,7 +76,7 @@ export type Subagent = {
   log: Block[]
 }
 
-export type BackgroundTask = { id: string; toolUseId: string; name: string; started: number; folded?: boolean }
+export type BackgroundTask = { id: string; toolUseId: string; name: string; started: number; folded?: boolean; open?: boolean }
 
 export const INTERNAL = ['TaskCreate', 'TaskUpdate', 'TaskList', 'TaskGet', 'ToolSearch']
 

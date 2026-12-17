@@ -36,6 +36,7 @@ pub mod ssh;
 pub mod stored;
 pub mod sudo;
 pub mod system;
+pub mod tasks;
 pub mod terminal;
 mod troubleshoot;
 pub mod trust;
@@ -3877,6 +3878,7 @@ pub fn run() {
             context_usage,
             claude::squadron_prompt_size,
             stop_task,
+            tasks::task_output,
             mcp_request,
             claude_config,
             claude_values,
