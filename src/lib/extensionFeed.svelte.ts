@@ -5,7 +5,9 @@ import { isDemo } from './demoId'
 import { listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { activityOf, agentChanges, groupOf, projectChanges, projectOf, usageOf, type AgentActivity, type Fed } from './activity'
-import { agents, archived, archiveShown, claudeApi, create, shownQuietly, find, limits, show, shownAgent, type Archived } from './agents.svelte'
+import { accountOf } from './accounts.svelte'
+import { limitsOf } from './limits.svelte'
+import { agents, archived, archiveShown, claudeApi, create, shownQuietly, find, show, shownAgent, type Archived } from './agents.svelte'
 import { boot, finished } from './boot.svelte'
 import { active, frameOf, grantsOf, panelOpening, panelsOf } from './extensions'
 import { frames } from './frames'
@@ -50,7 +52,7 @@ async function projectList() {
   return projects.list.filter((p) => !isDemo(p.path)).map((p) => projectOf(p, all))
 }
 
-const usage = () => usageOf(limits, claudeApi)
+const usage = () => usageOf(limitsOf(accountOf(find(shownAgent() ?? '')?.options.account ?? settings.defaults.account).id), claudeApi)
 
 async function usageStats() {
   const [stats, installed] = await Promise.all([invoke<Record<string, unknown>>('usage_stats'), invoke<Installed[]>('plugins_installed')])

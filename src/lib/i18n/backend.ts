@@ -6,6 +6,10 @@ export const backend: Partial<Record<Locale, Table>> = {
   fr: {
     exact: {
       'Empty command.': 'Commande vide.',
+      'Enter the email of the account.': 'Saisissez l’email du compte.',
+      'The sign-in took too long.': 'La connexion a pris trop de temps.',
+      'Sign-in cancelled.': 'Connexion annulée.',
+      'Claude Code stopped before the end of the sign-in.': 'Claude Code s’est arrêté avant la fin de la connexion.',
       'The archive is too large.': 'L’archive est trop volumineuse.',
       'The archive holds a path outside its folder.': 'L’archive contient un chemin hors de son dossier.',
       'The archive holds a link or a special file.': 'L’archive contient un lien ou un fichier spécial.',
@@ -69,6 +73,7 @@ export const backend: Partial<Record<Locale, Table>> = {
     },
     patterns: [
       [/^(.*) is not owned by root, or other users can change it: Squadron does not run it\.$/s, '$1 n’appartient pas à root, ou d’autres utilisateurs peuvent le modifier : Squadron ne le lance pas.'],
+      [/^Other accounts need Claude Code (.*) or later\.$/s, 'Les autres comptes demandent Claude Code $1 ou plus récent.'],
       [/^(.*) is not installed on this computer\.$/s, '$1 n’est pas installé sur cet ordinateur.'],
       [/^Squadron cannot check which program serves the SSH agent at (.*)\.$/s, 'Squadron ne peut pas vérifier quel programme sert l’agent SSH à $1.'],
       [/^The SSH agent at (.*) is not Squadron's own or runs under another account: Squadron does not send it the key\.$/s, 'L’agent SSH à $1 n’est pas celui de Squadron ou tourne sous un autre compte : Squadron ne lui envoie pas la clé.'],

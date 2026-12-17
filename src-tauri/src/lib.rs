@@ -1,3 +1,4 @@
+pub mod accounts;
 pub mod activity;
 pub mod agents;
 pub mod artifacts;
@@ -466,6 +467,7 @@ fn edit_project(
                 mode: defaults.mode.clone().unwrap_or_else(|| "default".into()),
                 agent: None,
                 advisor: defaults.advisor.clone(),
+                account: defaults.account.clone(),
             }
             .check_defaults()?;
             project.defaults = defaults;
@@ -604,6 +606,7 @@ impl Default for Config {
                 mode: "auto".into(),
                 agent: None,
                 advisor: None,
+                account: None,
             },
             tab_effect: "pulse".into(),
             projects_effect: "snake".into(),
@@ -710,6 +713,7 @@ impl Settings {
             Err(_) => fresh(),
         };
         claude::COMPACT_WINDOW.store(config.compact_window, Ordering::Relaxed);
+        accounts::set_default(config.defaults.account.as_deref());
         Self {
             file,
             config: Mutex::new(config),
@@ -822,6 +826,7 @@ impl Settings {
             .and_then(|_| std::fs::rename(&tmp, &self.file))
             .map_err(|e| e.to_string())?;
         claude::COMPACT_WINDOW.store(config.compact_window, Ordering::Relaxed);
+        accounts::set_default(config.defaults.account.as_deref());
         *self.config.lock().unwrap() = config;
         Ok(())
     }
@@ -1050,6 +1055,37 @@ fn set_claude_path(settings: State<Settings>, path: String) -> Result<(), String
 }
 
 #[tauri::command]
+fn claude_accounts() -> Option<Vec<accounts::Account>> {
+    cfg!(unix).then(accounts::list)
+}
+
+#[tauri::command]
+async fn add_claude_account(
+    app: AppHandle,
+    settings: State<'_, Settings>,
+    email: String,
+) -> Result<Vec<accounts::Account>, String> {
+    let program = settings.claude();
+    blocking(move || {
+        let account = accounts::add(&program, &email)?;
+        app.state::<Agents>().refresh_account(&account.id);
+        Ok(accounts::list())
+    })
+    .await
+}
+
+#[tauri::command]
+fn cancel_claude_account() {
+    accounts::cancel();
+}
+
+#[tauri::command(async)]
+fn remove_claude_account(id: String) -> Result<Vec<accounts::Account>, String> {
+    accounts::remove(&id)?;
+    Ok(accounts::list())
+}
+
+#[tauri::command]
 async fn suggest_title(
     app: AppHandle,
     settings: State<'_, Settings>,
@@ -1059,7 +1095,7 @@ async fn suggest_title(
     let task: String = text.chars().take(2000).collect();
     let dir = scratch(&app)?;
     let output = tauri::async_runtime::spawn_blocking(move || {
-        process::command(program)
+        accounts::command(&program)?
             .current_dir(dir)
             .args([
                 "-p",
@@ -1203,7 +1239,8 @@ async fn suggest_launch(
     let system = format!("{}\n\n{LAUNCH_FORMAT}", instruction.trim());
     let dir = scratch(&app)?;
     let stdout = tauri::async_runtime::spawn_blocking(move || -> Result<Vec<u8>, String> {
-        let mut child = process::command(program)
+        let mut child = accounts::command(&program)
+            .map_err(|e| e.to_string())?
             .current_dir(dir)
             .args([
                 "-p",
@@ -1862,7 +1899,7 @@ async fn suggest_pull(
     let task: String = log.chars().take(6000).collect();
     let dir = scratch(&app)?;
     let output = tauri::async_runtime::spawn_blocking(move || {
-        process::command(program)
+        accounts::command(&program)?
             .current_dir(dir)
             .args([
                 "-p",
@@ -3923,6 +3960,10 @@ pub fn run() {
             troubleshoot::similar_issues,
             troubleshoot::can_report,
             troubleshoot::report_issue,
+            claude_accounts,
+            add_claude_account,
+            cancel_claude_account,
+            remove_claude_account,
             suggest_title,
             read_dossier,
             write_dossier,
@@ -4091,6 +4132,7 @@ pub fn run() {
                 groups: Mutex::new(projects::load_groups(&groups_file)),
                 groups_file,
             });
+            accounts::load(config.join("claude-accounts"));
             app.manage(Settings::load(config.join("settings.json")));
             app.manage(AgentFiles(config.join("agents")));
             app.manage(ondemand::OnDemand::load(config.join("mcp-on-demand.json")));
@@ -4255,6 +4297,7 @@ pub fn run() {
             RunEvent::Exit => {
                 app.state::<Agents>().stop_all();
                 app.state::<Terminals>().close_all();
+                accounts::cancel();
                 ssh::stop_own_agent();
             }
             #[cfg(target_os = "macos")]

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { accountOf, severalAccounts } from './accounts.svelte'
+  import Avatar from './Avatar.svelte'
   import Icon from './Icon.svelte'
   import { advisorIdle, advising, effortLabel, modeLabel, modelLabel } from './format'
   import { t } from './i18n/index.svelte'
@@ -36,6 +38,10 @@
     >
   {/if}
   <span class="mode tone-{shown}" title={modeTitle}>{modeLabel(shown)}</span>
+  {#if severalAccounts()}
+    {@const { email } = accountOf(options.account)}
+    <span class="account" title="{t('settings.account')} · {email}"><Avatar name={email} size={18} /></span>
+  {/if}
 </button>
 
 <style>
@@ -219,6 +225,11 @@
     fill: none;
     stroke: currentColor;
     stroke-width: 2;
+  }
+
+  .account {
+    display: inline-flex;
+    margin-left: -2px;
   }
 
   .mode {

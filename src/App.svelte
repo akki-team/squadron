@@ -17,6 +17,7 @@ import ExtensionBanners from './lib/ExtensionBanners.svelte'
   import AskpassDialog from './lib/AskpassDialog.svelte'
   import TaskDialog from './lib/TaskDialog.svelte'
   import { writeDossier } from './lib/dossier.svelte'
+  import { loadAccounts } from './lib/accounts.svelte'
   import { loadSettings, settings, shortcut } from './lib/settings.svelte'
   import { agents, archive, archiveIdle, closeAll, find, followWaits, onDisk, rescan, restore, selected, shelveHidden, show, sleepIdle, startCard, waitingDetail } from './lib/agents.svelte'
   import { run, ui } from './lib/actions.svelte'
@@ -144,7 +145,7 @@ import './lib/extensionWindows.svelte'
   listen('splash-done', done)
   invoke<boolean>('splash_open').then((open) => open || done(), done)
   setTimeout(() => (invoke('close_splash').catch(() => {}), done()), 30_000)
-  loadSettings().finally(() => (boot.settings = true))
+  Promise.all([loadSettings(), loadAccounts()]).finally(() => (boot.settings = true))
   loadLayout()
   loadExtensions().then(checkUpdates)
   setInterval(checkUpdates, 6 * 3600_000)

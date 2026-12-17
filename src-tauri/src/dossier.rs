@@ -242,7 +242,7 @@ pub fn parse(stdout: &[u8]) -> Result<Dossier, String> {
 pub fn haiku(program: &str, dir: &Path, text: &str) -> std::io::Result<std::process::Output> {
     use std::io::Write;
     use std::process::Stdio;
-    let mut child = crate::process::command(program)
+    let mut child = crate::accounts::command(program)?
         .current_dir(dir)
         .args([
             "-p",

@@ -9,6 +9,7 @@ export type Options = {
   mode: 'default' | 'acceptEdits' | 'plan' | 'auto'
   agent?: string
   advisor?: string
+  account?: string
 }
 
 export type Status = 'working' | 'waiting' | 'done' | 'interrupted' | 'error'
@@ -133,7 +134,7 @@ export type Entry =
   | { kind: 'fresh'; at: number; tokens: number; card: string }
   | { kind: 'note'; at: number; command: string; text: string }
   | { kind: 'shell'; at: number; command: string; output: string; state: 'running' | 'done' | 'stopped'; code?: number | null; ms?: number; sent?: boolean; pty?: number; sudo?: number | true }
-  | { kind: 'error'; at: number; message: string; login: boolean; missing: boolean }
+  | { kind: 'error'; at: number; message: string; login: boolean; missing: boolean; account?: string }
   | {
       kind: 'decision'
       at: number
@@ -921,7 +922,7 @@ export function fail(agent: Agent, message: string) {
   const missing = message === 'claude-not-found'
   const login = /not logged in|\/login|invalid api key|failed to authenticate|oauth session expired/i.test(message)
   agent.action = missing ? t('conversation.claudeNotFound') : login ? t('conversation.claudeNotLoggedIn') : message.split('\n')[0]
-  agent.entries.push({ kind: 'error', at: Date.now(), message, login, missing })
+  agent.entries.push({ kind: 'error', at: Date.now(), message, login, missing, ...(agent.options.account ? { account: agent.options.account } : {}) })
 }
 
 export function exited(agent: Agent, stderr: string) {

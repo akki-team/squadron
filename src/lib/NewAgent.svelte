@@ -393,7 +393,7 @@
           </button>
           {#if tuning}
             <div class="tuning" role="dialog" aria-label={t('board.draftOptions')}>
-              <LaunchOptions bind:options bare>
+              <LaunchOptions bind:options bare project={project.path}>
                 {#snippet picker()}
                   <AgentPicker project={project.path} agent={options.agent} onpick={persona} onread={(agent) => (reading = agent)} />
                 {/snippet}

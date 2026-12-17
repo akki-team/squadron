@@ -1,9 +1,13 @@
 <script lang="ts">
+  import { accountOf, everyAccount, OWN, severalAccounts } from './accounts.svelte'
+  import { ui } from './actions.svelte'
   import Icon from './Icon.svelte'
   import { copyText } from './clipboard'
   import { invoke } from '@tauri-apps/api/core'
   import { open } from '@tauri-apps/plugin-dialog'
-  import { reload, retry, send } from './agents.svelte'
+  import { clock, reload, retry, send } from './agents.svelte'
+  import LimitCard from './LimitCard.svelte'
+  import { exhausted, limitHit } from './limits.svelte'
   import { time } from './format'
   import { t } from './i18n/index.svelte'
   import Trans from './Trans.svelte'
@@ -12,6 +16,8 @@
   let { agent, entry }: { agent: Agent; entry: Extract<Entry, { kind: 'error' }> } = $props()
 
   const live = $derived(agent.status === 'error' && agent.entries.findLast((e) => e.kind === 'error') === entry)
+
+  const others = $derived(limitHit(entry.message) ? everyAccount().filter((a) => a.id !== (entry.account ?? OWN) && !exhausted(a.id, clock.now)) : [])
 
   let path = $state('')
   let copied = $state(false)
@@ -33,6 +39,9 @@
   }
 </script>
 
+{#if others.length || (!live && severalAccounts() && limitHit(entry.message))}
+<LimitCard {agent} {entry} {others} {live} />
+{:else}
 <section class="card" role="alert" aria-labelledby="error-{entry.at}">
   {#if entry.missing}
     <div class="title">
@@ -58,9 +67,16 @@
       <span class="icon" aria-hidden="true">
         <svg width="16" height="16" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
       </span>
-      <h2 id="error-{entry.at}">{t('agent.notLoggedIn')}</h2>
+      <h2 id="error-{entry.at}">{entry.account ? t('agent.accountSignedOut', { account: accountOf(entry.account).email }) : t('agent.notLoggedIn')}</h2>
     </div>
-    {#if live}
+    {#if live && entry.account}
+      <p>{t('agent.accountSignedOutHint')}</p>
+      <div class="row">
+        <button class="btn btn-primary" onclick={() => (ui.settings = 'claude')}>{t('agent.accountSettings')}</button>
+        <button class="btn btn-danger" onclick={() => retry(agent.id)}>{t('common.retry')}</button>
+        <span class="raw">{entry.message}</span>
+      </div>
+    {:else if live}
       <p>{t('agent.loginHint')}</p>
       <pre><span>$</span> claude auth login</pre>
       <div class="row">
@@ -92,6 +108,7 @@
     {/if}
   {/if}
 </section>
+{/if}
 
 <style>
   .card {

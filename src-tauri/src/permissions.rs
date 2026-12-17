@@ -299,6 +299,7 @@ mod tests {
             mode: mode.into(),
             agent: None,
             advisor: None,
+            account: None,
         };
         let config = mcp_config(port, "agent-1", false, false);
         let cmd = claude::command("claude", &dir, &options, None, false, None, Some(&config));

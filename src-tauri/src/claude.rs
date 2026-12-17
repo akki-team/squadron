@@ -136,6 +136,8 @@ pub struct Options {
     pub agent: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub advisor: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account: Option<String>,
 }
 
 impl Options {
@@ -166,6 +168,13 @@ impl Options {
                 || !advisor.chars().all(model_id))
         {
             return Err(format!("Unknown advisor: {advisor}"));
+        }
+        if let Some(account) = self
+            .account
+            .as_deref()
+            .filter(|a| !crate::accounts::valid(a))
+        {
+            return Err(format!("Unknown account: {account}"));
         }
         Ok(())
     }
@@ -698,6 +707,7 @@ mod tests {
             mode: "default".into(),
             agent: None,
             advisor: Some("opus".into()),
+            account: None,
         };
         let args = |cmd: &Command| -> Vec<String> {
             cmd.get_args()
@@ -739,6 +749,7 @@ mod tests {
             mode: "default".into(),
             agent: None,
             advisor: None,
+            account: None,
         };
         let at = "2654721f-e7e6-4b3c-a2a7-25979e1d1873";
         let cmd = command(
@@ -775,6 +786,7 @@ mod tests {
             mode: "auto".into(),
             agent: None,
             advisor: None,
+            account: None,
         };
         assert!(ok.check().is_ok());
         let flag = Options {
@@ -842,6 +854,7 @@ mod tests {
             mode: "default".into(),
             agent: None,
             advisor: None,
+            account: None,
         };
         let (tx, rx) = mpsc::channel();
         let mut session = Session::start(
@@ -905,6 +918,7 @@ mod tests {
             mode: "default".into(),
             agent: None,
             advisor: None,
+            account: None,
         };
         let (tx, rx) = mpsc::channel();
         let mut session = Session::start(
@@ -948,6 +962,7 @@ mod live_options {
             mode: "default".into(),
             agent: None,
             advisor: None,
+            account: None,
         };
         let (tx, rx) = std::sync::mpsc::channel();
         let mut session = Session::start(
@@ -1020,6 +1035,7 @@ mod live_options {
             mode: "default".into(),
             agent: None,
             advisor: None,
+            account: None,
         };
         let start = |resume: Option<&str>| {
             let (tx, rx) = std::sync::mpsc::channel();

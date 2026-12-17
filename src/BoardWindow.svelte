@@ -3,6 +3,7 @@
   import Board from './lib/Board.svelte'
   import type { Actions, Mirror } from './lib/board'
   import { current, projects, type Project } from './lib/projects.svelte'
+  import { loadAccounts } from './lib/accounts.svelte'
   import { loadSettings } from './lib/settings.svelte'
 
   let agents = $state<Mirror[]>([])
@@ -12,7 +13,8 @@
   })
 
   loadSettings()
-  listen('settings-changed', () => loadSettings())
+  loadAccounts()
+  listen('settings-changed', () => (loadSettings(), loadAccounts()))
   listen<{ projects: Project[]; current: string; agents: Mirror[] }>('board-state', ({ payload }) => {
     projects.list = payload.projects
     if (!current()) projects.current = payload.current

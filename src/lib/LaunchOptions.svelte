@@ -1,4 +1,6 @@
 <script lang="ts">
+  import AccountOption from './AccountOption.svelte'
+  import { severalAccounts } from './accounts.svelte'
   import Icon from './Icon.svelte'
   import { untrack, type Snippet } from 'svelte'
   import { AUTO } from './autoLaunch'
@@ -8,7 +10,7 @@
   import OptionRow from './OptionRow.svelte'
   import type { Options } from './stream'
 
-  let { options = $bindable(), before, picker, open = false, bare = false }: { options: Options; before?: Snippet; picker?: Snippet; open?: boolean; bare?: boolean } = $props()
+  let { options = $bindable(), before, picker, open = false, bare = false, project = '' }: { options: Options; before?: Snippet; picker?: Snippet; open?: boolean; bare?: boolean; project?: string } = $props()
 
   const EFFORTS: Options['effort'][] = ['auto', 'low', 'medium', 'high', 'xhigh', 'max']
   const MODES: Options['mode'][] = ['default', 'acceptEdits', 'plan', 'auto']
@@ -113,6 +115,7 @@
       <OptionRow label={t('settings.permissionMode')} value={t(TITLES[options.mode])} tone="tone-{options.mode}" choices={modeChoices} selected={options.mode} onpick={(v) => (options.mode = v as Options['mode'])}>
         {#snippet icon()}<svg width="14" height="14" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z" /></svg>{/snippet}
       </OptionRow>
+      {#if severalAccounts()}<AccountOption bind:options {project} />{/if}
       {@render picker?.()}
     </div>
   </div>

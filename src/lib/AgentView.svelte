@@ -64,6 +64,8 @@
   import OptionsFields from './OptionsFields.svelte'
   import { answers, lists, lookUpAgent, lookUpLists, needsYou, openReview, pullOf, pullToOpen, reviews, summary, tone } from './pulls.svelte'
   import OpenPull from './OpenPull.svelte'
+  import AccountOption from './AccountOption.svelte'
+  import { accountOf, severalAccounts } from './accounts.svelte'
   import { catalogOf, commandsOf } from './catalogs.svelte'
   import { find as findCommand, options, parse, type Command } from './commands'
   import { calls, known, prompt, relative, workdir, type Agent, type Comment, type Options, type Subagent, type Task, type ToolCall } from './stream'
@@ -249,12 +251,13 @@
   }
 
   let tuning = $state<Options | null>(null)
+  let tunedFrom = $state('')
 
   $effect(() => {
     const next = tuning && $state.snapshot(tuning)
     if (!next) return
     const now = untrack(() => agent.options)
-    if (next.model !== now.model || next.effort !== now.effort || next.mode !== now.mode || next.advisor !== now.advisor) setOptions(agent.id, next)
+    if (next.model !== now.model || next.effort !== now.effort || next.mode !== now.mode || next.advisor !== now.advisor || next.account !== now.account) setOptions(agent.id, next)
   })
 
   type Sub = 'model' | 'effort' | 'advisor' | 'mode'
@@ -1017,7 +1020,7 @@
           {#each inline as id (id)}
             <span class="info">
               {#if id === 'options'}
-                <OptionsButton options={agent.options} levels={catalogOf(agent)?.models.find((m) => m.value === agent.options.model)?.supportedEffortLevels} mode={shownMode} modeTitle={agent.allowEdits ? t('agent.editsAllowed') : undefined} expanded={!!tuning} onclick={() => (tuning = tuning ? null : { ...agent.options })} />
+                <OptionsButton options={agent.options} levels={catalogOf(agent)?.models.find((m) => m.value === agent.options.model)?.supportedEffortLevels} mode={shownMode} modeTitle={agent.allowEdits ? t('agent.editsAllowed') : undefined} expanded={!!tuning} onclick={() => ((tunedFrom = accountOf(agent.options.account).id), (tuning = tuning ? null : { ...agent.options }))} />
               {:else if id === 'context'}
                 <ContextGauge {agent} />
               {/if}
@@ -1026,6 +1029,12 @@
           {#if tuning}
             <div class="tuning" role="dialog" aria-label={t('agent.agentOptions')}>
               <OptionsFields bind:options={tuning} />
+              {#if severalAccounts()}
+                <div class="rows"><AccountOption bind:options={tuning} project={agent.project} /></div>
+                {#if agent.sessionId && accountOf(tuning.account).id !== tunedFrom}
+                  <p class="switching"><Icon name="check" size={13} />{t('agent.accountNext', { account: accountOf(tuning.account).email })}</p>
+                {/if}
+              {/if}
               {#if agent.allowEdits}
                 <p class="edits">{t('agent.editsAllowed')}<button class="btn btn-ghost" onclick={() => askEdits(agent.id)}>{t('agent.askEditsAgain')}</button></p>
               {/if}
@@ -2547,6 +2556,26 @@
     margin: 0;
     font-size: 12.5px;
     color: var(--text-dim);
+  }
+
+  .tuning .rows {
+    padding: 4px;
+    border-radius: 6px;
+    background: var(--surface-2);
+  }
+
+  .tuning .switching {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-2);
+  }
+
+  .tuning .switching :global(svg.icon) {
+    flex: none;
+    fill: none;
+    stroke: var(--ok);
+    stroke-width: 2;
   }
 
   .tuning .edits {

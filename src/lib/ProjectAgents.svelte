@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { accountOf, everyAccount, knownAccount, severalAccounts } from './accounts.svelte'
   import { AUTO, AUTO_PROMPT } from './autoLaunch'
   import { models } from './catalogs.svelte'
   import { families, modelName, versionsOf } from './commands'
@@ -58,16 +59,19 @@
   const modeOptions = $derived<Option[]>([...inherit(modeLabel(base.mode)), ...MODES.map(([id, name, hint]) => ({ value: id, label: t(name), detail: t(hint) }))])
   const advisorOptions = $derived<Option[]>(advisorChoices(base.model).map((choice) => ({ value: choice.value, label: choice.label, detail: choice.detail, disabled: 'off' in choice && choice.off && base.advisor !== choice.value })))
 
+  const accountOptions = $derived<Option[]>([...inherit(accountOf(base.account).email), ...everyAccount().map((a) => ({ value: a.id, label: a.email }))])
+
   const summary = $derived([
     [modelLabel(effective.model), !!own.model],
     [effortLabel(effective.effort), !!own.effort],
     [modeLabel(effective.mode), !!own.mode],
+    ...(severalAccounts() ? [[accountOf(own.account ?? base.account).email, !!own.account] as const] : []),
   ] as const)
 
   const custom = $derived(
     projects.list
       .filter((p) => Object.keys(p.defaults ?? {}).length)
-      .map((p) => ({ project: p, values: [p.defaults.model && modelLabel(p.defaults.model), p.defaults.effort && effortLabel(p.defaults.effort), p.defaults.mode && modeLabel(p.defaults.mode)].filter(Boolean).join(' · ') })),
+      .map((p) => ({ project: p, values: [p.defaults.model && modelLabel(p.defaults.model), p.defaults.effort && effortLabel(p.defaults.effort), p.defaults.mode && modeLabel(p.defaults.mode), knownAccount(p.defaults.account) && accountOf(p.defaults.account).email].filter(Boolean).join(' · ') })),
   )
 
   function set(field: keyof Defaults, value: string) {
@@ -103,6 +107,12 @@
       <span class="label"><strong>{t('settings.permissionMode')}</strong></span>
       <Select label={t('settings.permissionMode')} value={own.mode ?? ''} options={modeOptions} marked={!!project && !!own.mode} onpick={(value) => set('mode', value)} />
     </div>
+    {#if project && severalAccounts()}
+      <div class="option">
+        <span class="label"><strong>{t('settings.account')}</strong><small>{t('settings.accountProjectHint')}</small></span>
+        <Select label={t('settings.account')} value={knownAccount(own.account) ?? ''} options={accountOptions} marked={!!knownAccount(own.account)} onpick={(value) => set('account', value)} />
+      </div>
+    {/if}
     {#if project}
       <div class="option column result">
         <p>
