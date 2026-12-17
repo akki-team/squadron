@@ -1,5 +1,17 @@
 # Nouveautés
 
+## 0.96.0 · 2026-12-17
+
+### Agents
+- Les onglets Agents et Relectures affichent un anneau qui tourne tant qu’un de leurs agents travaille.
+
+### Extensions
+- API 1.38.0 : host::start-agent-in lance un agent depuis un clic dans un panneau, sans passer par le formulaire Nouvel agent, et laisse la vue et le panneau en place.
+
+### Correctifs
+- L’effet Snake ne s’amincit plus et ne clignote plus sur le bord du haut des onglets et des lignes, sur les écrans à l’échelle 100 %.
+- Changer de projet ne fait plus remonter une conversation tout en haut.
+
 ## 0.95.1 · 2026-12-16
 
 ### Correctifs

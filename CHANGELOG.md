@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.96.0 · 2026-12-17
+
+### Agents
+- The Agents and Reviews tabs show a spinning ring while one of their agents is working.
+
+### Extensions
+- API 1.38.0: host::start-agent-in starts an agent from a click in a panel, without the New agent form, and leaves the view and the panel as they are.
+
+### Fixes
+- The Snake effect no longer thins out and flickers along the top edge of tabs and rows on screens at 100% scale.
+- Switching projects no longer scrolls a conversation back to the top.
+
 ## 0.95.1 · 2026-12-16
 
 ### Fixes
