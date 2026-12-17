@@ -619,6 +619,7 @@
   }
 
   function scrolled() {
+    if (!scroller) return
     if (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 40) stuck = true
     else if (Date.now() - touched < 500) stuck = false
     if (following) following = false

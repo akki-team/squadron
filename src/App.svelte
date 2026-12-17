@@ -62,9 +62,12 @@ import './lib/extensionWindows.svelte'
   const elsewhere = $derived((projects.usage && !!projects.page) || projects.overview || projects.list.length === 0)
   const KEEP = 3
   let recent: string[] = []
+  let slots: string[] = []
   const kept = $derived.by(() => {
     if (project) recent = [project.path, ...recent.filter((path) => path !== project.path)].slice(0, KEEP)
-    return recent.flatMap((path) => projects.list.find((p) => p.path === path) ?? [])
+    // Moving a kept view in the DOM resets its conversation's scroll to the top: only append and remove.
+    slots = [...slots.filter((path) => recent.includes(path)), ...recent.filter((path) => !slots.includes(path))]
+    return slots.flatMap((path) => projects.list.find((p) => p.path === path) ?? [])
   })
   let task = $state<string | null>(null)
 
