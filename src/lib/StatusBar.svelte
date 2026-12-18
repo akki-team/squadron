@@ -17,6 +17,7 @@
   import { updatesOf } from './extensions'
   import { catalog, extensions } from './extensions.svelte'
   import { settings } from './settings.svelte'
+  import { dictation } from './dictation.svelte'
   import Processes from './Processes.svelte'
 
   type Load = { cpu: number; used: number; total: number }
@@ -56,6 +57,17 @@
   }
 
   const extensionUpdates = $derived(updatesOf(extensions.list, catalog.entries ?? [], extensions.origins, extensions.hashes).length)
+  const speech = $derived(dictation.newer ? 1 : 0)
+  const others = $derived(extensionUpdates + speech)
+  const othersText = $derived.by(() => {
+    const progress = dictation.download
+    if (speech && dictation.updating === 'busy' && progress)
+      return progress.total && progress.done >= progress.total ? t('shell.speechModelChecking') : t('shell.speechModelProgress', { percent: percent(progress.total ? progress.done / progress.total : 0) })
+    if (speech && dictation.updating === 'error') return t('shell.speechModelFailed')
+    if (!speech) return update.found ? t('shell.moreExtensions', { count: extensionUpdates }) : t('shell.extensionUpdates', { count: extensionUpdates })
+    if (update.found) return t('shell.moreUpdates', { count: others })
+    return extensionUpdates ? t('shell.otherUpdates', { count: others }) : t('shell.speechModelUpdate')
+  })
 
   $effect(() => {
     const path = settings.claude
@@ -139,7 +151,7 @@
   {#if update.checking && !ui.updates}
     <button class="item checking" onclick={() => (ui.updates = true)}><span class="spin" aria-hidden="true"></span>{t('shell.checkingUpdates')}</button>
   {/if}
-  {#if update.found || extensionUpdates}
+  {#if update.found || others}
     <button class="updates" title={update.error || undefined} onclick={() => (ui.updates = true)}>
       {#if update.found}
         <span class="squadron">
@@ -147,15 +159,15 @@
             {t('shell.downloading', { version: update.found.version, percent: percent(update.progress) })}
           {:else if update.error}
             {t('shell.updateFailed')}
-          {:else if extensionUpdates}
+          {:else if others}
             Squadron {update.found.version}
           {:else}
             {t('shell.updateAvailable', { version: update.found.version })}
           {/if}
         </span>
       {/if}
-      {#if extensionUpdates}
-        <span class="extensions">{update.found ? t('shell.moreExtensions', { count: extensionUpdates }) : t('shell.extensionUpdates', { count: extensionUpdates })}</span>
+      {#if others}
+        <span class="extensions">{othersText}</span>
       {/if}
     </button>
   {:else if update.checked}

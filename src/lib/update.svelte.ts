@@ -4,6 +4,7 @@ import { ask, message } from './asking.svelte'
 import { check, type Update } from '@tauri-apps/plugin-updater'
 import { ui } from './actions.svelte'
 import { agents, closeAll } from './agents.svelte'
+import { checkModel } from './dictation.svelte'
 import { loadCatalog } from './extensions.svelte'
 import { errorText, t } from './i18n/index.svelte'
 import { notify } from './notify.svelte'
@@ -79,6 +80,7 @@ export async function checkNow() {
     await Promise.all([
       (import.meta.env.DEV ? Promise.resolve() : check().then((found) => (update.found = found))).finally(() => (update.pending.squadron = false)),
       loadCatalog().finally(() => (update.pending.catalog = false)),
+      checkModel(),
     ])
     if (ui.updates) await new Promise((done) => setTimeout(done, 500))
   } catch {

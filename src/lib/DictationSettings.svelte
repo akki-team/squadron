@@ -2,9 +2,10 @@
   import { invoke } from '@tauri-apps/api/core'
   import { listen } from '@tauri-apps/api/event'
   import { ui } from './actions.svelte'
-  import { cancelDownload, dictation, download, loadModel, setDictation } from './dictation.svelte'
+  import { cancelDownload, dictation, download, loadModel, setDictation, updateModel } from './dictation.svelte'
+  import UpdateAction from './UpdateAction.svelte'
   import type { DictationConfig, Word } from './dictation'
-  import { errorText, t } from './i18n/index.svelte'
+  import { date, errorText, t } from './i18n/index.svelte'
   import { projects } from './projects.svelte'
   import { hint, settings } from './settings.svelte'
 
@@ -24,6 +25,8 @@
   const config = $derived(settings.dictation)
   const mb = (bytes: number) => Math.round(bytes / 1e6)
   const fail = (e: unknown) => (error = errorText(e))
+  const day = (at: string) => date(new Date(at), { month: 'short', day: 'numeric' })
+  const trying = $derived(!!dictation.download && dictation.download.total > 0 && dictation.download.done >= dictation.download.total)
 
   loadModel().catch(fail)
   invoke<string>('dictation_folder').then((path) => (folder = path), fail)
@@ -131,10 +134,26 @@
   <div class="options">
     <div class="option">
       <span class="label">
-        <span><span class="name">parakeet-tdt-0.6b-v3</span>{#if dictation.model}<span class="size">{t('dictation.size', { size: mb(dictation.model.bytes) })}</span>{/if}</span>
-        <small>{t('dictation.credit')}</small>
+        <span
+          ><span class="name">parakeet-tdt-0.6b-v3</span>{#if dictation.model}<span class="size">{t('dictation.size', { size: mb(dictation.model.bytes) })}</span>{/if}{#if dictation.newer}<span
+              class="newer">{day(dictation.newer.from)} → {day(dictation.newer.date)}</span
+            >{/if}</span
+        >
+        {#if dictation.updating === 'busy'}
+          <small>{trying ? t('dictation.updateTesting') : t('dictation.updateDownloading')}</small>
+        {:else if dictation.updating === 'done'}
+          <small class="done">{t('dictation.updateDone')}</small>
+        {:else if dictation.updating === 'error'}
+          <small class="bad">{dictation.updateError ? t('dictation.updateError', { error: dictation.updateError }) : t('dictation.updateFailed')}</small>
+        {:else if dictation.newer}
+          <small>{t('dictation.newerHelp', { date: day(dictation.newer.date) })}</small>
+        {:else}
+          <small>{t('dictation.credit')}</small>
+        {/if}
       </span>
-      {#if dictation.phase === 'download' && dictation.download}
+      {#if dictation.updating === 'busy' && trying}
+        <UpdateAction kind="busy" label={t('dictation.updateChecking')} />
+      {:else if (dictation.phase === 'download' || dictation.updating === 'busy') && dictation.download}
         {@const { done, total } = dictation.download}
         <span class="dl">
           <span>{t('dictation.progress', { done: mb(done), total: mb(total) })}</span>
@@ -142,6 +161,13 @@
         </span>
         <button type="button" class="btn btn-ghost" onclick={cancelDownload}>{t('common.cancel')}</button>
       {:else if dictation.model?.ready}
+        {#if dictation.updating === 'done'}
+          <UpdateAction kind="done" label={t('extensions.updated')} />
+        {:else if dictation.updating === 'error'}
+          <UpdateAction kind="retry" label={t('common.retry')} onclick={updateModel} />
+        {:else if dictation.newer}
+          <UpdateAction kind="go" label={t('extensions.updateNow')} onclick={updateModel} />
+        {/if}
         <button type="button" class="icon-btn" aria-label={t('dictation.remove')} title={t('dictation.remove')} onclick={remove}>
           <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg>
         </button>
@@ -150,7 +176,7 @@
       {/if}
     </div>
     <div class="option sub">
-      <span class="label"><small>{t('dictation.folder', { path: folder })}</small></span>
+      <span class="label"><small>{t('dictation.folder', { path: folder })}{#if dictation.model?.ready}{' · '}{t('dictation.checkedDaily')}{/if}</small></span>
     </div>
   </div>
 {:else}
@@ -326,6 +352,25 @@
     margin-left: 8px;
     font: 11.5px var(--mono);
     color: var(--text-faint);
+  }
+
+  .newer {
+    display: inline-flex;
+    margin-left: 8px;
+    padding: 1px 6px;
+    border-radius: 3px;
+    background: var(--surface-3);
+    font: 11.5px var(--mono);
+    color: var(--text-2);
+    white-space: nowrap;
+  }
+
+  .option small.done {
+    color: var(--ok-text);
+  }
+
+  .option small.bad {
+    color: var(--err-text);
   }
 
   .dl {
