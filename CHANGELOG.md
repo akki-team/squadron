@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.98.0 · 2026-12-18
+
+### Pull requests
+- Skip pull requests to review by source or target branch, per project, in Settings › Projects or from the ▾ menu of a pull request. They go to Ignored, out of counters and notifications.
+- Reviews in the agent list are grouped by whose turn it is, opening one no longer moves it, and a review agent is archived once its pull request is merged or closed.
+
+### Interface
+- Tabs and project rows can use the Sweep working effect.
+- A project logo with its own background, like an app icon, fills its tile instead of sitting small in a tinted frame.
+
+### Dictation
+- The speech model checks for a newer version every day and updates on a click, keeping the current one until the new one works.
+
+### Extensions
+- Extension updates are checked every hour.
+
+### Fixes
+- Extensions no longer show an update for the same version installed from the other archive.
+- Nested project rows no longer cover their group's guide line.
+
 ## 0.97.0 · 2026-12-17
 
 ### Claude accounts

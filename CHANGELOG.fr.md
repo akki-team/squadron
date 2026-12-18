@@ -1,5 +1,25 @@
 # Nouveautés
 
+## 0.98.0 · 2026-12-18
+
+### Pull requests
+- Ignorez des pull requests à relire selon leur branche source ou cible, projet par projet, dans Réglages › Projets ou depuis le menu ▾ d’une pull request. Elles vont dans Ignorées, hors des compteurs et des notifications.
+- Les relectures de la liste des agents sont regroupées selon qui doit agir, en ouvrir une ne la déplace plus, et un agent relecteur est archivé une fois sa pull request fusionnée ou fermée.
+
+### Interface
+- Les onglets et les lignes de projet peuvent utiliser l’effet de travail Balayage.
+- Un logo de projet qui a son propre fond, comme une icône d’app, remplit sa tuile au lieu de rester petit dans un cadre teinté.
+
+### Dictée
+- Le modèle vocal cherche chaque jour une nouvelle version et se met à jour en un clic, en gardant l’actuel tant que le nouveau ne fonctionne pas.
+
+### Extensions
+- Les mises à jour des extensions sont vérifiées toutes les heures.
+
+### Corrections
+- Les extensions n’affichent plus de mise à jour vers la même version installée depuis l’autre archive.
+- Les lignes de projet imbriquées ne recouvrent plus le trait de leur groupe.
+
 ## 0.97.0 · 2026-12-17
 
 ### Comptes Claude
