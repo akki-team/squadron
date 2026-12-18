@@ -461,6 +461,9 @@ fn edit_project(
         if let Some(on) = changes.auto_review {
             project.auto_review = on;
         }
+        if let Some(rules) = changes.skip_pulls {
+            project.skip_pulls = rules;
+        }
         if let Some(defaults) = changes.defaults {
             claude::Options {
                 model: defaults.model.clone().unwrap_or_else(|| "opus".into()),

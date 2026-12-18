@@ -23,7 +23,7 @@ vi.mock('./forges.svelte', () => ({ forgeName: (host: string) => host, providedL
 const pushed = vi.hoisted(() => ({ ref: null as { branch: string } | { url: string } | null }))
 vi.mock('./pushed', () => ({ pushedTo: () => pushed.ref }))
 
-const { pullOf, openPull, pullToOpen, awaitsChecks, ignore, ignored, ignoredPulls, lists, lookUpLists, lookUpNumbered, numbered, openReview, owned, pullWait, refreshPull, tidyMerged, unignore, waitsFor } = await import('./pulls.svelte')
+const { pullOf, openPull, pullToOpen, awaitsChecks, ignore, ignored, ignoredPulls, lists, lookUpLists, lookUpNumbered, numbered, openReview, owned, pullWait, refreshPull, skippedBy, skipRules, tidyMerged, unignore, waitsFor } = await import('./pulls.svelte')
 
 const pull = (number: number, more: Partial<Pull> = {}): Pull => ({
   host: 'github',
@@ -215,6 +215,20 @@ describe('ignored pull requests', () => {
     forge.lists = { review: [], mine: [], others: [] }
     await lookUpLists('/i', true)
     expect('/i#22' in ignoredPulls).toBe(false)
+  })
+
+  it('a project rule skips pull requests by source or target branch, with * matching anything', async () => {
+    const { projects } = await import('./projects.svelte')
+    projects.list = [{ path: '/s', skip_pulls: ['from release/*', 'into main'] }] as typeof projects.list
+    expect(skippedBy('/s', pull(40, { branch: 'release/2.4.0', base: 'develop' }))).toBe('from release/*')
+    expect(skippedBy('/s', pull(41, { branch: 'hotfix/login', base: 'main' }))).toBe('into main')
+    expect(skippedBy('/s', pull(42, { branch: 'feat/csv', base: 'main-old' }))).toBeUndefined()
+    expect(skippedBy('/s', pull(43, { branch: 'prerelease/x', base: 'develop' }))).toBeUndefined()
+    expect(waitsFor('/s', pull(41, { branch: 'hotfix/login' }))).toBe(false)
+    expect(waitsFor('/s', pull(42, { branch: 'feat/csv', base: 'develop' }))).toBe(true)
+    expect(skippedBy('/other', pull(41))).toBeUndefined()
+    expect(skipRules(pull(44, { branch: 'feat/a/b', base: 'develop' }))).toEqual(['from feat/*', 'into develop'])
+    expect(skipRules(pull(45, { branch: 'hotfix', base: 'main' }))).toEqual(['from hotfix', 'into main'])
   })
 })
 

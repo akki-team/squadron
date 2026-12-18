@@ -368,9 +368,26 @@ export function unignore(dir: string, pull: Pull) {
 
 export const ignoredUntil = (dir: string, pull: Pull) => ignoredPulls[`${dir}#${pull.number}`]
 
+const glob = (pattern: string) => new RegExp(`^${pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replaceAll('*', '.*')}$`)
+
+export const skippedBy = (dir: string, pull: Pull) =>
+  projects.list
+    .find((p) => p.path === dir)
+    ?.skip_pulls?.find((rule) => {
+      const [side, pattern] = rule.split(' ')
+      return glob(pattern).test(side === 'into' ? pull.base : pull.branch)
+    })
+
+export const ruleParts = (rule: string) => {
+  const [side, pattern] = rule.split(' ')
+  return { side: t(side === 'into' ? 'review.sideInto' : 'review.sideFrom'), pattern }
+}
+
+export const skipRules = (pull: Pull) => [`from ${pull.branch.includes('/') ? `${pull.branch.split('/')[0]}/*` : pull.branch}`, `into ${pull.base}`]
+
 export function ignored(dir: string, pull: Pull) {
   const head = ignoredUntil(dir, pull)
-  return head === '' || (!!head && same(head, pull.head))
+  return head === '' || (!!head && same(head, pull.head)) || !!skippedBy(dir, pull)
 }
 
 function forgetIgnored(dir: string, found: Omit<Lists, 'error'>) {

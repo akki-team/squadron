@@ -69,6 +69,7 @@ export function demoProject(name: string): Project {
     repository: '',
     review_prompt: '',
     auto_review: false,
+    skip_pulls: [],
     defaults: {},
     trusted: true,
     exists: true,

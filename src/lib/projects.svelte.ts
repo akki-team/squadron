@@ -28,6 +28,7 @@ export type Project = {
   repository: string
   review_prompt: string
   auto_review: boolean
+  skip_pulls: string[]
   defaults: Defaults
   trusted: boolean
   exists: boolean
@@ -145,6 +146,7 @@ export async function editProject(path: string, changes: {
     repository?: string
     review_prompt?: string
     auto_review?: boolean
+    skip_pulls?: string[]
     defaults?: Defaults
   },) {
   set(await invoke<Project[]>('edit_project', { path, changes }))

@@ -7,9 +7,9 @@
   import { agents, clock, find, show } from './agents.svelte'
   import { ui } from './actions.svelte'
   import { settings, type Config } from './settings.svelte'
-  import type { Project } from './projects.svelte'
+  import { editProject, type Project } from './projects.svelte'
   import { layout, requestPanel } from './layout.svelte'
-  import { askMerge, awaitsChecks, hostName, ignore, ignored, ignoredUntil, lists, lookUpNumbered, merge, lookUpLists, moved, numbered, refreshPull, progress, pullOf, behind, reviewChanges, reviewerOf, reviewWithAgent, standing, unignore, waitsFor, type Pull } from './pulls.svelte'
+  import { askMerge, awaitsChecks, hostName, ignore, ignored, ignoredUntil, lists, lookUpNumbered, merge, lookUpLists, moved, numbered, refreshPull, progress, pullOf, behind, reviewChanges, reviewerOf, reviewWithAgent, ruleParts, skippedBy, skipRules, standing, unignore, waitsFor, type Pull } from './pulls.svelte'
   import Avatar from './Avatar.svelte'
   import Icon from './Icon.svelte'
   import StatusIcon from './StatusIcon.svelte'
@@ -146,14 +146,24 @@
   const drafts = $derived(entries('mine', found?.mine.filter((p) => p.draft) ?? []))
   const otherPulls = $derived(entries('other', others))
   const hidden = $derived(found ? [...found.review, ...found.others.filter((p) => settings.pulls_others || reviewerOf(project.path, p))].filter((p) => !shown(p)) : [])
+  const byRule = $derived(hidden.filter((p) => skippedBy(project.path, p)))
   const ignoredGroups = $derived([
-    { title: t('review.ignoredUntilCommits'), pulls: hidden.filter((p) => ignoredUntil(project.path, p)) },
-    { title: t('review.ignoredForGood'), pulls: hidden.filter((p) => !ignoredUntil(project.path, p)) },
+    { title: t('review.ignoredUntilCommits'), pulls: hidden.filter((p) => !byRule.includes(p) && ignoredUntil(project.path, p)) },
+    { title: t('review.ignoredForGood'), pulls: hidden.filter((p) => !byRule.includes(p) && !ignoredUntil(project.path, p)) },
   ])
   const ignoring = (pull: Pull): Choice[] => [
     { label: t('review.ignoreUntilCommits'), hint: t('review.ignoreUntilCommitsHint'), icon: 'eye-off', rule: true, always: true, run: () => ignore(project.path, pull, true) },
     { label: t('review.ignore'), hint: t('review.ignoreHint'), icon: 'eye-off', always: true, run: () => ignore(project.path, pull, false) },
+    ...skipRules(pull).map((rule, i) => ({
+      label: t(i ? 'review.skipInto' : 'review.skipFrom', { pattern: ruleParts(rule).pattern }),
+      hint: t('review.skipRuleHint'),
+      icon: 'pull',
+      rule: !i,
+      always: true,
+      run: () => editProject(project.path, { skip_pulls: [...(project.skip_pulls ?? []), rule] }).catch((e) => (failure = errorText(e))),
+    })),
   ]
+  const editRules = () => ((ui.settingsProject = project.path), (ui.settingsAnchor = 'skip'), (ui.settings = 'projects'))
 
   let busy = $state<{ number: number; doing: 'merge' | 'ask' } | null>(null)
   let failure = $state('')
@@ -299,6 +309,17 @@
       {#if hidden.length}
         <section>
           <h2>{t('review.ignored')} <span class="n">{hidden.length}</span><span class="hint">{t('review.ignoredHint')}</span></h2>
+          {#if byRule.length}
+            <h3>{t('review.ignoredByRules')}</h3>
+            {#each byRule as pull (pull.number)}
+              {@const parts = ruleParts(skippedBy(project.path, pull)!)}
+              <article class="done ignored">
+                <span class="verdict quiet ignored-verdict"><Icon name="eye-off" size={12} />{parts.side} <span class="mono">{parts.pattern}</span></span>
+                {@render about(pull)}
+                <button class="btn btn-ghost unignore" onclick={editRules}>{t('review.editRules')}</button>
+              </article>
+            {/each}
+          {/if}
           {#each ignoredGroups as group (group.title)}
             {#if group.pulls.length}
               <h3>{group.title}</h3>
