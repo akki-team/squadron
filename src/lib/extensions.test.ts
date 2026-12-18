@@ -353,6 +353,8 @@ describe('extensions', () => {
     expect(updates('B'.repeat(64), { hello: 'b'.repeat(64) })).toBe(0)
     expect(updates('b'.repeat(64), {})).toBe(0)
     expect(updates('b'.repeat(64))).toBe(0)
+    const twin = updatesOf(list, catalogOf([{ source: OFFICIAL, official: true, index: { extensions: [{ ...entry('b'.repeat(64)), releaseSha256: 'A'.repeat(64) }] } }]).entries, {}, { hello: 'a'.repeat(64) })
+    expect(twin).toEqual([])
   })
 
   it('takes a logo from an .svg file of the extension folder', () => {

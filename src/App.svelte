@@ -149,7 +149,7 @@ import './lib/extensionWindows.svelte'
   Promise.all([loadSettings(), loadAccounts()]).finally(() => (boot.settings = true))
   loadLayout()
   loadExtensions().then(checkUpdates)
-  setInterval(checkUpdates, 6 * 3600_000)
+  setInterval(checkUpdates, 3600_000)
   setTimeout(sweep, 60_000)
   setInterval(sweep, 6 * 3600_000)
   load()
