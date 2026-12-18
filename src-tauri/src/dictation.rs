@@ -16,6 +16,10 @@ struct File {
 }
 
 const MODEL: &str = "parakeet-tdt-0.6b-v3-int8";
+const REPO: &str = "istupakov/parakeet-tdt-0.6b-v3-onnx";
+const KNOWN: &str = "676e7dfc730a954fba4463b3c03611ab513fa273";
+const KNOWN_DATE: &str = "2026-12-13T10:42:15.000Z";
+const REVISION: &str = "revision.json";
 
 const FILES: [File; 4] = [
     File {
@@ -155,19 +159,154 @@ fn ready(dir: &Path) -> bool {
     FILES.iter().all(|f| dir.join(f.name).is_file())
 }
 
+fn beside(dir: &Path, suffix: &str) -> PathBuf {
+    dir.with_file_name(format!("{MODEL}.{suffix}"))
+}
+
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+struct Blob {
+    name: String,
+    bytes: u64,
+    sha256: Option<String>,
+}
+
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+struct Revision {
+    sha: String,
+    date: String,
+    files: Vec<Blob>,
+}
+
+impl Revision {
+    fn known() -> Self {
+        Self {
+            sha: KNOWN.into(),
+            date: KNOWN_DATE.into(),
+            files: FILES
+                .iter()
+                .map(|f| Blob {
+                    name: f.name.into(),
+                    bytes: f.bytes,
+                    sha256: Some(f.sha256.into()),
+                })
+                .collect(),
+        }
+    }
+
+    fn bytes(&self) -> u64 {
+        self.files.iter().map(|f| f.bytes).sum()
+    }
+}
+
+fn installed(dir: &Path) -> Option<Revision> {
+    if !ready(dir) {
+        return None;
+    }
+    std::fs::read(dir.join(REVISION))
+        .ok()
+        .and_then(|raw| serde_json::from_slice(&raw).ok())
+        .or_else(|| Some(Revision::known()))
+}
+
+fn parse(raw: &serde_json::Value) -> Result<Revision, String> {
+    let text = |v: &serde_json::Value, key: &str| v[key].as_str().map(String::from);
+    let siblings = raw["siblings"]
+        .as_array()
+        .ok_or("No files in the model repository")?;
+    let files = FILES
+        .iter()
+        .map(|f| {
+            let found = siblings
+                .iter()
+                .find(|s| s["rfilename"] == f.name)
+                .ok_or(format!("{} is missing from the model repository", f.name))?;
+            Ok(Blob {
+                name: f.name.into(),
+                bytes: found["size"].as_u64().ok_or("No file size")?,
+                sha256: text(&found["lfs"], "sha256"),
+            })
+        })
+        .collect::<Result<_, String>>()?;
+    Ok(Revision {
+        sha: text(raw, "sha").ok_or("No revision")?,
+        date: text(raw, "lastModified").ok_or("No date")?,
+        files,
+    })
+}
+
+async fn latest() -> Result<Revision, String> {
+    let raw: serde_json::Value = crate::forge::client()
+        .get(format!(
+            "https://huggingface.co/api/models/{REPO}/revision/main?blobs=true"
+        ))
+        .send()
+        .await
+        .and_then(|r| r.error_for_status())
+        .map_err(|e| e.to_string())?
+        .json()
+        .await
+        .map_err(|e| e.to_string())?;
+    parse(&raw)
+}
+
 #[derive(Serialize)]
 pub struct Status {
     bytes: u64,
     ready: bool,
     available: bool,
+    date: Option<String>,
 }
 
 #[tauri::command]
 pub fn dictation_model(app: AppHandle) -> Status {
+    let found = dir(&app).ok().and_then(|d| installed(&d));
     Status {
-        bytes: FILES.iter().map(|f| f.bytes).sum(),
-        ready: dir(&app).is_ok_and(|d| ready(&d)),
+        bytes: found
+            .as_ref()
+            .map_or_else(|| Revision::known().bytes(), Revision::bytes),
+        ready: found.is_some(),
         available: engine::AVAILABLE,
+        date: found.map(|r| r.date),
+    }
+}
+
+#[derive(Serialize)]
+pub struct Newer {
+    from: String,
+    date: String,
+    bytes: u64,
+}
+
+#[tauri::command]
+pub async fn dictation_check_update(
+    app: AppHandle,
+    state: State<'_, Dictation>,
+) -> Result<Option<Newer>, String> {
+    let target = dir(&app)?;
+    if state.download.lock().unwrap().is_none() {
+        clean(&target);
+    }
+    let Some(current) = installed(&target) else {
+        return Ok(None);
+    };
+    let found = latest().await?;
+    Ok(
+        (found.sha != current.sha && found.date > current.date).then(|| Newer {
+            from: current.date,
+            bytes: found.bytes(),
+            date: found.date,
+        }),
+    )
+}
+
+fn clean(target: &Path) {
+    let Some(models) = target.parent() else {
+        return;
+    };
+    for entry in std::fs::read_dir(models).into_iter().flatten().flatten() {
+        if entry.path() != target && entry.file_name().to_string_lossy().starts_with(MODEL) {
+            let _ = std::fs::remove_dir_all(entry.path());
+        }
     }
 }
 
@@ -185,15 +324,30 @@ struct Progress {
 #[tauri::command]
 pub async fn dictation_download(app: AppHandle, state: State<'_, Dictation>) -> Result<(), String> {
     let target = dir(&app)?;
-    if ready(&target) {
+    let current = installed(&target);
+    let found = match latest().await {
+        Ok(found) => found,
+        Err(_) if current.is_none() => Revision::known(),
+        Err(e) => return Err(e),
+    };
+    if current.as_ref().is_some_and(|c| c.sha == found.sha) {
         return Ok(());
     }
     let cancel = Arc::new(AtomicBool::new(false));
     if let Some(old) = state.download.lock().unwrap().replace(cancel.clone()) {
         old.store(true, Ordering::Relaxed);
     }
-    std::fs::create_dir_all(&target).map_err(|e| e.to_string())?;
-    let result = fetch(&app, &target, &cancel).await;
+    let mut result = install(&app, &target, &found, &cancel).await;
+    if result.as_ref().is_err_and(|e| e == "model-did-not-load")
+        && current.is_none()
+        && found.sha != KNOWN
+    {
+        log::warn!(
+            "Dictation: revision {} did not load, installing {KNOWN}",
+            found.sha
+        );
+        result = install(&app, &target, &Revision::known(), &cancel).await;
+    }
     let mut slot = state.download.lock().unwrap();
     if slot.as_ref().is_some_and(|c| Arc::ptr_eq(c, &cancel)) {
         *slot = None;
@@ -201,12 +355,70 @@ pub async fn dictation_download(app: AppHandle, state: State<'_, Dictation>) -> 
     result
 }
 
-async fn fetch(app: &AppHandle, target: &Path, cancel: &AtomicBool) -> Result<(), String> {
-    let total: u64 = FILES.iter().map(|f| f.bytes).sum();
+async fn install(
+    app: &AppHandle,
+    target: &Path,
+    revision: &Revision,
+    cancel: &AtomicBool,
+) -> Result<(), String> {
+    let staging = beside(target, "new");
+    let marker = staging.join(REVISION);
+    let same = std::fs::read(&marker)
+        .ok()
+        .and_then(|raw| serde_json::from_slice::<Revision>(&raw).ok())
+        .is_some_and(|r| &r == revision);
+    if !same {
+        let _ = std::fs::remove_dir_all(&staging);
+    }
+    std::fs::create_dir_all(&staging).map_err(|e| e.to_string())?;
+    std::fs::write(
+        &marker,
+        serde_json::to_vec(revision).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())?;
+    fetch(app, &staging, revision, cancel).await?;
+    let path = staging.clone();
+    let works = tauri::async_runtime::spawn_blocking(move || {
+        let mut model = engine::load(&path)?;
+        transcribe(&mut model, &vec![0.0; capture::RATE as usize])
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    if let Err(e) = works {
+        log::warn!("Dictation: revision {} failed its test: {e}", revision.sha);
+        let _ = std::fs::remove_dir_all(&staging);
+        return Err("model-did-not-load".into());
+    }
+    *app.state::<Dictation>().model.lock().unwrap() = None;
+    swap(target, &staging)
+}
+
+fn swap(target: &Path, staging: &Path) -> Result<(), String> {
+    let old = beside(target, "old");
+    let _ = std::fs::remove_dir_all(&old);
+    if target.exists() {
+        std::fs::rename(target, &old).map_err(|e| e.to_string())?;
+    }
+    if let Err(e) = std::fs::rename(staging, target) {
+        let _ = std::fs::rename(&old, target);
+        return Err(e.to_string());
+    }
+    let _ = std::fs::remove_dir_all(&old);
+    Ok(())
+}
+
+async fn fetch(
+    app: &AppHandle,
+    target: &Path,
+    revision: &Revision,
+    cancel: &AtomicBool,
+) -> Result<(), String> {
+    let total = revision.bytes();
     let mut done = 0u64;
     let mut shown = 0u64;
-    for file in &FILES {
-        let path = target.join(file.name);
+    let _ = app.emit("dictation-download", Progress { done, total });
+    for file in &revision.files {
+        let path = target.join(&file.name);
         if path.is_file() {
             done += file.bytes;
             continue;
@@ -214,8 +426,8 @@ async fn fetch(app: &AppHandle, target: &Path, cancel: &AtomicBool) -> Result<()
         let part = target.join(format!("{}.part", file.name));
         let result = async {
             let url = format!(
-                "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/main/{}",
-                file.name
+                "https://huggingface.co/{REPO}/resolve/{}/{}",
+                revision.sha, file.name
             );
             let mut response = crate::forge::client()
                 .get(url)
@@ -238,7 +450,9 @@ async fn fetch(app: &AppHandle, target: &Path, cancel: &AtomicBool) -> Result<()
                 }
             }
             out.flush().map_err(|e| e.to_string())?;
-            if format!("{:x}", hash.finalize()) != file.sha256 {
+            let sum = format!("{:x}", hash.finalize());
+            let written = out.metadata().map_err(|e| e.to_string())?.len();
+            if written != file.bytes || file.sha256.as_ref().is_some_and(|s| *s != sum) {
                 return Err("The downloaded model is damaged, try again".to_string());
             }
             std::fs::rename(&part, &path).map_err(|e| e.to_string())
@@ -249,6 +463,7 @@ async fn fetch(app: &AppHandle, target: &Path, cancel: &AtomicBool) -> Result<()
         }
         result?;
     }
+    let _ = app.emit("dictation-download", Progress { done: total, total });
     Ok(())
 }
 
@@ -262,7 +477,11 @@ pub fn dictation_cancel_download(state: State<Dictation>) {
 #[tauri::command]
 pub fn dictation_remove(app: AppHandle, state: State<Dictation>) -> Result<(), String> {
     *state.model.lock().unwrap() = None;
-    match std::fs::remove_dir_all(dir(&app)?) {
+    let target = dir(&app)?;
+    if state.download.lock().unwrap().is_none() {
+        clean(&target);
+    }
+    match std::fs::remove_dir_all(target) {
         Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
         _ => Ok(()),
     }
@@ -695,6 +914,77 @@ mod tests {
         long[250] = 0.0;
         long[260..265].fill(0.05);
         assert_eq!(cut(&long, 0.01), Some(262));
+    }
+
+    #[test]
+    fn reads_a_revision_from_hugging_face() {
+        let raw = serde_json::json!({
+            "sha": "abc",
+            "lastModified": "2026-12-17T08:56:20.000Z",
+            "siblings": [
+                { "rfilename": "README.md", "size": 10 },
+                { "rfilename": "encoder-model.int8.onnx", "size": 5, "lfs": { "sha256": "e8", "size": 5 } },
+                { "rfilename": "decoder_joint-model.int8.onnx", "size": 4, "lfs": { "sha256": "f4", "size": 4 } },
+                { "rfilename": "nemo128.onnx", "size": 3, "lfs": { "sha256": "52", "size": 3 } },
+                { "rfilename": "vocab.txt", "size": 2 }
+            ]
+        });
+        let found = parse(&raw).unwrap();
+        assert_eq!(found.sha, "abc");
+        assert_eq!(found.bytes(), 14);
+        assert_eq!(found.files[0].sha256.as_deref(), Some("e8"));
+        assert_eq!(found.files[3].sha256, None);
+        let mut short = raw.clone();
+        short["siblings"].as_array_mut().unwrap().pop();
+        assert!(parse(&short).is_err());
+    }
+
+    #[test]
+    fn swaps_the_new_model_in_and_keeps_the_old_one_on_failure() {
+        let root = std::env::temp_dir().join(format!("squadron-swap-{}", std::process::id()));
+        let target = root.join(MODEL);
+        let staging = beside(&target, "new");
+        std::fs::create_dir_all(&target).unwrap();
+        std::fs::create_dir_all(&staging).unwrap();
+        std::fs::write(target.join("a"), "old").unwrap();
+        std::fs::write(staging.join("a"), "new").unwrap();
+        swap(&target, &staging).unwrap();
+        assert_eq!(std::fs::read_to_string(target.join("a")).unwrap(), "new");
+        assert!(!staging.exists() && !beside(&target, "old").exists());
+        assert!(swap(&target, &staging).is_err());
+        assert_eq!(std::fs::read_to_string(target.join("a")).unwrap(), "new");
+        std::fs::create_dir_all(beside(&target, "new")).unwrap();
+        std::fs::create_dir_all(root.join("other")).unwrap();
+        clean(&target);
+        assert!(target.exists() && !staging.exists() && root.join("other").exists());
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn knows_the_installed_revision() {
+        let root = std::env::temp_dir().join(format!("squadron-rev-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        assert!(installed(&root).is_none());
+        for f in &FILES {
+            std::fs::write(root.join(f.name), "").unwrap();
+        }
+        assert_eq!(installed(&root).unwrap().sha, KNOWN);
+        let newer = Revision {
+            sha: "abc".into(),
+            date: "2026-12-17T08:56:20.000Z".into(),
+            files: vec![],
+        };
+        std::fs::write(root.join(REVISION), serde_json::to_vec(&newer).unwrap()).unwrap();
+        assert_eq!(installed(&root).unwrap(), newer);
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    #[ignore]
+    fn loads_the_model_in_squadron_model() {
+        let path = std::env::var("SQUADRON_MODEL").unwrap();
+        let mut model = engine::load(Path::new(&path)).unwrap();
+        transcribe(&mut model, &vec![0.0; capture::RATE as usize]).unwrap();
     }
 
     #[test]

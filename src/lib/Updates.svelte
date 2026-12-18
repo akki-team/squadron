@@ -7,12 +7,14 @@
   import SquadronLogo from './SquadronLogo.svelte'
   import Icon from './Icon.svelte'
   import Markdown from './Markdown.svelte'
+  import UpdateAction from './UpdateAction.svelte'
   import { ui } from './actions.svelte'
-  import { errorText, list, locale, number, t } from './i18n/index.svelte'
+  import { date, errorText, list, locale, number, t } from './i18n/index.svelte'
   import { newer, ownerOf, releasesOf, updatesOf, type CatalogEntry, type Extension } from './extensions'
   import { catalog, extensions, install, newAccess } from './extensions.svelte'
   import { fromOf, nameOf } from './extension-pages.svelte'
   import { install as installSquadron, releasesIn, update, type Release } from './update.svelte'
+  import { dictation, updateModel } from './dictation.svelte'
 
   let { onclose }: { onclose: () => void } = $props()
 
@@ -53,12 +55,17 @@
       .catch(() => {})
   })
   const installed = $derived(extensions.list.filter((e) => e.manifest && !e.linked))
-  const done = $derived(!rows.length && !squadron && !catalog.error)
+  const model = $derived(dictation.newer)
+  const modelShown = $derived(!!model || dictation.updating === 'done')
+  const modelLeft = $derived(!!dictation.newer && dictation.updating !== 'busy')
+  const checkingModel = $derived(!!dictation.download && dictation.download.total > 0 && dictation.download.done >= dictation.download.total)
+  const day = (at: string) => date(new Date(at), { month: 'short', day: 'numeric' })
+  const done = $derived(!rows.length && !squadron && !modelShown && !catalog.error)
   const known = $derived(!import.meta.env.DEV && !!version)
   const summary = $derived(known ? t('extensions.allUpToDate', { version, count: installed.length }) : t('extensions.noUpdates', { count: installed.length }))
   const shown = $derived(installed.slice(0, 7))
   const hidden = $derived(installed.slice(7))
-  const busy = $derived(update.progress !== null || Object.values(steps).some((s) => s.status === 'busy'))
+  const busy = $derived(update.progress !== null || dictation.updating === 'busy' || Object.values(steps).some((s) => s.status === 'busy'))
   const left = $derived(rows.filter((r) => steps[r.e.id]?.status !== 'done'))
   const asking = $derived(left.filter((r) => r.asking.length))
 
@@ -74,6 +81,7 @@
 
   async function all() {
     for (const row of left) await one(row)
+    if (modelLeft) await updateModel()
     if (squadron) await installSquadron()
   }
 
@@ -158,8 +166,8 @@
     </div>
   {:else}
     <p class="intro">
-      {#if rows.length || squadron}
-        {t('extensions.updatesIntro', { count: rows.length + (squadron ? 1 : 0) })}
+      {#if rows.length || squadron || modelShown}
+        {t('extensions.updatesIntro', { count: rows.length + (squadron ? 1 : 0) + (modelShown ? 1 : 0) })}
       {:else}
         {t('extensions.catalogError', { error: catalog.error })}
       {/if}
@@ -188,11 +196,11 @@
             {/if}
           </span>
           {#if update.progress !== null}
-            <span class="act busy"><span class="spin" aria-hidden="true"></span>{number(update.progress, { style: 'percent', maximumFractionDigits: 0 })}</span>
+            <UpdateAction kind="busy" label={number(update.progress, { style: 'percent', maximumFractionDigits: 0 })} />
           {:else if update.error}
-            <button class="act retry" disabled={busy} onclick={installSquadron}>{t('common.retry')}</button>
+            <UpdateAction kind="retry" label={t('common.retry')} disabled={busy} onclick={installSquadron} />
           {:else}
-            <button class="act go" disabled={busy} onclick={installSquadron}>{t('extensions.updateNow')}</button>
+            <UpdateAction kind="go" label={t('extensions.updateNow')} disabled={busy} onclick={installSquadron} />
           {/if}
         </div>
         {#if since.length || squadron.body}
@@ -231,13 +239,13 @@
             <button class="log" aria-expanded={open === row.e.id} onclick={() => (open = open === row.e.id ? null : row.e.id)}>{t('extensions.whatsNew')}</button>
           {/if}
           {#if step?.status === 'busy'}
-            <span class="act busy"><span class="spin" aria-hidden="true"></span>{t('extensions.updating')}</span>
+            <UpdateAction kind="busy" label={t('extensions.updating')} />
           {:else if step?.status === 'done'}
-            <span class="act done"><Icon name="check" />{t('extensions.updated')}</span>
+            <UpdateAction kind="done" label={t('extensions.updated')} />
           {:else if step?.status === 'error'}
-            <button class="act retry" disabled={busy} onclick={() => one(row)}>{t('common.retry')}</button>
+            <UpdateAction kind="retry" label={t('common.retry')} disabled={busy} onclick={() => one(row)} />
           {:else}
-            <button class="act go" disabled={busy} onclick={() => one(row)}>{t('extensions.updateNow')}</button>
+            <UpdateAction kind="go" label={t('extensions.updateNow')} disabled={busy} onclick={() => one(row)} />
           {/if}
         </div>
         {#if open === row.e.id}
@@ -251,6 +259,38 @@
           </div>
         {/if}
       {/each}
+      {#if modelShown}
+        {#if rows.length || squadron}<span class="group">{t('dictation.speechModel')}</span>{/if}
+        <div class="row">
+          <span class="brand speech" aria-hidden="true"><Icon name="mic" /></span>
+          <span class="what">
+            <span class="l1">
+              <strong>Parakeet TDT 0.6B v3</strong>
+              {#if model}<span class="version">{day(model.from)}{' → '}<b>{day(model.date)}</b></span>{/if}
+            </span>
+            {#if dictation.updating === 'error'}
+              <small class="bad">{dictation.updateError ? t('dictation.updateError', { error: dictation.updateError }) : t('dictation.updateFailed')}</small>
+            {:else if dictation.updating === 'busy'}
+              <small>{checkingModel ? t('dictation.updateTesting') : t('dictation.updateDownloading')}</small>
+            {:else if dictation.updating === 'done'}
+              <small>{t('dictation.updateDone')}</small>
+            {:else if model}
+              <small>{t('dictation.newerSize', { size: Math.round(model.bytes / 1e6) })}</small>
+            {/if}
+          </span>
+          {#if dictation.updating === 'busy' && dictation.download && !checkingModel}
+            <UpdateAction kind="busy" label={number(dictation.download.total ? dictation.download.done / dictation.download.total : 0, { style: 'percent', maximumFractionDigits: 0 })} />
+          {:else if dictation.updating === 'busy'}
+            <UpdateAction kind="busy" label={t('dictation.updateChecking')} />
+          {:else if dictation.updating === 'done'}
+            <UpdateAction kind="done" label={t('extensions.updated')} />
+          {:else if dictation.updating === 'error'}
+            <UpdateAction kind="retry" label={t('common.retry')} disabled={busy} onclick={updateModel} />
+          {:else}
+            <UpdateAction kind="go" label={t('extensions.updateNow')} disabled={busy} onclick={updateModel} />
+          {/if}
+        </div>
+      {/if}
     </div>
   {/if}
   {#if asking.length}
@@ -265,7 +305,7 @@
       <button class="btn btn-ghost manage" onclick={manage}><Icon name="grid" />{t('extensions.manageTitle')}</button>
       <span class="grow"></span>
       <button class="btn btn-secondary" onclick={onclose}>{t('common.close')}</button>
-      {#if left.length || squadron}
+      {#if left.length || squadron || modelLeft}
         <button class="btn btn-primary" disabled={busy} onclick={all}>{squadron ? t('extensions.updateAllRestart') : t('extensions.updateAll')}</button>
       {/if}
     {/if}
@@ -416,44 +456,6 @@
   .log[aria-expanded='true'] {
     background: var(--surface-3);
     color: var(--text);
-  }
-
-  .act {
-    flex: none;
-    width: 104px;
-    height: 30px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    border-radius: 4px;
-    font-size: 13px;
-  }
-
-  .act.go {
-    background: var(--surface-4);
-    color: var(--text);
-  }
-
-  .act.go:hover:not(:disabled) {
-    background: var(--surface-5);
-  }
-
-  .act:disabled {
-    opacity: 0.5;
-  }
-
-  .act.busy {
-    color: var(--text-dim);
-  }
-
-  .act.done {
-    color: var(--ok-text);
-  }
-
-  .act.retry {
-    box-shadow: inset 0 0 0 1px var(--err-border);
-    color: var(--err-text);
   }
 
   .spin {

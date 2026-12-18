@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
-import { corrected, learned, LEVELS, type DictationConfig, type Status, type Where, type Word } from './dictation'
-import { errorText } from './i18n/index.svelte'
+import { corrected, learned, LEVELS, type DictationConfig, type Newer, type Status, type Where, type Word } from './dictation'
+import { errorText, t } from './i18n/index.svelte'
 import { saveSettings, settings } from './settings.svelte'
 
 type Phase = 'idle' | 'need' | 'download' | 'rec' | 'busy'
@@ -22,6 +22,9 @@ export const dictation = $state({
   model: null as Status | null,
   error: '',
   note: null as Note | null,
+  newer: null as Newer | null,
+  updating: null as null | 'busy' | 'done' | 'error',
+  updateError: '',
 })
 
 let ticking: ReturnType<typeof setInterval> | undefined
@@ -124,7 +127,7 @@ export async function download(begin = true) {
     dictation.download = null
     if (begin) start()
   } catch (e) {
-    if (dictation.phase === 'download') dictation.error = e === 'cancelled' ? '' : errorText(e)
+    if (dictation.phase === 'download') dictation.error = e === 'cancelled' ? '' : e === 'model-did-not-load' ? t('dictation.didNotLoad') : errorText(e)
     dictation.phase = 'idle'
     dictation.download = null
   }
@@ -132,8 +135,36 @@ export async function download(begin = true) {
 
 export function cancelDownload() {
   invoke('dictation_cancel_download')
-  dictation.phase = 'idle'
+  if (dictation.updating === 'busy') dictation.updating = null
+  else dictation.phase = 'idle'
   dictation.download = null
+}
+
+export async function checkModel() {
+  if (dictation.updating === 'busy') return
+  try {
+    dictation.newer = await invoke<Newer | null>('dictation_check_update')
+    if (dictation.newer) dictation.updating = null
+  } catch {}
+}
+
+export async function updateModel() {
+  if (dictation.updating === 'busy' || dictation.phase === 'download') return
+  dictation.updating = 'busy'
+  dictation.updateError = ''
+  dictation.download = { done: 0, total: dictation.newer?.bytes ?? 0 }
+  try {
+    await invoke('dictation_download')
+    dictation.updating = 'done'
+    dictation.newer = null
+    await loadModel()
+  } catch (e) {
+    if (dictation.updating !== 'busy') return
+    dictation.updating = e === 'cancelled' ? null : 'error'
+    dictation.updateError = e === 'model-did-not-load' ? '' : errorText(e)
+  } finally {
+    dictation.download = null
+  }
 }
 
 function clearNote() {

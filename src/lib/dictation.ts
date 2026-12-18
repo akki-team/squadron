@@ -9,7 +9,9 @@ export type DictationConfig = {
   project_words: Record<string, Word[]>
 }
 
-export type Status = { bytes: number; ready: boolean; available: boolean }
+export type Status = { bytes: number; ready: boolean; available: boolean; date: string | null }
+
+export type Newer = { from: string; date: string; bytes: number }
 
 export type Where = 'project' | 'all'
 

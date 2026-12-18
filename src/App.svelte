@@ -42,6 +42,7 @@ import './lib/extensionWindows.svelte'
   import StatusBar from './lib/StatusBar.svelte'
   import { activity } from './lib/stream'
   import { lookForUpdate, showChangelogOnce } from './lib/update.svelte'
+  import { checkModel } from './lib/dictation.svelte'
   import { followPullWaits, lookUpAll, lookUpLists } from './lib/pulls.svelte'
   import { watchRuns } from './lib/pipelines.svelte'
   import { watchNotifications } from './lib/notify.svelte'
@@ -164,6 +165,8 @@ import './lib/extensionWindows.svelte'
       })
       lookForUpdate()
       setInterval(lookForUpdate, 10 * 60_000)
+      checkModel()
+      setInterval(checkModel, 24 * 3600_000)
       const lookUpPulls = () => Promise.allSettled(projects.list.map((p) => lookUpLists(p.path))).then(() => lookUpAll())
       lookUpPulls().then(() => (boot.pulls = true))
       setInterval(lookUpPulls, 3 * 60_000)

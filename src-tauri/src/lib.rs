@@ -3802,6 +3802,7 @@ pub fn run() {
             dictation::dictation_model,
             dictation::dictation_folder,
             dictation::dictation_download,
+            dictation::dictation_check_update,
             dictation::dictation_cancel_download,
             dictation::dictation_remove,
             dictation::dictation_inputs,
