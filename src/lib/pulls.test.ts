@@ -15,7 +15,7 @@ vi.mock('@tauri-apps/api/core', () => ({
   }),
 }))
 
-vi.mock('./agents.svelte', () => ({ agents: { list: [], current: {} }, create: vi.fn(), FOR_INFO: '', persist: vi.fn(), send: vi.fn() }))
+vi.mock('./agents.svelte', () => ({ agents: { list: [], current: {} }, archive: vi.fn(), create: vi.fn(), FOR_INFO: '', persist: vi.fn(), send: vi.fn(), shownAgent: () => 'r3' }))
 vi.mock('./projects.svelte', () => ({ projects: { list: [] }, defaultsFor: vi.fn() }))
 vi.mock('./layout.svelte', () => ({ layout: { review: null }, requestPanel: vi.fn(), setPanel: vi.fn() }))
 vi.mock('./settings.svelte', () => ({ settings: {} }))
@@ -120,6 +120,25 @@ describe('merged pull requests', () => {
     expect(agent.worktree).toBeNull()
     expect(agent.pinned).toBe(false)
     expect(forge.calls).toContain('set_workdir')
+  })
+})
+
+describe('closed reviews', () => {
+  it('archives a review agent once its pull request is merged or closed, unless it is on screen', async () => {
+    const { agents, archive } = await import('./agents.svelte')
+    const reviewer = (id: string, number: number) => ({ id, status: 'done', asks: [], review: { project: '/r', number } }) as unknown as Agent
+    agents.list.push(reviewer('r1', 30), reviewer('r2', 31), reviewer('r3', 32))
+    forge.lists = { review: [pull(30)], mine: [], others: [] }
+    forge.pull = pull(31)
+    await lookUpLists('/r', true)
+    await settle()
+    expect(archive).not.toHaveBeenCalled()
+
+    forge.pull = pull(31, { state: 'merged' })
+    await lookUpLists('/r', true)
+    await settle()
+    expect(vi.mocked(archive).mock.calls).toEqual([['r2']])
+    agents.list.length = 0
   })
 })
 

@@ -971,7 +971,7 @@ export async function create(project: string, name: string, options: Options, te
   if (worktree) flaggedWorktree.add(agent.id)
   if (from) agent.entries.push({ kind: 'launched', at: Date.now(), by: from.by })
   if (from?.id) agent.startedBy = from.id
-  if (settings.pin_new_agents) agent.pinned = true
+  if (settings.pin_new_agents && !review) agent.pinned = true
   if (!quiet && (!from?.id || find(from.id)?.project !== project)) agents.current[project] = agent.id
   if (text.trim() || files.length) userMessage(agent, text, [], files)
   else {
