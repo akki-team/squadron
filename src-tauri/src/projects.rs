@@ -68,6 +68,8 @@ pub struct Project {
     pub review_prompt: String,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub auto_review: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub skip_pulls: Vec<String>,
     #[serde(default, skip_serializing_if = "Defaults::is_empty")]
     pub defaults: Defaults,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -110,6 +112,7 @@ pub struct Edit {
     pub repository: Option<String>,
     pub review_prompt: Option<String>,
     pub auto_review: Option<bool>,
+    pub skip_pulls: Option<Vec<String>>,
     pub defaults: Option<Defaults>,
 }
 
@@ -395,6 +398,7 @@ pub struct Folder {
     pub repository: String,
     pub review_prompt: String,
     pub auto_review: bool,
+    pub skip_pulls: Vec<String>,
     pub defaults: Defaults,
     pub trusted: bool,
     pub exists: bool,
@@ -424,6 +428,7 @@ impl Folder {
             repository: project.repository.clone(),
             review_prompt: project.review_prompt.clone(),
             auto_review: project.auto_review,
+            skip_pulls: project.skip_pulls.clone(),
             defaults: project.defaults.clone(),
             trusted: crate::trust::check(project.trust.as_ref(), path).state
                 == crate::trust::State::Trusted,
@@ -669,6 +674,7 @@ mod tests {
             repository: "github.com/Jgrasp/squadron".into(),
             review_prompt: "Check the Sylius upgrade notes.".into(),
             auto_review: true,
+            skip_pulls: vec!["from release/*".into(), "into main".into()],
             defaults: Defaults {
                 model: Some("sonnet".into()),
                 effort: None,
