@@ -48,6 +48,8 @@ export default {
   agentSnakeHint: 'Une traînée lumineuse fait le tour de la carte, un tour toutes les {seconds} s',
   effectSweep: 'Balayage',
   agentSweepHint: 'Une lueur douce traverse la carte, un passage toutes les {seconds} s',
+  effectSweepHint: 'Une lueur douce traverse l’onglet, un passage toutes les {seconds} s',
+  projectsSweepHint: 'Une bande et un fond de couleur marquent la ligne, une lueur douce la traverse toutes les {seconds} s',
   effectPing: 'Onde',
   agentPingHint: 'Une onde part de l’icône d’état, une toutes les {seconds} s',
   effectNone: 'Aucun',

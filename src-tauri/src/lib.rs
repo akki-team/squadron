@@ -727,10 +727,11 @@ impl Settings {
 
     fn save(&self, mut config: Config) -> Result<(), String> {
         config.defaults.check_defaults()?;
-        if !["pulse", "snake", "comet", "breathe"].contains(&config.tab_effect.as_str()) {
+        if !["pulse", "snake", "sweep", "comet", "breathe"].contains(&config.tab_effect.as_str()) {
             return Err(format!("Unknown tab effect: {}", config.tab_effect));
         }
-        if !["snake", "bar", "pulse", "comet", "breathe"].contains(&config.projects_effect.as_str())
+        if !["snake", "bar", "sweep", "pulse", "comet", "breathe"]
+            .contains(&config.projects_effect.as_str())
         {
             return Err(format!(
                 "Unknown projects effect: {}",

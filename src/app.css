@@ -338,6 +338,7 @@ pre,
 
 .effect-snake,
 .effect-pulse,
+.effect-sweep,
 .effect-comet,
 .effect-breathe,
 .live-snake,
@@ -519,6 +520,15 @@ pre,
   border-radius: 0 2px 2px 0;
   background: var(--project, var(--accent));
   pointer-events: none;
+}
+
+.stripe.effect-sweep::before {
+  top: 4px;
+  bottom: 4px;
+}
+
+.stripe > .fx-sweep {
+  background: color-mix(in srgb, var(--fx) 10%, transparent);
 }
 
 .stripe.effect-bar {

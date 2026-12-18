@@ -46,6 +46,8 @@ export default {
   agentSnakeHint: 'A light trail runs around the card, one lap every {seconds} s',
   effectSweep: 'Sweep',
   agentSweepHint: 'A soft light crosses the card, one pass every {seconds} s',
+  effectSweepHint: 'A soft light crosses the tab, one pass every {seconds} s',
+  projectsSweepHint: 'A colour stripe and tint mark the row, a soft light crosses it every {seconds} s',
   effectPing: 'Ping',
   agentPingHint: 'A wave leaves the status icon, one every {seconds} s',
   effectNone: 'None',

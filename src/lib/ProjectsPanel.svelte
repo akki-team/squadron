@@ -52,7 +52,7 @@
   const stat = (path: string): Stat => ({ working: ofProject(path).some((a) => a.status === 'working' && !tucked(a)) ? 1 : 0, waiting: waiting(path), failed: failed(path) })
   const inside = (id: string) => rollup(projects.groups, projects.list, id, stat)
   const count = (id: string) => contained(projects.groups, projects.list, id).length
-  const glow = (path: string) => (stat(path).working ? `effect-${settings.projects_effect}${settings.projects_effect === 'bar' ? ' stripe' : ''}` : '')
+  const glow = (path: string) => (stat(path).working ? `effect-${settings.projects_effect}${settings.projects_effect === 'bar' || settings.projects_effect === 'sweep' ? ' stripe' : ''}` : '')
 
   $effect(() => {
     void query
@@ -372,7 +372,7 @@
 {/snippet}
 
 {#snippet guides(depth: number)}
-  {#each { length: depth }, level}<i class="guide" style:left="{14 + level * 24}px" aria-hidden="true"></i>{/each}
+  {#each { length: depth }, level}<i class="guide" style:left="calc({14 + level * 24}px - var(--inset))" aria-hidden="true"></i>{/each}
 {/snippet}
 
 {#snippet chevron(open: boolean)}
@@ -867,7 +867,7 @@
   }
 
   .row.g .fold {
-    padding-left: calc(8px + var(--depth) * 24px);
+    padding-left: calc(8px + var(--depth) * 24px - var(--inset));
     color: inherit;
   }
 
@@ -913,14 +913,16 @@
   }
 
   .row {
+    --inset: max(0px, calc(var(--depth) * 24px - 4px));
     flex: none;
     display: flex;
     align-items: center;
     gap: 8px;
-    width: 100%;
+    width: calc(100% - var(--inset));
     height: 30px;
+    margin-left: var(--inset);
     position: relative;
-    padding: 0 8px 0 calc(8px + var(--depth) * 24px);
+    padding: 0 8px 0 calc(8px + var(--depth) * 24px - var(--inset));
     border-radius: 4px;
     color: var(--text-muted);
     text-align: left;
