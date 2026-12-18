@@ -12,6 +12,7 @@
   const EFFECTS: [TabEffect, Key, Key, number][] = [
     ['snake', 'settings.effectSnake', 'settings.effectSnakeHint', 2.4],
     ['pulse', 'settings.effectPulse', 'settings.effectPulseHint', 2],
+    ['sweep', 'settings.effectSweep', 'settings.effectSweepHint', 1.8],
     ['comet', 'settings.effectComet', 'settings.effectCometHint', 2.4],
     ['breathe', 'settings.effectBreathe', 'settings.effectBreatheHint', 2.4],
   ]
@@ -29,6 +30,7 @@
   const PROJECT_EFFECTS: [ProjectsEffect, Key, Key, number][] = [
     ['snake', 'settings.effectSnake', 'settings.projectsSnakeHint', 2.4],
     ['bar', 'settings.effectBar', 'settings.projectsBarHint', 1.6],
+    ['sweep', 'settings.effectSweep', 'settings.projectsSweepHint', 1.8],
     ['pulse', 'settings.effectPulse', 'settings.projectsPulseHint', 2],
     ['comet', 'settings.effectComet', 'settings.projectsCometHint', 2.4],
     ['breathe', 'settings.effectBreathe', 'settings.projectsBreatheHint', 2.4],

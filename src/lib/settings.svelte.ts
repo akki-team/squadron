@@ -10,9 +10,9 @@ export const COMPACT_WINDOWS = [0, 600_000, 400_000, 200_000]
 
 export const COLD_TOKENS = [20_000, 50_000, 100_000, 200_000, 0]
 
-export type TabEffect = 'pulse' | 'snake' | 'comet' | 'breathe'
+export type TabEffect = 'pulse' | 'snake' | 'sweep' | 'comet' | 'breathe'
 
-export type ProjectsEffect = 'snake' | 'bar' | 'pulse' | 'comet' | 'breathe'
+export type ProjectsEffect = 'snake' | 'bar' | 'sweep' | 'pulse' | 'comet' | 'breathe'
 
 export type AgentEffect = 'snake' | 'sweep' | 'ping' | 'comet' | 'breathe' | 'off'
 
