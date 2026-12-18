@@ -858,7 +858,18 @@ async fn from_registry(
     serde_json::json!({ "api": 1, "extensions": merged(old, fresh) })
 }
 
-fn merged(old: Vec<serde_json::Value>, fresh: Vec<serde_json::Value>) -> Vec<serde_json::Value> {
+fn merged(
+    mut old: Vec<serde_json::Value>,
+    fresh: Vec<serde_json::Value>,
+) -> Vec<serde_json::Value> {
+    for f in &fresh {
+        for e in old
+            .iter_mut()
+            .filter(|e| e["id"] == f["id"] && e["version"] == f["version"])
+        {
+            e["releaseSha256"] = f["sha256"].clone();
+        }
+    }
     let ahead = |f: &serde_json::Value| {
         old.iter().all(|e| {
             e["id"] != f["id"] || semver_newer(f["version"].as_str(), e["version"].as_str())
@@ -1968,6 +1979,17 @@ mod tests {
             .map(|e| e["sha256"].as_str().unwrap().to_string())
             .collect();
         assert_eq!(shas, ["index-a", "repo-b", "repo-c"]);
+        let twins: Vec<_> = merged(
+            vec![
+                entry("a", "1.0.0", "index-a"),
+                entry("b", "1.0.0", "index-b"),
+            ],
+            vec![entry("a", "1.0.0", "repo-a"), entry("b", "1.1.0", "repo-b")],
+        )
+        .iter()
+        .map(|e| e["releaseSha256"].as_str().map(String::from))
+        .collect();
+        assert_eq!(twins, [Some("repo-a".into()), None]);
     }
 
     #[test]

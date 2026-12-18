@@ -480,6 +480,7 @@ export type CatalogEntry = {
   repository: string
   archive: string
   sha256: string
+  releaseSha256?: string
   squadron?: string
   permissions?: Permissions
   changelog?: Release[]
@@ -545,7 +546,7 @@ export function catalogOf(raw: unknown, app = ''): { entries: CatalogEntry[]; so
     const official = s.official === true
     sources.push({ source: s.source, official, error: typeof s.error === 'string' ? s.error : undefined })
     const found = isObject(s.index) && Array.isArray(s.index.extensions) ? s.index.extensions.filter(entryOf) : []
-    entries.push(...found.flatMap((e) => pickOf(e, app) ?? []).map((e) => ({ ...e, changelog: Array.isArray(e.changelog) ? e.changelog.filter(releaseOf) : undefined, logo: logoOf(e.logo), source: s.source as string, official })))
+    entries.push(...found.flatMap((e) => [pickOf(e, app)].flatMap((p) => (p ? { ...p, releaseSha256: p.version === e.version && typeof e.releaseSha256 === 'string' ? e.releaseSha256 : undefined } : []))).map((e) => ({ ...e, changelog: Array.isArray(e.changelog) ? e.changelog.filter(releaseOf) : undefined, logo: logoOf(e.logo), source: s.source as string, official })))
   }
   return { entries, sources, categories }
 }
@@ -581,7 +582,7 @@ export const installedOf = (list: Extension[], id: string) => list.find((e) => e
 export const updatesOf = (list: Extension[], entries: CatalogEntry[], origins: Record<string, string>, hashes: Record<string, string> = {}) =>
   entries.filter((c) => {
     const here = installedOf(list, c.id)?.manifest
-    return !!here && originOf(origins, c.id) === c.source && (newer(c.version, here.version) || (c.version === here.version && !!hashes[c.id] && hashes[c.id] !== c.sha256.toLowerCase()))
+    return !!here && originOf(origins, c.id) === c.source && (newer(c.version, here.version) || (c.version === here.version && !!hashes[c.id] && ![c.sha256, c.releaseSha256].some((sha) => sha?.toLowerCase() === hashes[c.id])))
   })
 
 export const themesOf = (extensions: Extension[]) => active(extensions).filter((m) => Object.keys(m.manifest.contributes?.theme ?? {}).length || m.manifest.contributes?.overlay)
