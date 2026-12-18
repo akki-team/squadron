@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dominant, flaggedAbove, logoFor, nameFor, tabItems } from './grouptabs'
+import { dominant, filled, flaggedAbove, logoFor, nameFor, tabItems } from './grouptabs'
 import type { Group, Project } from './projects.svelte'
 
 const group = (id: string, parent = '', more: Partial<Group> = {}): Group => ({ id, name: id, parent, ...more })
@@ -62,5 +62,17 @@ describe('dominant', () => {
     const data = new Uint8ClampedArray([...px(0, 200, 0), ...px(0, 210, 0), ...px(120, 120, 120), ...px(255, 0, 0, 0)])
     expect(dominant(data)).toBe('#00CD00')
     expect(dominant(new Uint8ClampedArray(px(0, 0, 0, 0)))).toBe('#A8A29E')
+  })
+})
+
+describe('filled', () => {
+  it('sees an image whose edges are opaque as having its own background', () => {
+    const image = (inner: number) => {
+      const data = new Uint8ClampedArray(32 * 32 * 4)
+      for (let y = 2; y < 30; y++) for (let x = 2; x < 30; x++) data[(y * 32 + x) * 4 + 3] = inner
+      return data
+    }
+    expect(filled(image(255), 32)).toBe(true)
+    expect(filled(image(0), 32)).toBe(false)
   })
 })

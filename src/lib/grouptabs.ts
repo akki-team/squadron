@@ -117,3 +117,30 @@ export function readImage(file: File | string): Promise<{ image: string; color: 
     img.src = url
   })
 }
+
+export function filled(data: Uint8ClampedArray, size: number) {
+  const mid = Math.floor(size / 2)
+  const inset = Math.round(size / 16)
+  return [
+    [mid, inset],
+    [mid, size - 1 - inset],
+    [inset, mid],
+    [size - 1 - inset, mid],
+  ].every(([x, y]) => data[(y * size + x) * 4 + 3] >= 250)
+}
+
+export function hasBackground(src: string): Promise<boolean> {
+  return new Promise((done) => {
+    const img = new Image()
+    img.onerror = () => done(false)
+    img.onload = () => {
+      const size = 64
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = size
+      const ctx = canvas.getContext('2d')!
+      ctx.drawImage(img, 0, 0, size, size)
+      done(filled(ctx.getImageData(0, 0, size, size).data, size))
+    }
+    img.src = src
+  })
+}
