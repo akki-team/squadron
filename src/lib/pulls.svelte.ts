@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
-import { agents, create, FOR_INFO, persist, send } from './agents.svelte'
+import { agents, archive, create, FOR_INFO, persist, send, shownAgent } from './agents.svelte'
 import { defaultsFor, projects } from './projects.svelte'
 import { layout, requestPanel, setPanel } from './layout.svelte'
 import { settings, type MergeMethod } from './settings.svelte'
@@ -158,6 +158,7 @@ export async function lookUpLists(project: string, force = false) {
     forgetIgnored(project, found)
     lists[project] = { ...found, error: '' }
     autoReview(project)
+    archiveClosedReviews(project)
   } catch (e) {
     lists[project] = { review: [], mine: [], others: [], error: String(e) }
   }
@@ -650,6 +651,20 @@ function autoReview(project: string) {
 }
 
 export const behind = (agent: Agent, pull: Pull) => (agent.review?.head ? !same(agent.review.head, pull.head) : moved(agent.review!.project, pull))
+
+export const verdictPosted = (pull: Pull) => !!pull.reviewed && (!pull.reviewed_head || same(pull.reviewed_head, pull.head))
+
+function archiveClosedReviews(project: string) {
+  const open = new Set(lists[project].review.map((p) => p.number))
+  for (const agent of agents.list) {
+    const review = agent.review
+    if (review?.project !== project || open.has(review.number) || agent.status === 'working' || agent.asks.length || agent.id === shownAgent()) continue
+    const key = `${project}#${review.number}`
+    lookUpNumbered(project, review.number, true).then(() => {
+      if (numbered[key] && numbered[key].state !== 'open' && agents.list.some((a) => a.id === agent.id) && agent.id !== shownAgent()) archive(agent.id)
+    })
+  }
+}
 
 export const reviewerOf = (dir: string, pull: Pull) => agents.list.find((a) => a.review?.project === dir && a.review.number === pull.number)
 

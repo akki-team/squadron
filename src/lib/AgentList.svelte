@@ -18,7 +18,7 @@
   import PullTag from './PullTag.svelte'
   import Icon from './Icon.svelte'
   import RestrictedChip from './RestrictedChip.svelte'
-  import { behind, lists, lookUpLists, pullWait } from './pulls.svelte'
+  import { behind, lists, lookUpLists, pullWait, verdictPosted } from './pulls.svelte'
   import BackgroundTip from './BackgroundTip.svelte'
   import StatusIcon from './StatusIcon.svelte'
   import { activity, blank, created, tucked, type Agent } from './stream'
@@ -271,26 +271,26 @@
     if (agent.status !== 'done' || blocked(agent)) return label(agent)
     const pull = reviewed(agent)
     if (!pull) return t('shell.doneAgo', { ago: ago(agent.since, clock.now) })
-    return behind(agent, pull) ? t('shell.newCommitsSinceItsReview') : t('shell.reviewUpToDate')
+    if (behind(agent, pull)) return t('shell.newCommitsSinceItsReview')
+    if (!verdictPosted(pull)) return t('shell.reviewReady')
+    return pull.reviewed === 'approved' ? t('shell.reviewWaitingMerge') : t('shell.reviewWaitingCommits')
   }
   const moved = (agent: Agent) => {
     const pull = agent.status === 'done' && reviewed(agent)
     return !!pull && behind(agent, pull)
   }
-  const follows = (agent: Agent) =>
-    look(agent) === 'waiting' || agent.status === 'error' || agent.status === 'interrupted' || (agent.status === 'done' && (agent.unread || moved(agent)))
+  function stage(agent: Agent) {
+    if (look(agent) === 'waiting' || agent.status === 'error' || agent.status === 'interrupted') return 0
+    if (agent.status === 'working') return 1
+    const pull = reviewed(agent)
+    if (!pull) return 3
+    if (behind(agent, pull) || !verdictPosted(pull)) return 0
+    return pull.reviewed === 'approved' ? 3 : 2
+  }
+  const STAGES: Key[] = ['shell.reviewsNeedYou', 'shell.reviewsRunning', 'shell.reviewsAuthor', 'shell.reviewsApproved']
   const groups = $derived.by((): [Key, Agent[]][] => {
     if (tab !== 'reviews') return []
-    const follow = shown.filter(follows)
-    const running = shown.filter((a) => !follows(a) && a.status === 'working')
-    const rest = shown.filter((a) => !follows(a) && a.status !== 'working')
-    return (
-      [
-        ['shell.reviewsToFollow', follow],
-        ['shell.reviewsRunning', running],
-        ['shell.reviewsDone', rest],
-      ] as [Key, Agent[]][]
-    ).filter(([, group]) => group.length)
+    return STAGES.map((key, i): [Key, Agent[]] => [key, shown.filter((a) => stage(a) === i)]).filter(([, group]) => group.length)
   })
   const rows = $derived(tab === 'reviews' ? groups.flatMap(([, group]) => group) : shown)
 
