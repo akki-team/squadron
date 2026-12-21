@@ -142,7 +142,7 @@ export function branchOf(agent: Agent) {
     .catch(() => {})
 }
 
-export const calling = (a: Agent) => (!!a.attention && !(a.status === 'error' && a.errorSeen)) || !!pullWait(a)?.merge
+export const calling = (a: Agent) => (!!a.attention && !(a.status === 'error' && a.errorSeen))
 
 export function waitingAgents() {
   return agents.list.filter(calling).sort((a, b) => a.since - b.since)

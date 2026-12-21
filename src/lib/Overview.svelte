@@ -22,7 +22,7 @@
 
   const order = { waiting: 0, error: 1, working: 2, interrupted: 3, done: 4 }
   const rank = (a: Agent) => (a.attention && a.status !== 'working' ? -1 : order[a.status])
-  const look = (a: Agent) => ((a.attention && a.status !== 'working' && a.status !== 'error') || pullWait(a)?.merge ? 'waiting' : a.status)
+  const look = (a: Agent) => (a.attention && a.status !== 'working' && a.status !== 'error' ? 'waiting' : pullWait(a)?.merge ? 'done' : a.status)
   const groups = $derived(
     projects.list
       .map((project) => ({
