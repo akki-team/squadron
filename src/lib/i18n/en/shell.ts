@@ -66,7 +66,7 @@ export default {
   sortLastActivity: 'Last activity',
   sortCreated: 'Creation date',
   waitingForYou: 'Waiting for you',
-  mergeYourPull: 'Waiting for you · merge PR #{number}',
+  mergeYourPull: 'Done · PR #{number} to merge',
   pullAutoMerge: 'PR #{number} · merges itself once checks pass',
   pullChecksRunning: 'PR #{number} · checks running',
   readyForFirst: 'Ready for your first message',

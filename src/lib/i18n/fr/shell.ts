@@ -68,7 +68,7 @@ export default {
   sortLastActivity: 'Dernière activité',
   sortCreated: 'Date de création',
   waitingForYou: 'Vous attend',
-  mergeYourPull: 'Vous attend · fusionner la PR #{number}',
+  mergeYourPull: 'Terminé · PR #{number} à fusionner',
   pullAutoMerge: 'PR #{number} · se fusionnera seule après les checks',
   pullChecksRunning: 'PR #{number} · checks en cours',
   readyForFirst: 'Prêt pour votre premier message',
