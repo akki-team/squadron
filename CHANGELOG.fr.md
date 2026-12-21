@@ -1,5 +1,23 @@
 # Nouveautés
 
+## 0.99.0 · 2026-12-21
+
+### Claude Code
+- Quand Claude Code est déconnecté, la carte d’erreur le reconnecte depuis Squadron et relance les agents arrêtés ; une pastille de la barre d’état les liste en attendant.
+
+### Conversation
+- Un agent dont la pull request n’attend plus que votre fusion apparaît comme terminé, sans carte dans sa conversation, et ne compte plus parmi les agents qui vous attendent. Il reprend toujours seul une fois la pull request fusionnée.
+
+### Artifacts
+- Ctrl+F cherche du texte dans l’artifact ouvert, HTML ou Markdown, que le focus soit dans la page ou sur le panneau.
+
+### Interface
+- Un onglet de groupe montre le logo du projet ouvert, avec celui du groupe dans son coin ; réduit, il ne montre que le logo du projet.
+- La ligne d’un agent en brouillon montre un crayon dans un cercle en pointillés.
+
+### Corrections
+- Le serpent de travail garde toute son épaisseur sur chaque bord, à tous les zooms et toutes les échelles d’écran.
+
 ## 0.98.0 · 2026-12-18
 
 ### Pull requests

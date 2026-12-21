@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.99.0 · 2026-12-21
+
+### Claude Code
+- When Claude Code is signed out, the error card signs it in again from Squadron and resumes the stopped agents; a status bar pill lists them meanwhile.
+
+### Conversation
+- An agent whose pull request only waits for your merge shows as done, without a card in its conversation, and no longer counts among the agents waiting for you. It still resumes on its own once the pull request is merged.
+
+### Artifacts
+- Ctrl+F finds text in the open artifact, HTML or Markdown, whether the focus is in the page or on the panel.
+
+### Interface
+- A group tab shows the open project's logo, with the group's logo in its corner; reduced, it shows only the project's logo.
+- The draft agent row shows a pencil in a dashed ring.
+
+### Fixes
+- The working snake keeps its full thickness on every edge at every zoom and screen scale.
+
 ## 0.98.0 · 2026-12-18
 
 ### Pull requests
