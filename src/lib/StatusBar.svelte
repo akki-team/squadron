@@ -19,6 +19,8 @@
   import { settings } from './settings.svelte'
   import { dictation } from './dictation.svelte'
   import Processes from './Processes.svelte'
+  import { login, stoppedAgents } from './login.svelte'
+  import LoginPanel from './LoginPanel.svelte'
 
   type Load = { cpu: number; used: number; total: number }
 
@@ -96,6 +98,18 @@
   const gb = (bytes: number) => number(bytes / 2 ** 30, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
   const percent = (ratio: number) => number(ratio, { style: 'percent', maximumFractionDigits: 0 })
 
+  const stopped = $derived(stoppedAgents().length)
+  let loginAt = $state<{ left: number; bottom: number } | null>(null)
+
+  function toggleLogin(e: MouseEvent) {
+    const box = (e.currentTarget as HTMLElement).getBoundingClientRect()
+    loginAt = loginAt ? null : { left: Math.max(8, Math.min(box.left, innerWidth - 428)), bottom: innerHeight - box.top + 6 }
+  }
+
+  $effect(() => {
+    if (!stopped && !login.step) loginAt = null
+  })
+
   const account = $derived(accountOf((find(shownAgent() ?? '')?.options ?? settings.defaults).account))
   const limits = $derived(limitsOf(account.id))
   let accountsAt = $state<{ right: number; bottom: number } | null>(null)
@@ -120,6 +134,14 @@
 </script>
 
 <footer class="status">
+  {#if stopped || login.step}
+    <button class="signed-out" class:ok={login.step === 'done'} aria-haspopup="dialog" aria-expanded={!!loginAt} onclick={toggleLogin}>
+      <Icon name={login.step === 'done' ? 'check' : 'lock'} size={12} />
+      {#if login.step === 'waiting'}{t('shell.loginSigningIn')}
+      {:else if login.step === 'done'}{t('shell.loginSignedIn')}
+      {:else}{t('shell.loginStopped', { count: stopped })}{/if}
+    </button>
+  {/if}
   {#if version}<span class="item">Squadron <span class="mono">{version}</span></span>{/if}
   {#if claude && min && claude.localeCompare(min, undefined, { numeric: true }) < 0}
     <span class="item" title={t('shell.claudeTooOldTitle', { min })}>Claude Code <span class="mono">{claude}</span><span class="too-old">{t('shell.claudeTooOld')}</span></span>
@@ -199,6 +221,8 @@
 
 {#if ui.updates}<Updates onclose={() => (ui.updates = false)} />{/if}
 
+{#if loginAt}<LoginPanel {...loginAt} onclose={() => (loginAt = null)} />{/if}
+
 {#if accountsAt && severalAccounts()}<AccountsPanel current={account.id} {...accountsAt} />{/if}
 
 {#if panel}
@@ -211,11 +235,13 @@
   onclick={(e) => {
     if (panel && !(e.target as HTMLElement).closest('.load, .processes')) close()
     if (accountsAt && !(e.target as HTMLElement).closest('.who, .accounts-panel')) accountsAt = null
+    if (loginAt && !(e.target as HTMLElement).closest('.signed-out, .login-panel')) loginAt = null
   }}
   onkeydown={(e) => {
     if (e.key !== 'Escape') return
     if (panel) close()
     accountsAt = null
+    loginAt = null
   }}
 />
 
@@ -264,6 +290,39 @@
   .who[aria-expanded='true'],
   .load[aria-expanded='true'] {
     background: var(--surface-2);
+  }
+
+  .signed-out {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 20px;
+    padding: 0 7px;
+    border-radius: 3px;
+    background: var(--err-bg);
+    box-shadow: inset 0 0 0 1px var(--err-border);
+    color: var(--err-text);
+    font: inherit;
+    font-weight: 600;
+  }
+
+  .signed-out:hover,
+  .signed-out[aria-expanded='true'] {
+    background: #3a2420;
+  }
+
+  .signed-out.ok {
+    background: var(--ok-bg);
+    box-shadow: inset 0 0 0 1px var(--ok-line);
+    color: var(--ok-text);
+  }
+
+  .signed-out :global(svg.icon) {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 
   .updates {

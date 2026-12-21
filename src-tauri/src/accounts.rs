@@ -1,6 +1,6 @@
 use portable_pty::{ChildKiller, CommandBuilder, PtySize, native_pty_system};
 use serde::{Deserialize, Serialize};
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{LazyLock, Mutex, mpsc};
@@ -34,6 +34,8 @@ struct Store {
 
 static STORE: LazyLock<Mutex<Store>> = LazyLock::new(Default::default);
 static SIGNING: Mutex<Option<Box<dyn ChildKiller + Send + Sync>>> = Mutex::new(None);
+type Login = (Box<dyn ChildKiller + Send + Sync>, Box<dyn Write + Send>);
+static LOGGING_IN: Mutex<Option<Login>> = Mutex::new(None);
 
 impl Store {
     fn file(&self) -> PathBuf {
@@ -250,6 +252,117 @@ fn sign_in(program: &str, home: &Path) -> Result<String, String> {
     found
 }
 
+fn link(bytes: &[u8]) -> Option<String> {
+    static LINK: LazyLock<regex::Regex> =
+        LazyLock::new(|| regex::Regex::new(r"https://[^\s\x07\x1b]+").unwrap());
+    let text = plain(bytes);
+    let found = LINK.find(&text)?;
+    (found.end() < text.len()).then(|| found.as_str().to_string())
+}
+
+fn last_line(bytes: &[u8]) -> Option<String> {
+    plain(bytes)
+        .lines()
+        .map(str::trim)
+        .rfind(|l| !l.is_empty() && !l.starts_with("Paste code"))
+        .map(str::to_string)
+}
+
+fn email(program: &str) -> String {
+    crate::process::command(program)
+        .args(["auth", "status", "--json"])
+        .output()
+        .ok()
+        .and_then(|o| serde_json::from_slice::<serde_json::Value>(&o.stdout).ok())
+        .and_then(|v| v["email"].as_str().map(str::to_string))
+        .unwrap_or_default()
+}
+
+/// Signs Claude Code's own account in again with `claude auth login`; returns its email.
+pub fn login(program: &str, method: &str, on_link: impl Fn(String)) -> Result<String, String> {
+    let pair = native_pty_system()
+        .openpty(PtySize {
+            rows: 50,
+            cols: 500,
+            pixel_width: 0,
+            pixel_height: 0,
+        })
+        .map_err(|e| e.to_string())?;
+    let mut cmd = CommandBuilder::new(program);
+    cmd.args(["auth", "login"]);
+    match method {
+        "console" => cmd.arg("--console"),
+        "sso" => cmd.arg("--sso"),
+        _ => {}
+    }
+    if let Some(home) = std::env::var_os("HOME") {
+        cmd.cwd(home);
+    }
+    cmd.env("TERM", "xterm-256color");
+    for (key, value) in crate::process::host_env() {
+        match value {
+            Some(value) => cmd.env(key, value),
+            None => cmd.env_remove(key),
+        }
+    }
+    let mut child = pair.slave.spawn_command(cmd).map_err(|e| e.to_string())?;
+    drop(pair.slave);
+    cancel_login();
+    let writer = pair.master.take_writer().map_err(|e| e.to_string())?;
+    *LOGGING_IN.lock().unwrap() = Some((child.clone_killer(), writer));
+    let mut reader = pair.master.try_clone_reader().map_err(|e| e.to_string())?;
+    let (sender, output) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut buf = [0u8; 8192];
+        while let Ok(n @ 1..) = reader.read(&mut buf) {
+            if sender.send(buf[..n].to_vec()).is_err() {
+                break;
+            }
+        }
+    });
+    let mut seen = Vec::new();
+    let mut linked = false;
+    let deadline = Instant::now() + WAIT;
+    let timed_out = loop {
+        match output.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+            Ok(bytes) => {
+                seen.extend(bytes);
+                if !linked && let Some(url) = link(&seen) {
+                    linked = true;
+                    on_link(url);
+                }
+            }
+            Err(mpsc::RecvTimeoutError::Timeout) => break true,
+            Err(mpsc::RecvTimeoutError::Disconnected) => break false,
+        }
+    };
+    let cancelled = LOGGING_IN.lock().unwrap().take().is_none();
+    let _ = child.kill();
+    let ok = child.wait().is_ok_and(|s| s.success());
+    match () {
+        _ if cancelled => Err(CANCELLED.into()),
+        _ if timed_out => Err("The sign-in took too long.".into()),
+        _ if ok => Ok(email(program)),
+        _ => Err(last_line(&seen).unwrap_or_else(|| UNFINISHED.into())),
+    }
+}
+
+pub fn login_code(code: &str) -> Result<(), String> {
+    let code = code.trim();
+    let mut login = LOGGING_IN.lock().unwrap();
+    let (_, writer) = login.as_mut().ok_or(UNFINISHED)?;
+    writer
+        .write_all(format!("{code}\r").as_bytes())
+        .and_then(|_| writer.flush())
+        .map_err(|e| e.to_string())
+}
+
+pub fn cancel_login() {
+    if let Some((mut killer, _)) = LOGGING_IN.lock().unwrap().take() {
+        let _ = killer.kill();
+    }
+}
+
 pub fn cancel() {
     if let Some(mut signing) = SIGNING.lock().unwrap().take() {
         let _ = signing.kill();
@@ -331,6 +444,22 @@ pub fn remove(id: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn finds_the_sign_in_link_once_its_line_ends() {
+        let start = b"Opening browser to sign in\xe2\x80\xa6\r\nIf the browser didn't open, visit:\r\n\x1b]8;;https://claude.ai/oauth/authorize?code=true&state=ab\x07https://claude.ai/oauth/authorize?code=true&sta";
+        assert_eq!(link(start), None);
+        let mut whole = start.to_vec();
+        whole.extend(b"te=ab\x1b]8;;\x07\r\nPaste code here if prompted > ");
+        assert_eq!(
+            link(&whole).as_deref(),
+            Some("https://claude.ai/oauth/authorize?code=true&state=ab")
+        );
+        assert_eq!(
+            last_line(&whole).as_deref(),
+            Some("https://claude.ai/oauth/authorize?code=true&state=ab")
+        );
+    }
 
     #[test]
     fn finds_the_token_once_it_is_whole() {
