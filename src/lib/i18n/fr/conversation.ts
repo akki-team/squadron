@@ -34,8 +34,6 @@ export default {
   hideTask: 'Masquer',
   hideTaskHelp: 'La tâche continue sans s’afficher dans la conversation ni dans la liste des agents',
   tuckedTasks: { one: '{count} tâche en arrière-plan', other: '{count} tâches en arrière-plan' },
-  pullMergeWait: 'PR #{number} en attente de votre fusion',
-  pullMergeResumes: 'Claude reprendra seul une fois la PR fusionnée',
   openPullPage: 'Ouvrir la PR',
   pullChecksWait: 'Squadron suit les checks de la PR #{number}',
   pullChecksResumes: 'Claude reprendra seul une fois les checks terminés',

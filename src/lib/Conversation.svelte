@@ -33,6 +33,7 @@ import { fences } from './codepaste'
   import ValuesCard from './ValuesCard.svelte'
   import SecretCard from './SecretCard.svelte'
   import TrustCard from './TrustCard.svelte'
+  import { pullWait } from './pulls.svelte'
   import { calls, doing, INTERNAL, pageNotes, subagentOf, type Advice, type Agent, type Ask, type Block, type Subagent, type ToolCall, workdir } from './stream'
   import { settings } from './settings.svelte'
   import SubagentsCard from './SubagentsCard.svelte'
@@ -609,7 +610,7 @@ import { fences } from './codepaste'
   {/if}
 {/each}
 
-{#if agent.background.length || agent.pullWait}
+{#if agent.background.length || (agent.pullWait && !pullWait(agent)?.merge)}
   <BackgroundCard {agent} {onterminal} />
 {/if}
 
