@@ -36,6 +36,8 @@
   import { hint, is, settings } from './settings.svelte'
   import SubagentsPanel from './SubagentsPanel.svelte'
   import ArtifactsPanel from './ArtifactsPanel.svelte'
+  import FindBar from './FindBar.svelte'
+  import { collect, firstBelow, paint, reveal as revealRange, unpaint } from './find'
   import BrowserPanel from './BrowserPanel.svelte'
   import { docsOf } from './artifacts'
   import { noted, pointed, popOut as popOutArtifacts, refresh as refreshArtifacts, shelf } from './artifacts.svelte'
@@ -672,12 +674,11 @@
     scroller.scrollTo({ top: scroller.scrollHeight, behavior: 'smooth' })
   }
 
-  const CAN_HIGHLIGHT = typeof Highlight !== 'undefined' && 'highlights' in CSS
   let finding = $state(false)
   let query = $state('')
   let totalMatches = $state(0)
   let matchIndex = $state(-1)
-  let field = $state<HTMLInputElement>()
+  let findBar = $state<FindBar>()
   let bar = $state<HTMLElement>()
   let matches: StaticRange[] = []
   let typing: ReturnType<typeof setTimeout> | undefined
@@ -686,44 +687,12 @@
   $effect(() => closeFind)
 
   $effect(() => {
-    if (ui.finding !== findAsked && untrack(inView)) untrack(() => ((finding = true), tick().then(() => (field?.focus(), field?.select()))))
+    if (ui.finding !== findAsked && untrack(inView)) untrack(() => ((finding = true), tick().then(() => findBar?.focus())))
   })
 
-  function paintMatches() {
-    if (!CAN_HIGHLIGHT) return
-    // WebKitGTK repaints every range on each scrolled frame: past a thousand, the view freezes
-    CSS.highlights.set('squadron-find', new Highlight(...(matches.length <= 1000 ? matches : [])))
-    CSS.highlights.set('squadron-find-current', new Highlight(...(matchIndex >= 0 ? [matches[matchIndex]] : [])))
-  }
-
-  function rectOf(match: StaticRange) {
-    const range = document.createRange()
-    range.setStart(match.startContainer, match.startOffset)
-    range.setEnd(match.endContainer, match.endOffset)
-    return range.getBoundingClientRect()
-  }
-
-  function firstInView() {
-    const top = bar!.getBoundingClientRect().bottom
-    let lo = 0
-    let hi = matches.length
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1
-      if (rectOf(matches[mid]).bottom <= top) lo = mid + 1
-      else hi = mid
-    }
-    return lo < matches.length ? lo : 0
-  }
-
   function revealMatch() {
-    paintMatches()
-    const match = matches[matchIndex]
-    if (!match) return
-    for (let d = match.startContainer.parentElement?.closest('details'); d; d = d.parentElement?.closest('details') ?? null) d.open = true
-    const at = rectOf(match)
-    const view = scroller.getBoundingClientRect()
-    const top = bar!.getBoundingClientRect().bottom
-    if (at.height && (at.top < top || at.bottom > view.bottom)) scroller.scrollTop += at.top - (top + view.bottom) / 2
+    paint('squadron-find', matches, matchIndex)
+    revealRange(matches[matchIndex], scroller, bar!.getBoundingClientRect().bottom)
   }
 
   function schedule() {
@@ -735,20 +704,9 @@
   function search() {
     clearTimeout(typing)
     typing = undefined
-    matches = []
-    const q = query.trim().toLowerCase()
-    if (q) {
-      const walker = document.createTreeWalker(column, NodeFilter.SHOW_TEXT)
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        const text = (node as Text).data.toLowerCase()
-        for (let at = text.indexOf(q); at !== -1; at = text.indexOf(q, at + q.length)) {
-          // a live Range is updated on every DOM change: with 100k matches, each streamed token freezes the view
-          matches.push(new StaticRange({ startContainer: node, startOffset: at, endContainer: node, endOffset: at + q.length }))
-        }
-      }
-    }
+    matches = collect(column, query)
     totalMatches = matches.length
-    matchIndex = totalMatches ? firstInView() : -1
+    matchIndex = totalMatches ? firstBelow(matches, bar!.getBoundingClientRect().bottom) : -1
     revealMatch()
   }
 
@@ -766,7 +724,7 @@
     matches = []
     totalMatches = 0
     matchIndex = -1
-    if (CAN_HIGHLIGHT) (CSS.highlights.delete('squadron-find'), CSS.highlights.delete('squadron-find-current'))
+    unpaint('squadron-find')
   }
 
   let attachments = $state<string[]>(saved?.files ?? [])
@@ -1325,23 +1283,18 @@
       <div class="stack">
         <div class="middle">
           {#if finding}
-            <div class="find" role="search" bind:this={bar}>
-              <input
-                bind:this={field}
-                bind:value={query}
-                oninput={schedule}
-                placeholder={t('agent.findPlaceholder')}
-                spellcheck="false"
-                onkeydown={(e) => {
-                  if (e.key === 'Escape') (e.stopPropagation(), e.preventDefault(), closeFind())
-                  else if (e.key === 'Enter') (e.preventDefault(), typing ? search() : go(e.shiftKey ? -1 : 1))
-                }}
-              />
-              <span class="found">{totalMatches ? t('agent.findCount', { index: matchIndex + 1, total: totalMatches }) : query ? t('agent.findNone') : ''}</span>
-              <button type="button" disabled={!totalMatches} aria-label={t('agent.findPrevious')} onclick={() => go(-1)}>‹</button>
-              <button type="button" disabled={!totalMatches} aria-label={t('agent.findNext')} onclick={() => go(1)}>›</button>
-              <button type="button" class="close" aria-label={t('common.close')} title={t('common.close')} onclick={closeFind}>×</button>
-            </div>
+            <FindBar
+              bind:this={findBar}
+              bind:bar
+              bind:query
+              total={totalMatches}
+              index={matchIndex}
+              placeholder={t('agent.findPlaceholder')}
+              oninput={schedule}
+              onenter={(back) => (typing ? search() : go(back ? -1 : 1))}
+              ongo={go}
+              onclose={closeFind}
+            />
           {/if}
           <div
             class="scroller"
@@ -1826,71 +1779,6 @@
   .latest span {
     font-weight: 500;
     color: var(--border-dashed);
-  }
-
-  .find {
-    position: absolute;
-    top: 12px;
-    right: 16px;
-    z-index: 8;
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    height: 36px;
-    padding: 0 6px 0 10px;
-    border-radius: 8px;
-    background: var(--menu);
-    box-shadow:
-      0 0 0 1px var(--border-strong),
-      0 12px 30px rgba(0, 0, 0, 0.5);
-  }
-
-  .find input {
-    width: 180px;
-    height: 100%;
-    border: none;
-    background: transparent;
-    color: var(--text-strong);
-    font-size: 13px;
-    outline: none;
-  }
-
-  .find .found {
-    flex: none;
-    min-width: 46px;
-    font-size: 12px;
-    color: var(--text-dim);
-    text-align: center;
-  }
-
-  .find button {
-    flex: none;
-    width: 24px;
-    height: 24px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 4px;
-    font-size: 16px;
-    color: var(--text-muted);
-  }
-
-  .find button:hover:not(:disabled) {
-    background: var(--menu-hover);
-    color: var(--text);
-  }
-
-  .find button:disabled {
-    opacity: 0.4;
-  }
-
-  :global(::highlight(squadron-find)) {
-    background: rgba(224, 138, 91, 0.35);
-  }
-
-  :global(::highlight(squadron-find-current)) {
-    background: var(--accent);
-    color: var(--accent-ink);
   }
 
   .top {
