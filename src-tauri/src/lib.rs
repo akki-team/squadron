@@ -1084,6 +1084,31 @@ fn cancel_claude_account() {
     accounts::cancel();
 }
 
+#[tauri::command]
+async fn claude_login(
+    app: AppHandle,
+    settings: State<'_, Settings>,
+    method: String,
+) -> Result<String, String> {
+    let program = settings.claude();
+    blocking(move || {
+        accounts::login(&program, &method, |url| {
+            let _ = app.emit("claude-login", url);
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+fn claude_login_code(code: String) -> Result<(), String> {
+    accounts::login_code(&code)
+}
+
+#[tauri::command]
+fn cancel_claude_login() {
+    accounts::cancel_login();
+}
+
 #[tauri::command(async)]
 fn remove_claude_account(id: String) -> Result<Vec<accounts::Account>, String> {
     accounts::remove(&id)?;
@@ -3970,6 +3995,9 @@ pub fn run() {
             claude_accounts,
             add_claude_account,
             cancel_claude_account,
+            claude_login,
+            claude_login_code,
+            cancel_claude_login,
             remove_claude_account,
             suggest_title,
             read_dossier,
