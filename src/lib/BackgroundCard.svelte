@@ -12,9 +12,8 @@
   let { agent, onterminal }: { agent: Agent; onterminal: (command: string) => void } = $props()
 
   const wait = $derived(pullWait(agent))
-  const merge = $derived(wait?.merge ? wait.pull : null)
-  const own = $derived(agent.pullWait)
-  const plain = $derived(!merge && !own)
+  const own = $derived(wait?.merge ? undefined : agent.pullWait)
+  const plain = $derived(!own)
   const fold = (value: boolean) => agent.background.forEach((b) => (b.folded = value))
   const started = $derived(own?.since ?? Math.min(...agent.background.map((b) => b.started)))
   const commandOf = (id: string) => String(calls(agent).find((c) => c.id === id)?.input?.command ?? '')
@@ -28,18 +27,9 @@
     <span class="mono">{duration(clock.now - started)}</span>
   </button>
 {:else}
-<section class="background" class:merge aria-label={t('conversation.inBackground')}>
+<section class="background" aria-label={t('conversation.inBackground')}>
   <div class="head">
-    {#if merge}
-      <span class="icon" aria-hidden="true"><Icon name="pull" size={15} /></span>
-      <span class="what">
-        <strong>{t('conversation.pullMergeWait', { number: String(merge.number) })}</strong>
-        <small>{t('conversation.pullMergeResumes')}</small>
-      </span>
-      <span class="mono">{duration(clock.now - started)}</span>
-      {#if merge.url}<button class="btn open" onclick={() => invoke('open_link', { url: merge.url })}>{t('conversation.openPullPage')}</button>{/if}
-      {#if own}<button class="btn btn-secondary" onclick={() => stopWait(agent)}>{t('conversation.stopWait')}</button>{/if}
-    {:else if own}
+    {#if own}
       <span class="icon" aria-hidden="true"><StatusIcon status="background" size={16} /></span>
       <span class="what">
         <strong>{t(wait?.auto ? 'conversation.pullAutoMergeWait' : 'conversation.pullChecksWait', { number: String(own.number) })}</strong>
@@ -92,36 +82,6 @@
     border-radius: 6px;
     background: var(--surface-1);
     box-shadow: inset 0 0 0 1px var(--background-line);
-  }
-
-  .merge {
-    background: var(--wait-bg);
-    box-shadow: inset 0 0 0 1px var(--wait-border);
-  }
-
-  .merge .icon {
-    background: var(--accent);
-    color: var(--accent-ink);
-  }
-
-  .merge strong {
-    color: var(--wait-text);
-  }
-
-  .merge small,
-  .merge .mono {
-    color: var(--wait-muted);
-  }
-
-  .merge .task {
-    background: var(--wait-note);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wait-border) 70%, transparent);
-  }
-
-  .open {
-    background: var(--accent);
-    color: var(--accent-ink);
-    font-weight: 700;
   }
 
   .head {
