@@ -8,7 +8,7 @@
   import { needsYou, pullWait } from './pulls.svelte'
   import { tucked } from './stream'
   import { ALWAYS, contained, inBar, rows, tabClosed, within } from './groups'
-  import { chain, logoFor, nameFor, owner, tabItems, type TabItem } from './grouptabs'
+  import { chain, logoFor, nameFor, owner, tabItems, tabLogo, type TabItem } from './grouptabs'
   import GroupTile from './GroupTile.svelte'
     import { getVersion } from '@tauri-apps/api/app'
   import { checkNow, update } from './update.svelte'
@@ -85,6 +85,7 @@
   const keyOf = (item: TabItem) => (item.kind === 'group' ? `group:${item.group.id}` : item.project.path)
   const holds = (item: TabItem, path: string) => (item.kind === 'group' ? item.projects.some((p) => p.path === path) : item.project.path === path)
   const isActive = (item: TabItem) => !projects.overview && !projects.usage && holds(item, projects.current)
+  const repOf = (item: Extract<TabItem, { kind: 'group' }>) => (isActive(item) ? item.projects.find((p) => p.path === projects.current) : undefined) ?? item.projects.find((p) => p.path === lastIn[item.group.id]) ?? item.projects[0]
 
   $effect(() => {
     for (const item of items) if (item.kind === 'group' && holds(item, projects.current)) lastIn[item.group.id] = projects.current
@@ -280,10 +281,13 @@
 
 {#snippet groupLabel(item: Extract<TabItem, { kind: 'group' }>, compact: boolean)}
   {@const cur = isActive(item) ? item.projects.find((p) => p.path === projects.current) : undefined}
-  {@const rep = cur ?? item.projects.find((p) => p.path === lastIn[item.group.id]) ?? item.projects[0]}
+  {@const rep = repOf(item)}
   {@const name = nameFor(projects.groups, item.group, rep)}
   {@const all = members(item.group.id)}
-  <GroupTile group={logoFor(projects.groups, item.group, rep)}>{#if compact && !cur}{@render corner(all)}{/if}</GroupTile>
+  {@const logo = tabLogo(projects.groups, item.group, rep)}
+  <GroupTile group={logo.tile}
+    >{#if logo.corner && !compact}<span class="gcorner"><GroupTile group={logo.corner} size={11} /></span>{/if}{#if compact && !cur}{@render corner(all)}{/if}</GroupTile
+  >
   {#if cur}
     {#if name}<span class="gname">{name}</span><span class="crumbsep" aria-hidden="true">›</span>{/if}
     {cur.name}
@@ -474,7 +478,7 @@
         </button>
         {:else}
           {@const g = item.group}
-          {@const rep = item.projects.find((p) => p.path === projects.current) ?? item.projects[0]}
+          {@const rep = repOf(item)}
           <div
             role="group"
             class="tab grp {glow(item.projects.some((p) => working(p.path)))}"
@@ -483,7 +487,7 @@
             class:compact={fit.compact && !isActive(item)}
             class:ring={settings.tab_ring !== 'off' && members(g.id).some((p) => waiting(p.path))}
             aria-current={isActive(item) ? 'page' : undefined}
-            style:--project={logoFor(projects.groups, g, rep).color || 'var(--text-faint)'}
+            style:--project={tabLogo(projects.groups, g, rep).color || 'var(--text-faint)'}
           >
             <button class="gmain" title="{chain(projects.groups, g.id).map((x) => x.name).join(' › ')} · {item.projects.map((p) => p.name).join(', ')}" onclick={() => openGroup(item)}>
               {@render groupLabel(item, fit.compact && !isActive(item))}
@@ -1110,6 +1114,16 @@
   .crumbsep {
     color: var(--text-faint);
     font-weight: 400;
+  }
+
+  .gcorner {
+    position: absolute;
+    right: -4px;
+    bottom: -4px;
+    display: flex;
+    border-radius: 4px;
+    background: var(--bg-tabs);
+    box-shadow: 0 0 0 1.5px var(--bg-tabs);
   }
 
   .cb {

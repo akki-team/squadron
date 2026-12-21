@@ -1,5 +1,5 @@
 const LAYERS: Record<string, string> = {
-  snake: '<i></i>',
+  snake: '<b><i></i></b>'.repeat(4),
   sweep: '<i></i>',
   bar: '<i></i>',
   comet: '<span><i></i></span><span><i></i></span>',
@@ -14,35 +14,35 @@ const lap = (w: number, h: number) => {
   if (laps.has(name)) return name
   laps.add(name)
   sheet ??= document.head.appendChild(document.createElement('style')).sheet!
-  const sides = [w / 2, h, w, h, w / 2]
-  const steps = 64
-  let frames = ''
-  let last = -Infinity
-  for (let k = 0; k <= steps; k++) {
-    let s = (k / steps) * 2 * (w + h)
-    let side = 0
-    while (side < 4 && s > sides[side]) s -= sides[side++]
-    const [x, y] = [
-      [s, -h / 2],
-      [w / 2, s - h / 2],
-      [w / 2 - s, h / 2],
-      [-w / 2, h / 2 - s],
-      [s - w / 2, -h / 2],
-    ][side]
-    let angle = (Math.atan2(x, -y) * 180) / Math.PI
-    while (angle < last) angle += 360
-    last = angle
-    frames += `${(k / steps) * 100}%{transform:rotate(${(angle - 345).toFixed(2)}deg)}`
-  }
-  sheet.insertRule(`@keyframes ${name}{${frames}}`)
+  const p = 2 * (w + h)
+  const t = Math.round(p * 0.36)
+  const pct = (u: number) => `${((u / p) * 100).toFixed(4)}%`
+  ;[
+    [0, w, (u: number) => `translateX(${u - t}px)`],
+    [w, h, (u: number) => `translateY(${u - t}px)`],
+    [w + h, w, (u: number) => `translateX(${w - u}px)`],
+    [2 * w + h, h, (u: number) => `translateY(${h - u}px)`],
+  ].forEach(([start, len, at], k) => {
+    const s = start as number
+    const l = len as number
+    const move = at as (u: number) => string
+    const jump = (s + l + t) % p
+    const first = jump ? -jump + l + t : l + t - p
+    const frames = jump
+      ? `0%{transform:${move(first)}}${pct(jump - 0.01)}{transform:${move(l + t)}}${pct(jump)}{transform:${move(l + t - p)}}100%{transform:${move(first)}}`
+      : `0%{transform:${move(l + t - p)}}100%{transform:${move(l + t)}}`
+    sheet!.insertRule(`@keyframes ${name}-${k}{${frames}}`)
+  })
   return name
 }
 
 const steady = (node: HTMLElement, layer: HTMLElement) => {
-  const trail = layer.firstElementChild as HTMLElement
   const observer = new ResizeObserver(() => {
     const [w, h] = [Math.round(node.offsetWidth), Math.round(node.offsetHeight)]
-    if (w && h) trail.style.animationName = lap(w, h)
+    if (!w || !h) return
+    const name = lap(w, h)
+    layer.style.setProperty('--trail', `${Math.round(2 * (w + h) * 0.36)}px`)
+    ;[...layer.children].forEach((side, k) => ((side.firstElementChild as HTMLElement).style.animationName = `${name}-${k}`))
   })
   observer.observe(node)
   return () => observer.disconnect()

@@ -334,6 +334,7 @@ export default {
   shellIn: 'S’exécute dans {path}',
   shellKeys: '{up} historique · {enter} lancer',
   findPlaceholder: 'Chercher dans la conversation',
+  findArtifactPlaceholder: 'Chercher dans l’artifact',
   findCount: '{index}/{total}',
   findNone: 'Aucun résultat',
   findPrevious: 'Résultat précédent',

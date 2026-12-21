@@ -22,6 +22,10 @@
   import type { Agent, Comment } from './stream'
   import { zoom } from './zoom.svelte'
   import { mounting } from './slowness'
+  import FindBar from './FindBar.svelte'
+  import { collect, firstBelow, paint, reveal, unpaint } from './find'
+  import { is } from './settings.svelte'
+  import { tick, untrack } from 'svelte'
 
   $effect(mounting('ArtifactsPanel'))
 
@@ -47,6 +51,16 @@
   let frame = $state<HTMLIFrameElement>()
   let menu = $state(false)
   let more = $state(false)
+  let view = $state<HTMLElement>()
+  let prose = $state<HTMLElement>()
+  let finding = $state(false)
+  let query = $state('')
+  let total = $state(0)
+  let index = $state(-1)
+  let findBar = $state<FindBar>()
+  let bar = $state<HTMLElement>()
+  let matches: StaticRange[] = []
+  let typing: ReturnType<typeof setTimeout> | undefined
 
   const local = $derived(shelf.of[agent.id] ?? [])
   const docs = $derived(docsOf(agent, local.flatMap((a) => [a.link ?? '', ...Object.values(a.links ?? {}).map((s) => s.link)])))
@@ -67,6 +81,76 @@
   })
 
   const openId = $derived(open?.id)
+
+  $effect(() => {
+    void openId
+    untrack(closeFind)
+  })
+
+  $effect(() => {
+    void markdown
+    untrack(() => finding && query && tick().then(search))
+  })
+
+  $effect(() => closeFind)
+
+  function openFind() {
+    if (!open || open.kind === 'doc') return
+    finding = true
+    tick().then(() => findBar?.focus())
+  }
+
+  function findKeys(e: KeyboardEvent) {
+    if (!is(e, 'find') || !view) return
+    const panel = view.closest('.panel')
+    if (!windowed && !panel?.contains(document.activeElement)) return
+    e.preventDefault()
+    e.stopPropagation()
+    openFind()
+  }
+
+  const barBottom = () => bar?.getBoundingClientRect().bottom ?? 0
+  const frameTop = () => Math.max(0, barBottom() - (frame?.getBoundingClientRect().top ?? 0))
+
+  function showMatch() {
+    paint('squadron-artifact-find', matches, index)
+    if (prose) reveal(matches[index], prose, barBottom())
+  }
+
+  function schedule() {
+    clearTimeout(typing)
+    typing = setTimeout(search, 150)
+  }
+
+  function search() {
+    clearTimeout(typing)
+    typing = undefined
+    if (open?.kind === 'markdown') {
+      matches = prose ? collect(prose, query) : []
+      total = matches.length
+      index = total ? firstBelow(matches, barBottom()) : -1
+      showMatch()
+    } else frame?.contentWindow?.postMessage({ squadron: 'find', query, top: frameTop() }, '*')
+  }
+
+  function go(delta: number) {
+    if (!total) return
+    if (open?.kind !== 'markdown') return void frame?.contentWindow?.postMessage({ squadron: 'find-go', delta, top: frameTop() }, '*')
+    index = (index + delta + total) % total
+    showMatch()
+  }
+
+  function closeFind() {
+    clearTimeout(typing)
+    typing = undefined
+    if (finding) frame?.contentWindow?.postMessage({ squadron: 'find-close' }, '*')
+    finding = false
+    query = ''
+    matches = []
+    total = 0
+    index = -1
+    unpaint('squadron-artifact-find')
+  }
 
   $effect(() => {
     saved = openId ? notesOf(agent.id, openId) : undefined
@@ -189,6 +273,8 @@
   function message(e: MessageEvent) {
     if (!frame || e.source !== frame.contentWindow || !open || open.kind === 'doc') return
     if (e.data?.squadron === 'open') return void invoke('open_link', { url: String(e.data.url) }).catch(() => {})
+    if (e.data?.squadron === 'found') return void (finding && ((total = Number(e.data.total) || 0), (index = Number(e.data.index))))
+    if (e.data?.squadron === 'keydown') return void (is(new KeyboardEvent('keydown', e.data), 'find') && openFind())
     if (e.data?.squadron !== 'picked') return
     page = String(e.data.page ?? '')
     waiting.get(e.data.id)?.(e.data.picked ?? null)
@@ -246,6 +332,7 @@
 
 <svelte:window
   onmessage={message}
+  onkeydowncapture={findKeys}
   onclick={(e) => {
     const at = e.target as Element
     if (menu && !at.closest?.('[data-share]')) menu = false
@@ -454,13 +541,27 @@
     </div>
   {/if}
 
-  <div class="view">
+  <div class="view" bind:this={view}>
+    {#if finding}
+      <FindBar
+        bind:this={findBar}
+        bind:bar
+        bind:query
+        {total}
+        {index}
+        placeholder={t('agent.findArtifactPlaceholder')}
+        oninput={schedule}
+        onenter={(back) => (typing ? search() : go(back ? -1 : 1))}
+        ongo={go}
+        onclose={closeFind}
+      />
+    {/if}
     {#if open?.kind === 'doc'}
       <div class="remote">
         <p>{t('agent.artifactRemote')}</p>
       </div>
     {:else if open?.kind === 'markdown'}
-      <div class="markdown"><Markdown text={markdown} /></div>
+      <div class="markdown" tabindex="-1" bind:this={prose}><Markdown text={markdown} /></div>
     {:else if open}
       <iframe
         bind:this={frame}
@@ -468,6 +569,7 @@
         src={artifactUrl(agent.id, open)}
         sandbox="allow-scripts allow-forms allow-modals"
         referrerpolicy="no-referrer"
+        onload={() => finding && query && search()}
       ></iframe>
       {#if open.kind === 'html'}
         <canvas bind:this={canvas} class:on={annotating} aria-hidden="true"></canvas>
@@ -513,6 +615,7 @@
     flex: 1;
     overflow: auto;
     padding: 16px 20px;
+    outline: none;
   }
 
   iframe {
