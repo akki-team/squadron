@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dominant, filled, flaggedAbove, logoFor, nameFor, tabItems } from './grouptabs'
+import { dominant, filled, flaggedAbove, logoFor, nameFor, tabItems, tabLogo } from './grouptabs'
 import type { Group, Project } from './projects.svelte'
 
 const group = (id: string, parent = '', more: Partial<Group> = {}): Group => ({ id, name: id, parent, ...more })
@@ -74,5 +74,21 @@ describe('filled', () => {
     }
     expect(filled(image(255), 32)).toBe(true)
     expect(filled(image(0), 32)).toBe(false)
+  })
+})
+
+describe('tabLogo', () => {
+  it('shows the project logo with the group logo in the corner', () => {
+    const own = { ...stripe, icon: 'bolt', color: '#E8742C' }
+    expect(tabLogo(groups, groups[1], own)).toEqual({ tile: own, corner: groups[1], color: '#E8742C' })
+  })
+
+  it('falls back to the group logo alone when the project has none', () => {
+    expect(tabLogo(groups, groups[1], shop)).toEqual({ tile: groups[1], corner: null, color: undefined })
+  })
+
+  it('leaves the corner empty when no group has a logo or a color', () => {
+    const own = { ...gateway, image: 'data:image/png;base64,y' }
+    expect(tabLogo(groups, groups[3], own).corner).toBeNull()
   })
 })

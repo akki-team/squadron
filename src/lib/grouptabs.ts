@@ -58,6 +58,12 @@ export function logoFor(groups: Group[], group: Group, project?: Project): Group
   return path.find(hasLogo) ?? path.find((g) => g.color) ?? group
 }
 
+export function tabLogo(groups: Group[], group: Group, project: Project) {
+  const logo = logoFor(groups, group, project)
+  if (!project.image && !project.icon) return { tile: logo, corner: null, color: logo.color }
+  return { tile: project, corner: hasLogo(logo) || logo.color ? logo : null, color: project.color || logo.color }
+}
+
 export function nameFor(groups: Group[], group: Group, project?: Project) {
   if (group.label === 'top') return chain(groups, group.id)[0]?.name ?? group.name
   if (group.label === 'low') return (project && chain(groups, groupOf(groups, project)).at(-1)?.name) || group.name
