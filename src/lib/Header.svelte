@@ -286,7 +286,7 @@
   {@const all = members(item.group.id)}
   {@const logo = tabLogo(projects.groups, item.group, rep)}
   <GroupTile group={logo.tile}
-    >{#if logo.corner}<span class="gcorner"><GroupTile group={logo.corner} size={11} /></span>{/if}{#if compact && !cur}{@render corner(all)}{/if}</GroupTile
+    >{#if logo.corner && !compact}<span class="gcorner"><GroupTile group={logo.corner} size={11} /></span>{/if}{#if compact && !cur}{@render corner(all)}{/if}</GroupTile
   >
   {#if cur}
     {#if name}<span class="gname">{name}</span><span class="crumbsep" aria-hidden="true">›</span>{/if}
