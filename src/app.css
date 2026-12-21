@@ -398,30 +398,65 @@ pre,
 }
 
 .fx-snake {
-  /* With 0, the top edge of a ring on a half pixel breaks up and flickers on 1x screens. */
-  inset: 0.02px;
-  padding: 1.5px;
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--fx) var(--fx-dim, 35%), transparent);
 }
 
-.fx-snake > i {
+.fx-snake > b {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 300%;
-  aspect-ratio: 1;
-  translate: -50% -50%;
-  background: conic-gradient(
-    color-mix(in srgb, var(--fx) var(--fx-dim, 35%), transparent) 0deg 230deg,
-    var(--fx) 300deg,
-    color-mix(in srgb, var(--fx) 15%, white) 345deg,
-    color-mix(in srgb, var(--fx) var(--fx-dim, 35%), transparent) 360deg
-  );
-  animation: spin var(--fx-lap, 2.4s) linear infinite;
+  overflow: hidden;
+}
+
+.fx-snake > b:nth-child(odd) {
+  left: 0;
+  right: 0;
+  height: 1.5px;
+}
+
+.fx-snake > b:nth-child(even) {
+  top: 0;
+  bottom: 0;
+  width: 1.5px;
+}
+
+.fx-snake > b:nth-child(1) {
+  top: 0;
+}
+
+.fx-snake > b:nth-child(2) {
+  right: 0;
+}
+
+.fx-snake > b:nth-child(3) {
+  bottom: 0;
+}
+
+.fx-snake > b:nth-child(4) {
+  left: 0;
+}
+
+.fx-snake i {
+  --head: var(--fx) 54%, color-mix(in srgb, var(--fx) 15%, white) 88%, transparent;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--trail);
+  height: 100%;
+  background: linear-gradient(to right, transparent, var(--head));
+  animation: none var(--fx-lap, 2.4s) linear infinite;
+}
+
+.fx-snake > b:nth-child(even) i {
+  width: 100%;
+  height: var(--trail);
+  background: linear-gradient(to bottom, transparent, var(--head));
+}
+
+.fx-snake > b:nth-child(3) i {
+  background: linear-gradient(to left, transparent, var(--head));
+}
+
+.fx-snake > b:nth-child(4) i {
+  background: linear-gradient(to top, transparent, var(--head));
 }
 
 .fx-sweep > i {
