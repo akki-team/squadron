@@ -541,7 +541,7 @@
 
   {#if draft !== null}
     <div class="agent draft" aria-current="true">
-      <span class="tile"><span class="draftmark" aria-hidden="true"></span></span>
+      <span class="tile"><Icon name="rename" size={11} /></span>
       <span class="body">
       <span class="line">
         <span class="name">{draft.trim() || t('common.newAgent')}</span>
@@ -961,12 +961,19 @@
     margin-bottom: 4px;
   }
 
-  .draftmark {
-    flex: none;
-    width: 10px;
-    height: 10px;
-    border-radius: 2px;
-    box-shadow: inset 0 0 0 1.5px var(--text-faint);
+  .draft .tile {
+    box-sizing: border-box;
+    border: 1.5px dashed var(--text-faint);
+    background: none;
+    color: var(--text-2);
+  }
+
+  .draft .tile :global(svg.icon) {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 
   .discard {
