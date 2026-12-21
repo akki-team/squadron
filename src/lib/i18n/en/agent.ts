@@ -310,6 +310,7 @@ export default {
   shellIn: 'Runs in {path}',
   shellKeys: '{up} history · {enter} run',
   findPlaceholder: 'Find in conversation',
+  findArtifactPlaceholder: 'Find in artifact',
   findCount: '{index}/{total}',
   findNone: 'No matches',
   findPrevious: 'Previous match',
