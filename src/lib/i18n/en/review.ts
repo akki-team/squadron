@@ -324,6 +324,8 @@ export default {
   projectPromptHint: 'Instead of the global ones, for the agents that review this project’s pull requests.',
   projectPromptOf: 'Review instructions for {name}',
   reviewNewChangesTitle: 'Send the new commits to {name}, which reviewed this pull request',
+  reviewChangesAnewTitle: 'A new agent reviews only what changed since the last agent review',
+  reopenReviewerTitle: 'Reopen the archived conversation of the agent that reviewed this pull request',
   commitsSinceReview: 'new commits since your review',
   commitsSinceApproval: 'new commits since your approval',
   commented: 'Commented',

@@ -326,6 +326,8 @@ export default {
   projectPromptHint: 'À la place de la consigne globale, pour les agents qui relisent les pull requests de ce projet.',
   projectPromptOf: 'Consigne de relecture de {name}',
   reviewNewChangesTitle: 'Envoie les nouveaux commits à {name}, qui a relu cette pull request',
+  reviewChangesAnewTitle: 'Un nouvel agent relit seulement ce qui a changé depuis la dernière relecture par un agent',
+  reopenReviewerTitle: 'Rouvrir la conversation archivée de l’agent qui a relu cette pull request',
   commitsSinceReview: 'nouveaux commits depuis votre relecture',
   commitsSinceApproval: 'nouveaux commits depuis votre approbation',
   commented: 'Commenté',

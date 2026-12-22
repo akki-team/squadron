@@ -26,7 +26,7 @@ import { entriesOf } from './transcript'
 import { deliver, take } from './shells.svelte'
 import { missing, toolsFor } from './lean'
 import { forget as unask } from './askpass.svelte'
-import { autoMerges, lookUpAgent, pullWait, type Pull } from './pulls.svelte'
+import { autoMerges, keepReview, lookUpAgent, pullWait, type Pull } from './pulls.svelte'
 import type { Run } from './pipelines.svelte'
 import { pullOutcome } from './pullwait'
 import { errorText, t, type Key } from './i18n/index.svelte'
@@ -1327,6 +1327,7 @@ export async function archive(id: string, extra: Record<string, unknown> = {}) {
   await invoke('archive_agent', { id })
   await invoke('cancel_permissions', { agent: id })
   if (agent) await save(agent, { archived: Date.now(), remote: null, ...extra })
+  if (agent) keepReview(agent)
   await invoke('archive_agent_file', { id }).catch(() => invoke('delete_agent_file', { id }))
   agents.list = agents.list.filter((a) => a.id !== id)
   const board = projects.list.find((p) => p.cards.some((c) => c.agent === id))

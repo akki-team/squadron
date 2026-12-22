@@ -4,12 +4,12 @@
   import { tick, untrack, type Snippet } from 'svelte'
   import { invoke } from '@tauri-apps/api/core'
   import { ask } from './asking.svelte'
-  import { agents, clock, find, show } from './agents.svelte'
+  import { agents, clock, find, show, unarchive } from './agents.svelte'
   import { ui } from './actions.svelte'
   import { settings, type Config } from './settings.svelte'
   import { editProject, type Project } from './projects.svelte'
   import { layout, requestPanel } from './layout.svelte'
-  import { askMerge, awaitsChecks, hostName, ignore, ignored, ignoredUntil, lists, lookUpNumbered, merge, lookUpLists, moved, numbered, refreshPull, progress, pullOf, behind, reviewChanges, reviewerOf, reviewWithAgent, ruleParts, skippedBy, skipRules, standing, unignore, waitsFor, type Pull } from './pulls.svelte'
+  import { askMerge, awaitsChecks, hostName, ignore, ignored, ignoredUntil, lists, lookUpNumbered, merge, lookUpLists, moved, numbered, pastReview, refreshPull, progress, pullOf, behind, reviewChanges, reviewerOf, reviewWithAgent, ruleParts, skippedBy, skipRules, standing, unignore, waitsFor, type Pull } from './pulls.svelte'
   import Avatar from './Avatar.svelte'
   import Icon from './Icon.svelte'
   import StatusIcon from './StatusIcon.svelte'
@@ -97,20 +97,20 @@
     return () => clearInterval(timer)
   })
 
-  async function askAgent(pull: Pull) {
+  async function askAgent(pull: Pull, since = '') {
     busy = { number: pull.number, doing: 'ask' }
     try {
-      launched = { id: await reviewWithAgent(project.path, pull), number: pull.number }
+      launched = { id: await reviewWithAgent(project.path, pull, since), number: pull.number }
     } finally {
       busy = null
     }
   }
   const starting = (pull: Pull) => busy?.number === pull.number && busy.doing === 'ask'
-  const asking = (pull: Pull): Choice => ({
+  const asking = (pull: Pull, since = ''): Choice => ({
     label: t('review.agentButton'),
     icon: 'persona',
     title: settings.pilot ? t('review.askAgentTitle') : t('review.askAgentNeedsPilot'),
-    run: () => (settings.pilot ? askAgent(pull).catch((e) => (failure = `#${pull.number}: ${errorText(e)}`)) : (ui.settings = 'agents')),
+    run: () => (settings.pilot ? askAgent(pull, since).catch((e) => (failure = `#${pull.number}: ${errorText(e)}`)) : (ui.settings = 'agents')),
   })
   async function askAgain(agent: Agent, pull: Pull) {
     failure = ''
@@ -122,6 +122,15 @@
       failure = `#${pull.number}: ${e}`
     } finally {
       busy = null
+    }
+  }
+  async function reopen(id: string, pull: Pull) {
+    failure = ''
+    try {
+      await unarchive(id)
+      show(find(id)!)
+    } catch (e) {
+      failure = `#${pull.number}: ${errorText(e)}`
     }
   }
   const shown = (p: Pull) => !ignored(project.path, p)
@@ -401,15 +410,20 @@
   {@const reviewer = reviewerOf(project.path, pull)}
   {@const reviewing = { label: t('review.review'), always: true, run: () => review(pull) }}
   {@const status = reviewer && (reviewer.attention && reviewer.status !== 'working' && reviewer.status !== 'error' ? 'waiting' : reviewer.status)}
-  {@const again = !!reviewer && moved(project.path, pull) && behind(reviewer, pull) && reviewer.status !== 'working'}
+  {@const again = !!reviewer && behind(reviewer, pull) && reviewer.status !== 'working'}
+  {@const past = reviewer ? null : pastReview(project.path, pull)}
   {@const agentChoice = starting(pull)
     ? { label: t('review.starting'), icon: 'persona', spinning: true, run: () => {} }
     : reviewer && again
       ? { label: t('review.agentButtonChanges'), title: t('review.reviewNewChangesTitle', { name: reviewer.name }), icon: 'persona', again: true, run: () => askAgain(reviewer, pull) }
       : reviewer && status
         ? { label: agentLabel(status), title: t('review.agentReviewing', { name: reviewer.name }), always: true, icon: 'persona', status, run: () => show(reviewer) }
-        : asking(pull)}
-  {@const more = [...(mergesHere(pull, 'menu') ? [merging(pull)] : []), openOn(pull), ...(reviewer && again ? [{ label: t('review.goToAgent', { name: reviewer.name }), run: () => show(reviewer) }] : []), ...ignoring(pull)]}
+        : past?.moved
+          ? { ...asking(pull, past.head), label: t('review.agentButtonChanges'), title: settings.pilot ? t('review.reviewChangesAnewTitle') : t('review.askAgentNeedsPilot'), again: true }
+          : past
+            ? { label: t('review.agentButtonDone'), title: t('review.reopenReviewerTitle'), always: true, icon: 'persona', status: 'done' as const, run: () => reopen(past.id, pull) }
+            : asking(pull)}
+  {@const more = [...(mergesHere(pull, 'menu') ? [merging(pull)] : []), openOn(pull), ...(reviewer && again ? [{ label: t('review.goToAgent', { name: reviewer.name }), run: () => show(reviewer) }] : []), ...(past ? [asking(pull)] : []), ...ignoring(pull)]}
   <article class:done>
     <span class="verdict {state[0]}">{state[1]}</span>
     {@render about(pull, mergesHere(pull, 'menu'))}
