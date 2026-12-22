@@ -449,7 +449,7 @@
     >
       {@render guides(depth)}
       {#if slot?.path === row.project.path}<i class="slot" class:after={slot.after} aria-hidden="true"></i>{/if}
-      <ProjectMark project={row.project}><span class="dot" aria-hidden="true"></span></ProjectMark>
+      <ProjectMark project={row.project} />
       <span class="nm">{row.project.name}</span>
       {#if row.project.pinned}
         <Icon name="pin" size={11} role="img" aria-label={t('shell.pinned')} style="color: var(--project, currentColor); opacity: 0.9" />
@@ -1052,9 +1052,9 @@
 
   .dot {
     flex: none;
-    width: 9px;
-    height: 9px;
-    border-radius: 2px;
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
     background: var(--project, var(--text-faint));
   }
 

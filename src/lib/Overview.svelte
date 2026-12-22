@@ -96,7 +96,7 @@
             <span class="what"
               ><strong>{labelOf(wait.item.slot, wait.item.key)}</strong>{#if wait.detail}<span>&nbsp;· {wait.detail}</span>{/if}</span
             >
-            {#if project}<span class="name meta"><ProjectMark {project} size={16}><span class="square" aria-hidden="true" style:background={project.color}></span></ProjectMark>{project.name}</span>{/if}
+            {#if project}<span class="name meta"><ProjectMark {project} size={16} />{project.name}</span>{/if}
             <button class="action" onclick={() => (project && open(project.path), runItem(wait.item, { project: project ?? projects.list.find((p) => p.path === projects.current), agent: project && selected(project.path) }))}>{t('common.open')}</button>
             <button class="hide" title={t('shell.hideWait')} aria-label={t('shell.hideWait')} onclick={() => hideWait(wait.item.key)}>×</button>
           </li>
@@ -118,7 +118,7 @@
         <tbody>
           <tr class="project">
             <th scope="colgroup" colspan="5">
-              <span class="name"><ProjectMark project={group.project} size={16}><span class="square" aria-hidden="true" style:background={group.project.color}></span></ProjectMark>{group.project.name}</span>
+              <span class="name"><ProjectMark project={group.project} size={16} />{group.project.name}</span>
               <span class="path">{home(group.project.path)}</span>
               <span class="meta">
                 {group.all.length
@@ -270,13 +270,6 @@
     align-items: center;
     gap: 8px;
     font-weight: 700;
-  }
-
-  .square {
-    width: 10px;
-    height: 10px;
-    border-radius: 2px;
-    background: var(--accent);
   }
 
   .path {

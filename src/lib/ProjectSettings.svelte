@@ -69,7 +69,7 @@
       {#each list as p (p.path)}
         <li style:--project={p.color}>
           <button class="item" aria-current={p === project} onclick={() => (picked = p.path)}>
-            <ProjectMark project={p}><span class="square" aria-hidden="true"></span></ProjectMark>
+            <ProjectMark project={p} />
             <span class="name">
               <strong>{p.name}</strong>
               <small>{home(p.path)}</small>
@@ -210,14 +210,14 @@
     flex: none;
     display: grid;
     place-items: center;
-    width: 14px;
+    width: 18px;
     color: var(--text-2);
   }
 
   .square {
     flex: none;
-    width: 12px;
-    height: 12px;
+    width: 14px;
+    height: 14px;
     border-radius: 3px;
     background: var(--project);
   }
@@ -320,11 +320,6 @@
     gap: 12px;
     padding: 18px 28px 14px;
     border-bottom: 1px solid var(--border);
-  }
-
-  header .square {
-    width: 14px;
-    height: 14px;
   }
 
   h3 {

@@ -329,7 +329,7 @@
       <span class="section">{t('shell.groupNeedsYou')}</span>
       {#each noisy as project (project.path)}
         <button role="menuitem" class={glow(working(project.path))} use:fx={working(project.path) ? settings.tab_effect : ''} style:--project={project.color} aria-current={project.path === projects.current ? 'page' : undefined} onclick={() => choose(project.path)}>
-          <ProjectMark {project} size={16}><span class="dot" aria-hidden="true"></span></ProjectMark><span class="grow">{project.name}</span>
+          <ProjectMark {project} size={16} /><span class="grow">{project.name}</span>
           <span class="count">{chain(projects.groups, project.group).at(-1)?.name}</span>
           {@render light(project)}
         </button>
@@ -376,7 +376,7 @@
     onclick={() => choose(project.path)}
     oncontextmenu={(e) => (e.preventDefault(), (context = { path: project.path, row: true, x: e.clientX, y: e.clientY }))}
   >
-    <ProjectMark {project} size={16}><span class="dot" aria-hidden="true"></span></ProjectMark><span class="grow">{project.name}</span>
+    <ProjectMark {project} size={16} /><span class="grow">{project.name}</span>
     {#if place}<span class="count">{place}</span>{/if}
     {@render light(project)}
   </button>
@@ -541,7 +541,7 @@
             {#each found as project (project.path)}
               <span class="entry">
                 <button role="menuitem" class={glow(working(project.path))} use:fx={working(project.path) ? settings.tab_effect : ''} style:--project={project.color} onclick={() => choose(project.path)}>
-                  <ProjectMark {project} size={16}><span class="dot" aria-hidden="true"></span></ProjectMark><span class="grow">{project.name}</span>
+                  <ProjectMark {project} size={16} /><span class="grow">{project.name}</span>
                   {@render light(project)}
                 </button>
                 {#if !project.pinned}
@@ -627,7 +627,7 @@
     </div>
   {:else if context && target}
     <div class="menu context" class:wide={context.row} role="menu" aria-label={t('shell.actionsOf', { name: target.name })} data-menu use:inView={context}>
-      {#if context.row}<span class="section head" style:--project={target.color}><ProjectMark project={target} size={16}><span class="dot" aria-hidden="true"></span></ProjectMark><span class="grow">{target.name}</span></span>{/if}
+      {#if context.row}<span class="section head" style:--project={target.color}><ProjectMark project={target} size={16} /><span class="grow">{target.name}</span></span>{/if}
       {#if grouped && target.own_tab}
         <button role="menuitem" onclick={() => (editProject(target.path, { own_tab: false }), (context = null))}>
           <Icon name="back" />
@@ -1332,7 +1332,7 @@
     color: var(--text-faint);
   }
 
-  .gmenu button.calm .dot {
+  .gmenu button.calm :global(.mark) {
     opacity: 0.5;
   }
 
