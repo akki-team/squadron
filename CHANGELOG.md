@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.100.0 · 2026-12-22
+
+### Claude Code
+- A status bar pill shows when a newer Claude Code is out on your update channel; clicking it checks for updates.
+- The Updates window lists Claude Code with its release notes and updates it in one click (`claude update`); running agents keep their version until they restart.
+- Check for updates now shows four steps: Squadron, extensions, Claude Code and the speech model.
+
 ## 0.99.0 · 2026-12-21
 
 ### Claude Code
