@@ -4,6 +4,7 @@
   import type { FitAddon } from '@xterm/addon-fit'
   import type { Terminal } from '@xterm/xterm'
   import '@xterm/xterm/css/xterm.css'
+  import { copyKeys } from './clipboard'
   import { home } from './projects.svelte'
   import SidePanel from './SidePanel.svelte'
   import { attach, close, detach, ofProject, sessions, start } from './terminals.svelte'
@@ -69,6 +70,7 @@
       fit = new FitAddon()
       created.loadAddon(fit)
       created.open(host)
+      copyKeys(created)
       fit.fit()
       created.onData((data) => shown && invoke('term_write', { id: shown, data }).catch(() => {}))
       created.onSelectionChange(() => (selection = created!.hasSelection()))
