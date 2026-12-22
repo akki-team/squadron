@@ -1,5 +1,21 @@
 # Nouveautés
 
+## 0.101.0 · 2026-12-22
+
+### Pull requests
+- Une pull request se fie au dernier commit relu par un agent, même si vous n’avez rien publié : dès que l’auteur pousse, la liste, le panneau de relecture et Spotlight proposent de ne relire que ce qui a changé.
+- Une fois l’agent relecteur archivé, rouvrez sa conversation depuis la pull request, ou faites relire par un nouvel agent seulement ce qui a changé depuis. Toute la pull request peut encore être relue depuis son menu ▾.
+- Les relectures automatiques ne relisent plus deux fois le même commit une fois leur agent archivé.
+- Le menu Pull requests montre une carte aérée par projet, avec son logo et sa couleur.
+
+### Interface
+- Réglages › Thème a un éditeur de thème : créez vos propres thèmes à partir de six couleurs principales, ajustez chaque composant sur son aperçu et revenez aux couleurs par défaut.
+- Épinglez un projet d’un groupe dans son propre onglet, à côté de celui du groupe, et remettez-le en place d’un clic droit.
+- Le logo de Squadron, dessiné en boucle, remplace l’ancien triangle pendant la création d’un aperçu html.
+
+### Corrections
+- Les noms de projet s’alignent dans toutes les listes, que le projet ait un logo ou un carré de couleur.
+
 ## 0.100.0 · 2026-12-22
 
 ### Claude Code
