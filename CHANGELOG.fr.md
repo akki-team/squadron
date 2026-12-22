@@ -1,5 +1,12 @@
 # Nouveautés
 
+## 0.100.0 · 2026-12-22
+
+### Claude Code
+- Une pastille dans la barre d’état signale une nouvelle version de Claude Code sur votre canal de mise à jour ; un clic lance la recherche de mises à jour.
+- La fenêtre Mises à jour liste Claude Code avec ses notes de version et le met à jour en un clic (`claude update`) ; les agents en cours gardent leur version jusqu’à leur redémarrage.
+- La recherche de mises à jour montre désormais quatre étapes : Squadron, les extensions, Claude Code et le modèle vocal.
+
 ## 0.99.0 · 2026-12-21
 
 ### Claude Code
