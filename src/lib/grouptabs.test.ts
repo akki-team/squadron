@@ -34,6 +34,13 @@ describe('tabItems', () => {
     expect(flaggedAbove(all, 'sylius')?.id).toBe('symfony')
   })
 
+  it('gives a project its own tab next to the one of its group', () => {
+    const admin = project('admin', 'sylius')
+    const own = { ...stripe, own_tab: true }
+    expect(shape(tabItems(groups, [own, shop, admin]))).toEqual(['stripe', 'sylius:shop+admin'])
+    expect(shape(tabItems(groups, [own, shop]))).toEqual(['stripe', 'shop'])
+  })
+
   it('leaves projects of groups without the flag alone', () => {
     const off = groups.map((g) => ({ ...g, tab: false }))
     expect(shape(tabItems(off, [shop, stripe]))).toEqual(['shop', 'stripe'])
