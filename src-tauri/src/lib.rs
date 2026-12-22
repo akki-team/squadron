@@ -430,16 +430,7 @@ fn edit_project(
         if let Some(backdrop) = changes.backdrop {
             project.backdrop = projects::check_backdrop(backdrop)?;
         }
-        if let Some(pinned) = changes.pinned {
-            project.pinned = pinned;
-            if pinned {
-                project.tab_closed_at = 0;
-            }
-        }
-        if let Some(at) = changes.tab_closed_at {
-            project.tab_closed_at = at;
-            project.pinned &= at == 0;
-        }
+        project.set_tab(changes.pinned, changes.own_tab, changes.tab_closed_at);
         if let Some(runs) = changes.runs {
             project.runs_off = !runs;
         }

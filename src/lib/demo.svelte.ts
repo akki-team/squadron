@@ -61,6 +61,7 @@ export function demoProject(name: string): Project {
     backdrop: '',
     pinned: false,
     tab_closed_at: 0,
+    own_tab: false,
     group: '',
     runs: false,
     runs_notify: false,

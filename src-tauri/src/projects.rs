@@ -52,6 +52,8 @@ pub struct Project {
         skip_serializing_if = "is_zero"
     )]
     pub tab_closed_at: u64,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub own_tab: bool,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub group: String,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -96,6 +98,25 @@ fn closed_at<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u64, D::Error
     })
 }
 
+impl Project {
+    pub fn set_tab(&mut self, pinned: Option<bool>, own_tab: Option<bool>, closed_at: Option<u64>) {
+        if let Some(own_tab) = own_tab {
+            self.own_tab = own_tab;
+        }
+        if let Some(pinned) = pinned.or(own_tab.filter(|own| *own)) {
+            self.pinned = pinned;
+            if pinned {
+                self.tab_closed_at = 0;
+            }
+        }
+        if let Some(at) = closed_at {
+            self.tab_closed_at = at;
+            self.pinned &= at == 0;
+        }
+        self.own_tab &= self.pinned;
+    }
+}
+
 #[derive(Deserialize)]
 pub struct Edit {
     pub name: Option<String>,
@@ -105,6 +126,7 @@ pub struct Edit {
     pub backdrop: Option<String>,
     pub pinned: Option<bool>,
     pub tab_closed_at: Option<u64>,
+    pub own_tab: Option<bool>,
     pub runs: Option<bool>,
     pub runs_notify: Option<bool>,
     pub runs_hidden: Option<Vec<String>>,
@@ -390,6 +412,7 @@ pub struct Folder {
     pub backdrop: String,
     pub pinned: bool,
     pub tab_closed_at: u64,
+    pub own_tab: bool,
     pub group: String,
     pub runs: bool,
     pub runs_notify: bool,
@@ -420,6 +443,7 @@ impl Folder {
             backdrop: project.backdrop.clone(),
             pinned: project.pinned,
             tab_closed_at: project.tab_closed_at,
+            own_tab: project.own_tab,
             group: project.group.clone(),
             runs: !project.runs_off,
             runs_notify: !project.runs_quiet,
@@ -666,6 +690,7 @@ mod tests {
             backdrop: "light".into(),
             pinned: true,
             tab_closed_at: 0,
+            own_tab: true,
             group: "g1".into(),
             runs_off: true,
             runs_quiet: false,
@@ -698,6 +723,27 @@ mod tests {
         fs::write(&file, "{not json").unwrap();
         assert!(load(&file).is_empty());
         assert!(dir.join("projects.json.bak").exists());
+    }
+
+    #[test]
+    fn a_project_keeps_its_own_tab_while_pinned() {
+        let mut project: Project =
+            serde_json::from_str(r#"{"name":"a","path":"/a","tab_closed_at":42}"#).unwrap();
+        let state = |p: &Project| (p.pinned, p.own_tab, p.tab_closed_at);
+        assert_eq!(state(&project), (false, false, 42));
+
+        project.set_tab(None, Some(true), None);
+        assert_eq!(state(&project), (true, true, 0));
+        project.set_tab(None, Some(false), None);
+        assert_eq!(state(&project), (true, false, 0));
+
+        project.set_tab(None, Some(true), None);
+        project.set_tab(Some(false), None, None);
+        assert_eq!(state(&project), (false, false, 0));
+
+        project.set_tab(None, Some(true), None);
+        project.set_tab(None, None, Some(7));
+        assert_eq!(state(&project), (false, false, 7));
     }
 
     #[test]

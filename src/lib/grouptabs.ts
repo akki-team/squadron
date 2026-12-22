@@ -33,17 +33,19 @@ export function chain(groups: Group[], id: string): Group[] {
 
 export const owner = (groups: Group[], project: Project) => chain(groups, groupOf(groups, project)).find((g) => g.tab)
 
+export const tabGroup = (groups: Group[], project: Project) => (project.own_tab ? undefined : owner(groups, project))
+
 export const flaggedAbove = (groups: Group[], id: string) => chain(groups, id).slice(0, -1).find((g) => g.tab)
 
 export function tabItems(groups: Group[], tabs: Project[]): TabItem[] {
   const members = new Map<string, Project[]>()
   for (const project of tabs) {
-    const group = owner(groups, project)
+    const group = tabGroup(groups, project)
     if (group) members.set(group.id, [...(members.get(group.id) ?? []), project])
   }
   const out: TabItem[] = []
   for (const project of tabs) {
-    const group = owner(groups, project)
+    const group = tabGroup(groups, project)
     const list = group ? members.get(group.id)! : []
     if (list.length < 2) out.push({ kind: 'project', project })
     else if (list[0] === project) out.push({ kind: 'group', group: group!, projects: list })

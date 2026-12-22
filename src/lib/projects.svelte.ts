@@ -20,6 +20,7 @@ export type Project = {
   backdrop: string
   pinned: boolean
   tab_closed_at: number
+  own_tab: boolean
   group: string
   runs: boolean
   runs_notify: boolean
@@ -138,6 +139,7 @@ export async function editProject(path: string, changes: {
     backdrop?: string
     pinned?: boolean
     tab_closed_at?: number
+    own_tab?: boolean
     archived?: boolean
     runs?: boolean
     runs_notify?: boolean

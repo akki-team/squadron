@@ -8,7 +8,7 @@
   import { needsYou, pullWait } from './pulls.svelte'
   import { tucked } from './stream'
   import { ALWAYS, contained, inBar, rows, tabClosed, within } from './groups'
-  import { chain, logoFor, nameFor, owner, tabItems, tabLogo, type TabItem } from './grouptabs'
+  import { chain, logoFor, nameFor, owner, tabGroup, tabItems, tabLogo, type TabItem } from './grouptabs'
   import GroupTile from './GroupTile.svelte'
     import { getVersion } from '@tauri-apps/api/app'
   import { checkNow, update } from './update.svelte'
@@ -76,12 +76,14 @@
     return { busy: list.some((a) => a.status === 'working' || calling(a)), last: Math.max(0, ...list.map((a) => a.since)) }
   }
   const target = $derived(projects.list.find((p) => p.path === context?.path))
+  const grouped = $derived(!!target && !!owner(projects.groups, target))
   const closed = $derived(!!target && tabClosed(target, activity(target.path).last))
   const targetGroup = $derived(projects.groups.find((g) => g.id === context?.group))
 
   const minute = $derived(Math.floor(clock.now / 60_000) * 60_000)
   const tabs = $derived(ordered().filter((p) => owner(projects.groups, p)?.pinned || inBar(p, projects.current, activity(p.path), minute, settings.tab_hours)))
   const items = $derived(tabItems(projects.groups, tabs))
+  const targetItem = $derived(items.find((item) => item.kind === 'group' && item.group.id === context?.group) as Extract<TabItem, { kind: 'group' }> | undefined)
   const keyOf = (item: TabItem) => (item.kind === 'group' ? `group:${item.group.id}` : item.project.path)
   const holds = (item: TabItem, path: string) => (item.kind === 'group' ? item.projects.some((p) => p.path === path) : item.project.path === path)
   const isActive = (item: TabItem) => !projects.overview && !projects.usage && holds(item, projects.current)
@@ -148,6 +150,7 @@
   }
 
   const members = (id: string) => contained(projects.groups, projects.list, id)
+  const inTab = (id: string) => members(id).filter((p) => tabGroup(projects.groups, p)?.id === id)
   const lively = (p: Project) => working(p.path) || inBar(p, projects.current, activity(p.path), minute, settings.tab_hours === ALWAYS ? 48 : settings.tab_hours)
   const loud = (id: string) => members(id).filter((p) => waiting(p.path) || failed(p.path) || unread(p.path))
 
@@ -188,7 +191,7 @@
 
   async function removeGroupTab(id: string) {
     if (projects.groups.find((g) => g.id === id)?.pinned) await restyleGroup(id, { pinned: false })
-    await removeTab(...tabs.filter((p) => owner(projects.groups, p)?.id === id).map((p) => p.path))
+    await removeTab(...tabs.filter((p) => tabGroup(projects.groups, p)?.id === id).map((p) => p.path))
   }
 
   function closeMenus(event: MouseEvent) {
@@ -283,7 +286,7 @@
   {@const cur = isActive(item) ? item.projects.find((p) => p.path === projects.current) : undefined}
   {@const rep = repOf(item)}
   {@const name = nameFor(projects.groups, item.group, rep)}
-  {@const all = members(item.group.id)}
+  {@const all = inTab(item.group.id)}
   {@const logo = tabLogo(projects.groups, item.group, rep)}
   <GroupTile group={logo.tile}
     >{#if logo.corner && !compact}<span class="gcorner"><GroupTile group={logo.corner} size={11} /></span>{/if}{#if compact && !cur}{@render corner(all)}{/if}</GroupTile
@@ -485,7 +488,7 @@
             use:fx={item.projects.some((p) => working(p.path)) ? settings.tab_effect : ''}
             oncontextmenu={(e) => (e.preventDefault(), (groupOpen = null), (context = { group: g.id, x: e.clientX, y: e.clientY }))}
             class:compact={fit.compact && !isActive(item)}
-            class:ring={settings.tab_ring !== 'off' && members(g.id).some((p) => waiting(p.path))}
+            class:ring={settings.tab_ring !== 'off' && inTab(g.id).some((p) => waiting(p.path))}
             aria-current={isActive(item) ? 'page' : undefined}
             style:--project={tabLogo(projects.groups, g, rep).color || 'var(--text-faint)'}
           >
@@ -610,6 +613,13 @@
         <Icon name="pin" />
         {g.pinned ? t('shell.unpinGroupFromTabBar') : t('shell.pinGroupToTabBar')}
       </button>
+      {#if targetItem}
+        {@const rep = repOf(targetItem)}
+        <button role="menuitem" onclick={() => (editProject(rep.path, { own_tab: true }), (context = null))}>
+          <Icon name="open" />
+          <span class="grow">{t('shell.pinNamedInOwnTab', { name: rep.name })}</span>
+        </button>
+      {/if}
       <button role="menuitem" onclick={() => (removeGroupTab(g.id), (context = null))}>
         <Icon name="close" />
         {t('shell.removeGroupFromTabBar')}
@@ -618,10 +628,23 @@
   {:else if context && target}
     <div class="menu context" class:wide={context.row} role="menu" aria-label={t('shell.actionsOf', { name: target.name })} data-menu use:inView={context}>
       {#if context.row}<span class="section head" style:--project={target.color}><ProjectMark project={target} size={16}><span class="dot" aria-hidden="true"></span></ProjectMark><span class="grow">{target.name}</span></span>{/if}
-      <button role="menuitem" onclick={() => (editProject(target.path, { pinned: !target.pinned }), (context = null))}>
-        <Icon name="pin" />
-        {target.pinned ? t('shell.unpinFromTabBar') : t('shell.pinToTabBar')}
-      </button>
+      {#if grouped && target.own_tab}
+        <button role="menuitem" onclick={() => (editProject(target.path, { own_tab: false }), (context = null))}>
+          <Icon name="back" />
+          {t('shell.putBackInGroupTab')}
+        </button>
+      {:else}
+        <button role="menuitem" onclick={() => (editProject(target.path, { pinned: !target.pinned }), (context = null))}>
+          <Icon name="pin" />
+          {target.pinned ? t('shell.unpinFromTabBar') : t('shell.pinToTabBar')}
+        </button>
+        {#if grouped}
+          <button role="menuitem" onclick={() => (editProject(target.path, { own_tab: true }), (context = null), (groupOpen = null))}>
+            <Icon name="open" />
+            {t('shell.pinInOwnTab')}
+          </button>
+        {/if}
+      {/if}
       <button role="menuitem" onclick={() => (closed ? editProject(target.path, { tab_closed_at: 0 }) : removeTab(target.path), (context = null))}>
         <Icon name="close" />
         {closed ? t('shell.showInTabBar') : t('shell.removeFromTabBar')}
@@ -787,7 +810,9 @@
 
   .menu.context {
     position: fixed;
-    width: 220px;
+    width: max-content;
+    min-width: 220px;
+    white-space: nowrap;
   }
 
   .menu.context.wide {
@@ -800,7 +825,8 @@
     gap: 8px;
   }
 
-  .section.head .grow {
+  .section.head .grow,
+  .menu.context button .grow {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
