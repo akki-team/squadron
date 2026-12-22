@@ -5,6 +5,7 @@ import { label, pressed, binding, combo, held, type Action } from './shortcuts'
 import type { DictationConfig } from './dictation'
 import type { Follow } from './plugins'
 import type { Options } from './stream'
+import type { OwnTheme } from './themes'
 
 export const COMPACT_WINDOWS = [0, 600_000, 400_000, 200_000]
 
@@ -91,6 +92,7 @@ export type Config = {
   chips_scope: 'all' | 'selected'
   ago_style: 'days' | 'weeks' | 'date'
   theme: string
+  themes: OwnTheme[]
   pages_mode: PagesMode
   pages_logos: boolean
   pages_badges: boolean
@@ -164,6 +166,7 @@ export const settings = $state<Config>({
   chips_scope: 'all',
   ago_style: 'days',
   theme: '',
+  themes: [],
   pages_mode: 'button',
   pages_logos: true,
   pages_badges: true,

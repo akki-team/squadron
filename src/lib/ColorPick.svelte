@@ -1,9 +1,9 @@
-<script lang="ts">
+<script lang="ts" module>
   import { t, type Key } from './i18n/index.svelte'
 
   type Choice = { value: string; name: Key; fill?: string; ring?: string; edge?: boolean }
 
-  const COLORS: Choice[] = (
+  export const COLORS: Choice[] = (
     [
       ['#F472B6', 'settings.colorPink'],
       ['#A78BFA', 'settings.colorPurple'],
@@ -16,7 +16,9 @@
       ['#A8A29E', 'settings.colorGrey'],
     ] as const
   ).map(([value, name]) => ({ value, name }))
+</script>
 
+<script lang="ts">
   let { value, label, onpick, choices = COLORS, customLabel = 'settings.customColor' }: { value: string; label: string; onpick: (color: string) => void; choices?: Choice[]; customLabel?: Key } = $props()
 
   const custom = $derived(!!value && !choices.some((c) => c.value.toLowerCase() === value.toLowerCase()))

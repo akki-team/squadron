@@ -24,6 +24,7 @@ import { workdir, type Agent } from './stream'
 import { waitingKind } from './activity'
 import { type as typeInTerminal } from './terminals.svelte'
 import { patchSettings, settings } from './settings.svelte'
+import { ownTheme } from './themes'
 import { revealFile } from './editor.svelte'
 
 export const extensions = $state({ list: [] as Extension[], sources: [] as string[], origins: {} as Record<string, string>, hashes: {} as Record<string, string>, accounts: {} as Record<string, Account[]>, options: {} as Record<string, Record<string, OptionValue>>, errors: {} as Record<string, string>, unloaded: [] as string[], shown: {} as Record<string, Shown> })
@@ -627,7 +628,7 @@ async function answerProjects(reply: string, call: string, extension: string, it
 
 const seen = new Map<string, string>()
 
-export const currentTheme = () => themeOf(extensions.list, settings.theme)
+export const currentTheme = () => ownTheme(settings.themes, settings.theme)?.vars ?? themeOf(extensions.list, settings.theme)
 
 const reduced = new MediaQuery('(prefers-reduced-motion: reduce)')
 

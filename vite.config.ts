@@ -8,6 +8,7 @@ export default defineConfig({
   resolve: { alias: [{ find: /^@tauri-apps\/api\/core$/, replacement: fileURLToPath(new URL('./src/lib/ipc.ts', import.meta.url)) }] },
   clearScreen: false,
   test: {
+    css: { include: [/app\.css/] },
     exclude: [...configDefaults.exclude, '.claude/**'],
     projects: [
       { extends: true, test: { name: 'node', exclude: [...configDefaults.exclude, '.claude/**', '**/*.svelte.test.ts'] } },

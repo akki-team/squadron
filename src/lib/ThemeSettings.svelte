@@ -1,71 +1,99 @@
 <script lang="ts">
+  import { ask } from './asking.svelte'
   import { errorText, locale, t } from './i18n/index.svelte'
   import { text, themesOf } from './extensions'
   import { extensions } from './extensions.svelte'
   import { patchSettings, settings } from './settings.svelte'
   import ExtensionLogo from './ExtensionLogo.svelte'
+  import Icon from './Icon.svelte'
+  import ThemeEditor from './ThemeEditor.svelte'
   import { SIZES, setZoom, zoom } from './zoom.svelte'
-  import { CORAL } from './themes'
+  import { deleteTheme, editor } from './themeDraft.svelte'
+  import { baseVars, CORAL, CUIVRE, detached, mainOf, OWN_THEME, ownTheme, type OwnTheme, type Vars } from './themes'
   import { label, MOD } from './shortcuts'
 
   const PREVIEW = ['bg-main', 'bg-sidebar', 'surface-1', 'text', 'accent']
-  const root = [...document.styleSheets]
-    .flatMap((sheet) => {
-      try {
-        return [...sheet.cssRules]
-      } catch {
-        return []
-      }
-    })
-    .find((rule): rule is CSSStyleRule => rule instanceof CSSStyleRule && rule.selectorText === ':root' && !!rule.style.getPropertyValue('--accent'))
-  const cuivre: Record<string, string> = Object.fromEntries(PREVIEW.map((name) => [name, root?.style.getPropertyValue(`--${name}`).trim() ?? '']))
 
   const themes = $derived(themesOf(extensions.list))
-  const chosen = $derived(settings.theme === 'coral' || themes.some((m) => m.id === settings.theme) ? settings.theme : '')
-  const cards = $derived([
-    { id: '', name: 'Cuivre', vars: cuivre, extension: null },
-    { id: 'coral', name: t('settings.themeCoral'), vars: { ...cuivre, ...CORAL }, extension: null },
-    ...themes.map((m) => ({ id: m.id, name: text(m.manifest.name, locale()), vars: { ...cuivre, ...m.manifest.contributes?.theme }, extension: m })),
+  const chosen = $derived(settings.theme === 'coral' || ownTheme(settings.themes, settings.theme) || themes.some((m) => m.id === settings.theme) ? settings.theme : '')
+  const bases = $derived([
+    { id: '', name: 'Cuivre', vars: CUIVRE, extension: null },
+    { id: 'coral', name: t('settings.themeCoral'), vars: baseVars(CORAL), extension: null },
+    ...themes.map((m) => ({ id: m.id, name: text(m.manifest.name, locale()), vars: baseVars(m.manifest.contributes?.theme), extension: m })),
   ])
-  const preview = (vars: Record<string, string>) => PREVIEW.map((name) => `--${name}: ${vars[name]}`).join('; ')
+  const cards = $derived([
+    ...bases.map((base) => ({ ...base, own: null })),
+    ...settings.themes.map((own) => ({ id: OWN_THEME + own.id, name: own.name, vars: baseVars(own.vars), extension: null, own })),
+  ])
+  const preview = (vars: Vars) => PREVIEW.map((name) => `--${name}: ${vars[name]}`).join('; ')
 
   let error = $state('')
   const percent = $derived(new Intl.NumberFormat(locale(), { style: 'percent' }))
 
-  async function choose(theme: string) {
+  async function act(work: () => Promise<unknown>) {
     error = ''
     try {
-      await patchSettings({ theme })
+      await work()
     } catch (e) {
       error = errorText(e)
     }
   }
+
+  function create() {
+    editor.draft = { id: crypto.randomUUID(), name: t('theme.newName'), base: '', keys: mainOf(CUIVRE), over: {} }
+  }
+
+  function edit(own: OwnTheme) {
+    const theme = $state.snapshot(own)
+    const { vars: _, ...draft } = bases.some((base) => base.id === theme.base) ? theme : detached(theme)
+    editor.draft = draft
+  }
+
+  async function remove(own: OwnTheme) {
+    const sure = await ask(t('theme.deleteAsk', { name: own.name }), { title: t('theme.deleteTitle'), kind: 'warning', okLabel: t('common.delete'), danger: true })
+    if (sure) await act(() => deleteTheme(own.id))
+  }
 </script>
 
-<p class="help">{t('settings.themeHint')}</p>
+{#if editor.draft}
+<ThemeEditor bind:draft={editor.draft} {bases} />
+{:else}
+<p class="help">{t('theme.hint')}</p>
 <div class="cards">
   {#each cards as card (card.id)}
-    <button class="card" aria-pressed={card.id === chosen} onclick={() => choose(card.id)}>
-      <span class="mini" style={preview(card.vars)} aria-hidden="true">
-        <span class="side"><i></i><i></i><i></i></span>
-        <span class="main">
-          <span class="row"><span class="dot"></span><i class="title"></i></span>
-          <i class="block"></i>
-          <i class="faint"></i>
+    <div class="card" class:chosen={card.id === chosen}>
+      <button class="pick" aria-pressed={card.id === chosen} onclick={() => act(() => patchSettings({ theme: card.id }))}>
+        <span class="mini" style={preview(card.vars)} aria-hidden="true">
+          <span class="side"><i></i><i></i><i></i></span>
+          <span class="main">
+            <span class="row"><span class="dot"></span><i class="title"></i></span>
+            <i class="block"></i>
+            <i class="faint"></i>
+          </span>
         </span>
-      </span>
-      <span class="line"><span class="name">{card.name}</span>{#if card.id === chosen}<span class="in-use">{t('settings.themeInUse')}</span>{/if}</span>
-      <span class="from">
-        {#if card.extension}
-          <ExtensionLogo id={card.extension.id} name={card.name} logo={card.extension.logo} size={16} />{t('settings.themeExtension')}
-        {:else if card.id}
-          {t('settings.themeNative')}
-        {:else}
-          {t('settings.themeDefault')}
-        {/if}
-      </span>
-    </button>
+        <span class="line"><span class="name">{card.name}</span>{#if card.id === chosen}<span class="in-use">{t('settings.themeInUse')}</span>{/if}</span>
+        <span class="from">
+          {#if card.extension}
+            <ExtensionLogo id={card.extension.id} name={card.name} logo={card.extension.logo} size={16} />{t('settings.themeExtension')}
+          {:else if card.own}
+            {t('theme.yours')}
+          {:else if card.id}
+            {t('settings.themeNative')}
+          {:else}
+            {t('settings.themeDefault')}
+          {/if}
+        </span>
+      </button>
+      {#if card.own}
+        {@const own = card.own}
+        <div class="actions">
+          <button onclick={() => edit(own)}><Icon name="rename" size={12} />{t('common.edit')}</button>
+          <button title={t('theme.deleteTheme', { name: own.name })} aria-label={t('theme.deleteTheme', { name: own.name })} onclick={() => remove(own)}><Icon name="trash" size={12} /></button>
+        </div>
+      {/if}
+    </div>
   {/each}
+  <button class="new" onclick={create}><Icon name="plus" />{t('theme.newTheme')}</button>
 </div>
 
 {#if error}<p class="bad" role="alert">{error}</p>{/if}
@@ -81,6 +109,7 @@
     </div>
   </div>
 </div>
+{/if}
 
 <style>
   h3 {
@@ -161,24 +190,74 @@
   }
 
   .card {
+    position: relative;
     display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 10px;
     border-radius: 6px;
     background: var(--surface-1);
     box-shadow: inset 0 0 0 1px var(--border-strong);
-    text-align: left;
-    color: var(--text);
   }
 
   .card:hover {
     background: var(--surface-2);
   }
 
-  .card[aria-pressed='true'] {
+  .card.chosen {
     background: var(--surface-3);
     box-shadow: inset 0 0 0 2px var(--text);
+  }
+
+  .pick {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+    border-radius: 6px;
+    text-align: left;
+    color: var(--text);
+  }
+
+  .actions {
+    position: absolute;
+    right: 8px;
+    bottom: 6px;
+    display: flex;
+    gap: 4px;
+  }
+
+  .actions button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 26px;
+    padding: 0 8px;
+    border-radius: 4px;
+    background: var(--surface-4);
+    color: var(--text-2);
+    font-size: 12.5px;
+  }
+
+  .actions button:hover {
+    background: var(--surface-5);
+    color: var(--text-strong);
+  }
+
+  .new {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 146px;
+    border: 1px dashed var(--border-dashed);
+    border-radius: 6px;
+    color: var(--text-2);
+    font-weight: 500;
+  }
+
+  .new:hover {
+    background: var(--surface-2);
+    color: var(--text-strong);
   }
 
   .mini {

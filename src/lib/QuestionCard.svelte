@@ -1,17 +1,18 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
   import { viewShown } from './shownView'
   import { answer } from './agents.svelte'
   import { t } from './i18n/index.svelte'
   import type { Agent, Ask } from './stream'
 
-  let { agent, ask }: { agent: Agent; ask: Ask } = $props()
+  let { agent, ask, chosen = {} }: { agent: Agent; ask: Ask; chosen?: Record<string, string[]> } = $props()
 
   type Option = { label: string; description?: string }
   type Question = { question: string; header?: string; multiSelect?: boolean; options: Option[] }
 
   const questions = $derived((ask.input.questions ?? []) as Question[])
   const simple = $derived(questions.length === 1 && !questions[0].multiSelect)
-  let picked = $state<Record<string, string[]>>({})
+  let picked = $state(untrack(() => ({ ...chosen })))
   let own = $state<Record<string, string>>({})
   const reply = (q: Question) => [(picked[q.question] ?? []).join(', '), own[q.question]?.trim()].filter(Boolean).join(' — ')
   const done = $derived(questions.filter((q) => reply(q)).length)
