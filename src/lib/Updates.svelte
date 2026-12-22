@@ -13,7 +13,7 @@
   import { newer, ownerOf, releasesOf, updatesOf, type CatalogEntry, type Extension } from './extensions'
   import { catalog, extensions, install, newAccess } from './extensions.svelte'
   import { fromOf, nameOf } from './extension-pages.svelte'
-  import { install as installSquadron, releasesIn, update, type Release } from './update.svelte'
+  import { claude, claudeNewer, install as installSquadron, releasesIn, update, updateClaude, type Release } from './update.svelte'
   import { dictation, updateModel } from './dictation.svelte'
 
   let { onclose }: { onclose: () => void } = $props()
@@ -54,18 +54,35 @@
       .then((text) => (since = releasesIn(text).filter((r) => newer(r.name, found.currentVersion) && !newer(r.name, found.version))))
       .catch(() => {})
   })
+  const claudeShown = $derived(claudeNewer() || claude.status === 'done')
+  const claudeLeft = $derived(claudeNewer() && claude.status !== 'busy')
+  let claudeNotes = $state<Release[]>([])
+
+  $effect(() => {
+    const { current, latest } = claude
+    if (!claudeNewer()) return
+    invoke<string>('claude_changelog')
+      .then((text) => (claudeNotes = releasesIn(text).filter((r) => newer(r.name, current) && !newer(r.name, latest))))
+      .catch(() => {})
+  })
   const installed = $derived(extensions.list.filter((e) => e.manifest && !e.linked))
   const model = $derived(dictation.newer)
   const modelShown = $derived(!!model || dictation.updating === 'done')
   const modelLeft = $derived(!!dictation.newer && dictation.updating !== 'busy')
   const checkingModel = $derived(!!dictation.download && dictation.download.total > 0 && dictation.download.done >= dictation.download.total)
   const day = (at: string) => date(new Date(at), { month: 'short', day: 'numeric' })
-  const done = $derived(!rows.length && !squadron && !modelShown && !catalog.error)
+  const done = $derived(!rows.length && !squadron && !claudeShown && !modelShown && !catalog.error)
   const known = $derived(!import.meta.env.DEV && !!version)
-  const summary = $derived(known ? t('extensions.allUpToDate', { version, count: installed.length }) : t('extensions.noUpdates', { count: installed.length }))
+  const summary = $derived(
+    known && claude.current
+      ? t('extensions.allUpToDateClaude', { version, claude: claude.current, count: installed.length })
+      : known
+        ? t('extensions.allUpToDate', { version, count: installed.length })
+        : t('extensions.noUpdates', { count: installed.length }),
+  )
   const shown = $derived(installed.slice(0, 7))
   const hidden = $derived(installed.slice(7))
-  const busy = $derived(update.progress !== null || dictation.updating === 'busy' || Object.values(steps).some((s) => s.status === 'busy'))
+  const busy = $derived(update.progress !== null || dictation.updating === 'busy' || claude.status === 'busy' || Object.values(steps).some((s) => s.status === 'busy'))
   const left = $derived(rows.filter((r) => steps[r.e.id]?.status !== 'done'))
   const asking = $derived(left.filter((r) => r.asking.length))
 
@@ -81,6 +98,7 @@
 
   async function all() {
     for (const row of left) await one(row)
+    if (claudeLeft) await updateClaude()
     if (modelLeft) await updateModel()
     if (squadron) await installSquadron()
   }
@@ -100,6 +118,10 @@
   {before}<span class="mono">{version}</span>{after}
 {/snippet}
 
+{#snippet withVersions(text: string, versions: string[])}
+  {#each text.split(new RegExp(`(${versions.map((v) => v.replaceAll('.', '\\.')).join('|')})`)) as part, i (i)}{#if i % 2}<span class="mono">{part}</span>{:else}{part}{/if}{/each}
+{/snippet}
+
 {#snippet tick()}<span class="tick"><Icon name="check" size={9} /></span>{/snippet}
 
 <Dialog title={t('extensions.updatesTitle')} width={600} {onclose}>
@@ -108,7 +130,9 @@
       <span class="radar" aria-hidden="true"><SquadronLogo size={26} busy /></span>
       <h2>{t('extensions.checkingTitle')}</h2>
       <p class="summary">
-        {#if version}
+        {#if version && claude.current}
+          {@render withVersions(t('extensions.checkingSummaryClaude', { version, claude: claude.current, count: installed.length }), [version, claude.current])}
+        {:else if version}
           {@const text = t('extensions.checkingSummary', { version, count: installed.length })}
           {@render withVersion(text, version)}
         {/if}
@@ -136,6 +160,28 @@
             <span class="state">{t('extensions.extensionsUpToDate')}</span><span class="ok"><Icon name="check" /></span>
           {/if}
         </div>
+        <div class="step">
+          <span class="name">Claude Code</span>
+          {#if update.pending.claude}
+            <span class="state">{t('extensions.checkingClaude')}</span><span class="spin" aria-hidden="true"></span>
+          {:else if claudeNewer()}
+            <span class="state found">{t('extensions.squadronAvailable', { version: claude.latest })}</span><span class="ok"><Icon name="check" /></span>
+          {:else}
+            <span class="state">{t('extensions.stepUpToDate')}</span><span class="ok"><Icon name="check" /></span>
+          {/if}
+        </div>
+        {#if dictation.model?.ready}
+          <div class="step">
+            <span class="name">{t('dictation.speechModel')}</span>
+            {#if update.pending.speech}
+              <span class="state">{t('extensions.checkingSpeech')}</span><span class="spin" aria-hidden="true"></span>
+            {:else if model}
+              <span class="state found">{t('extensions.speechAvailable')}</span><span class="ok"><Icon name="check" /></span>
+            {:else}
+              <span class="state">{t('extensions.stepUpToDate')}</span><span class="ok"><Icon name="check" /></span>
+            {/if}
+          </div>
+        {/if}
       </div>
     </div>
   {:else if done}
@@ -144,30 +190,32 @@
       <h2>{t('extensions.upToDate')}</h2>
       <p class="summary">
         {#if known}
-          {@const [before, after] = summary.split(version)}
-          {before}<span class="mono">{version}</span>{after}
+          {@render withVersions(summary, claude.current ? [version, claude.current] : [version])}
         {:else}
           {summary}
         {/if}
       </p>
-      {#if known || shown.length}
+      {#if known || claude.current || shown.length}
         <div class="crew">
           {#if known}
             <span style:--i={0} title="Squadron {version}"><span class="brand" aria-hidden="true"><SquadronLogo size={18} /></span>{@render tick()}</span>
           {/if}
+          {#if claude.current}
+            <span style:--i={1} title="Claude Code {claude.current}"><span class="brand" aria-hidden="true"><Icon name="terminal" size={15} /></span>{@render tick()}</span>
+          {/if}
           {#each shown as e, i (e.id)}
-            <span style:--i={i + 1} title="{nameOf(e)} {e.manifest?.version}"><ExtensionLogo id={e.id} name={nameOf(e)} logo={e.logo} size={30} />{@render tick()}</span>
+            <span style:--i={i + 2} title="{nameOf(e)} {e.manifest?.version}"><ExtensionLogo id={e.id} name={nameOf(e)} logo={e.logo} size={30} />{@render tick()}</span>
           {/each}
           {#if hidden.length}
-            <span class="more" style:--i={shown.length + 1} title={list(hidden.map(nameOf))}>+{hidden.length}</span>
+            <span class="more" style:--i={shown.length + 2} title={list(hidden.map(nameOf))}>+{hidden.length}</span>
           {/if}
         </div>
       {/if}
     </div>
   {:else}
     <p class="intro">
-      {#if rows.length || squadron || modelShown}
-        {t('extensions.updatesIntro', { count: rows.length + (squadron ? 1 : 0) + (modelShown ? 1 : 0) })}
+      {#if rows.length || squadron || claudeShown || modelShown}
+        {t('extensions.updatesIntro', { count: rows.length + (squadron ? 1 : 0) + (claudeShown ? 1 : 0) + (modelShown ? 1 : 0) })}
       {:else}
         {t('extensions.catalogError', { error: catalog.error })}
       {/if}
@@ -175,7 +223,7 @@
     {#if catalog.error && (rows.length || squadron)}<p class="intro bad">{t('extensions.catalogError', { error: catalog.error })}</p>{/if}
     <div class="list">
       {#if squadron}
-        {#if rows.length}<span class="group">Squadron</span>{/if}
+        {#if rows.length || claudeShown}<span class="group">Squadron</span>{/if}
         <div class="row">
           <span class="brand" aria-hidden="true"><SquadronLogo size={20} /></span>
           <span class="what">
@@ -216,8 +264,49 @@
             {/each}
           </div>
         {/if}
-        {#if rows.length}<span class="group">{t('settings.tabExtensions')}</span>{/if}
       {/if}
+      {#if claudeShown}
+        {#if squadron || rows.length || modelShown}<span class="group">Claude Code</span>{/if}
+        <div class="row" class:joined={open === '#claude'}>
+          <span class="brand" aria-hidden="true"><Icon name="terminal" size={16} /></span>
+          <span class="what">
+            <span class="l1">
+              <strong>Claude Code</strong>
+              <span class="version">{#if claude.status === 'done'}<b>{claude.current}</b>{:else}{claude.current}{' → '}<b>{claude.latest}</b>{/if}</span>
+            </span>
+            {#if claude.status === 'error'}
+              <small class="bad">{claude.error}</small>
+            {:else if claude.status === 'done'}
+              <small>{@render withVersions(t('extensions.claudeUpdated', { version: claude.current }), [claude.current])}</small>
+            {:else}
+              <small>{@render withVersions(t('extensions.claudeKeeps', { version: claude.current }), [claude.current])}</small>
+            {/if}
+          </span>
+          {#if claudeNotes.length}
+            <button class="log" aria-expanded={open === '#claude'} onclick={() => (open = open === '#claude' ? null : '#claude')}>{t('extensions.whatsNew')}</button>
+          {/if}
+          {#if claude.status === 'busy'}
+            <UpdateAction kind="busy" label={t('extensions.updating')} />
+          {:else if claude.status === 'done'}
+            <UpdateAction kind="done" label={t('extensions.updated')} />
+          {:else if claude.status === 'error'}
+            <UpdateAction kind="retry" label={t('common.retry')} disabled={busy} onclick={updateClaude} />
+          {:else}
+            <UpdateAction kind="go" label={t('extensions.updateNow')} disabled={busy} onclick={updateClaude} />
+          {/if}
+        </div>
+        {#if open === '#claude'}
+          <div class="notes">
+            {#each claudeNotes as release (release.name)}
+              <div class="release">
+                <div class="head"><span class="mono">{release.name}</span></div>
+                <Markdown text={release.text} />
+              </div>
+            {/each}
+          </div>
+        {/if}
+      {/if}
+      {#if rows.length && (squadron || claudeShown)}<span class="group">{t('settings.tabExtensions')}</span>{/if}
       {#each rows as row (row.e.id)}
         {@const step = steps[row.e.id]}
         {@const releases = notes(row)}
@@ -260,7 +349,7 @@
         {/if}
       {/each}
       {#if modelShown}
-        {#if rows.length || squadron}<span class="group">{t('dictation.speechModel')}</span>{/if}
+        {#if rows.length || squadron || claudeShown}<span class="group">{t('dictation.speechModel')}</span>{/if}
         <div class="row">
           <span class="brand speech" aria-hidden="true"><Icon name="mic" /></span>
           <span class="what">
@@ -305,7 +394,7 @@
       <button class="btn btn-ghost manage" onclick={manage}><Icon name="grid" />{t('extensions.manageTitle')}</button>
       <span class="grow"></span>
       <button class="btn btn-secondary" onclick={onclose}>{t('common.close')}</button>
-      {#if left.length || squadron || modelLeft}
+      {#if left.length || squadron || claudeLeft || modelLeft}
         <button class="btn btn-primary" disabled={busy} onclick={all}>{squadron ? t('extensions.updateAllRestart') : t('extensions.updateAll')}</button>
       {/if}
     {/if}

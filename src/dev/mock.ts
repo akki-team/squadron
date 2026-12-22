@@ -950,6 +950,12 @@ mockIPC(
         return '2.1.310 (Claude Code)'
       case 'min_claude_version':
         return '2.1.310'
+      case 'claude_latest':
+        return '2.1.312'
+      case 'claude_changelog':
+        return '# Changelog\n\n## 2.1.312\n\n- Faster startup in large repositories\n\n## 2.1.311\n\n- Fixed /resume losing the last tool result\n'
+      case 'claude_update':
+        return new Promise((resolve) => setTimeout(() => resolve(''), 1500))
       case 'plugin:app|version':
         return '0.36.0'
       case 'remove_rule': {

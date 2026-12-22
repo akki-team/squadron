@@ -204,6 +204,7 @@ export default {
   loginAgentStopped: 'Stopped',
   loginAgentResumed: 'Resumed',
   claudeTooOld: 'too old',
+  claudeUpdating: 'Updating Claude Code…',
   claudeTooOldTitle: 'This Squadron needs Claude Code {min} or later. An older version can send back what Squadron cannot read and break a conversation.',
   updateAvailable: 'Squadron {version} is available',
   checkingUpdates: 'Checking for updates…',

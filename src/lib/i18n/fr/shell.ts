@@ -206,6 +206,7 @@ export default {
   loginAgentStopped: 'Arrêté',
   loginAgentResumed: 'Relancé',
   claudeTooOld: 'trop ancien',
+  claudeUpdating: 'Mise à jour de Claude Code…',
   claudeTooOldTitle: 'Cette version de Squadron demande Claude Code {min} ou plus récent. Une version plus ancienne peut renvoyer ce que Squadron ne sait pas lire et casser une conversation.',
   updateAvailable: 'Squadron {version} est disponible',
   checkingUpdates: 'Recherche des mises à jour…',

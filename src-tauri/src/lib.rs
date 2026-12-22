@@ -1327,6 +1327,58 @@ fn claude_version(path: String) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
 }
 
+fn claude_home() -> Option<PathBuf> {
+    std::env::var_os("CLAUDE_CONFIG_DIR")
+        .map(PathBuf::from)
+        .or_else(|| std::env::home_dir().map(|h| h.join(".claude")))
+}
+
+#[tauri::command]
+async fn claude_latest() -> Result<String, String> {
+    let channel = claude_home()
+        .and_then(|dir| std::fs::read(dir.join("settings.json")).ok())
+        .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+        .and_then(|v| v["autoUpdatesChannel"].as_str().map(str::to_owned))
+        .unwrap_or_else(|| "latest".into());
+    let body = extensions::download(
+        "https://registry.npmjs.org/-/package/@anthropic-ai/claude-code/dist-tags",
+        1 << 16,
+    )
+    .await?;
+    let tags: Value = serde_json::from_slice(&body).map_err(|e| e.to_string())?;
+    tags[channel.as_str()]
+        .as_str()
+        .or(tags["latest"].as_str())
+        .map(str::to_owned)
+        .ok_or_else(|| "No Claude Code release found.".into())
+}
+
+#[tauri::command]
+async fn claude_changelog() -> Result<String, String> {
+    let body = extensions::download(
+        "https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md",
+        4 << 20,
+    )
+    .await?;
+    Ok(String::from_utf8_lossy(&body).into_owned())
+}
+
+#[tauri::command(async)]
+fn claude_update(path: String) -> Result<String, String> {
+    let output = process::command(path.trim())
+        .arg("update")
+        .stdin(std::process::Stdio::null())
+        .output()
+        .map_err(|e| e.to_string())?;
+    let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).trim().to_string();
+    let out = text(&output.stdout);
+    if output.status.success() {
+        return Ok(out);
+    }
+    let err = text(&output.stderr);
+    Err(if err.is_empty() { out } else { err })
+}
+
 #[tauri::command]
 fn min_claude_version() -> &'static str {
     claude::MIN_VERSION
@@ -2029,9 +2081,7 @@ fn subagent_log(session: String, task: String) -> Result<Option<String>, String>
     if !safe(&session) || !safe(&task) {
         return Err("Invalid session or subagent id.".into());
     }
-    let root = std::env::var_os("CLAUDE_CONFIG_DIR")
-        .map(PathBuf::from)
-        .or_else(|| std::env::home_dir().map(|h| h.join(".claude")))
+    let root = claude_home()
         .ok_or("No Claude Code folder.")?
         .join("projects");
     let file = format!("agent-{task}.jsonl");
@@ -3855,6 +3905,9 @@ pub fn run() {
             updates::relaunch_after_update,
             title_bar_double_click,
             squadron_changelog,
+            claude_latest,
+            claude_changelog,
+            claude_update,
             stop_turn,
             open_link,
             splash_open,

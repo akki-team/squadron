@@ -1,7 +1,7 @@
 <script lang="ts">
   import { getVersion } from '@tauri-apps/api/app'
   import { invoke } from '@tauri-apps/api/core'
-  import { onMount } from 'svelte'
+  import { onMount, untrack } from 'svelte'
   import { accountOf, severalAccounts } from './accounts.svelte'
   import AccountsPanel from './AccountsPanel.svelte'
   import { clock, find, shownAgent } from './agents.svelte'
@@ -9,7 +9,7 @@
   import { limitsOf, type Limit } from './limits.svelte'
   import Meter from './Meter.svelte'
   import { time } from './format'
-  import { update } from './update.svelte'
+  import { checkClaude, checkNow, claude, claudeNewer, update } from './update.svelte'
   import { date, number, t, type Key } from './i18n/index.svelte'
   import Icon from './Icon.svelte'
   import Updates from './Updates.svelte'
@@ -26,7 +26,6 @@
 
   let load = $state<Load | null>(null)
   let version = $state('')
-  let claude = $state('')
   let min = $state('')
   let panel = $state<{ kind: 'cpu' | 'memory'; left: number; bottom: number } | null>(null)
   let pinned = $state(false)
@@ -72,11 +71,8 @@
   })
 
   $effect(() => {
-    const path = settings.claude
-    const check = () =>
-      invoke<string>('claude_version', { path })
-        .then((v) => (claude = v.split(' ')[0]))
-        .catch(() => (claude = ''))
+    void settings.claude
+    const check = () => untrack(checkClaude)
     check()
     const timer = setInterval(check, 600_000)
     return () => clearInterval(timer)
@@ -143,8 +139,13 @@
     </button>
   {/if}
   {#if version}<span class="item">Squadron <span class="mono">{version}</span></span>{/if}
-  {#if claude && min && claude.localeCompare(min, undefined, { numeric: true }) < 0}
-    <span class="item" title={t('shell.claudeTooOldTitle', { min })}>Claude Code <span class="mono">{claude}</span><span class="too-old">{t('shell.claudeTooOld')}</span></span>
+  {#if claude.current && min && claude.current.localeCompare(min, undefined, { numeric: true }) < 0}
+    <span class="item" title={t('shell.claudeTooOldTitle', { min })}>Claude Code <span class="mono">{claude.current}</span><span class="too-old">{t('shell.claudeTooOld')}</span></span>
+  {/if}
+  {#if claudeNewer() || claude.status === 'busy'}
+    <button class="claude-update" onclick={checkNow}>
+      {#if claude.status === 'busy'}<span class="spin" aria-hidden="true"></span>{t('shell.claudeUpdating')}{:else}<Icon name="terminal" size={12} />Claude Code {claude.latest}{/if}
+    </button>
   {/if}
   {#if load}
     <button
@@ -323,6 +324,24 @@
     stroke-width: 2;
     stroke-linecap: round;
     stroke-linejoin: round;
+  }
+
+  .claude-update {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 20px;
+    padding: 0 8px;
+    border-radius: 3px;
+    background: var(--wait-bg);
+    box-shadow: inset 0 0 0 1px var(--wait-border);
+    color: var(--wait-btn-text);
+    font: inherit;
+    font-weight: 600;
+  }
+
+  .claude-update:hover {
+    background: var(--wait-btn);
   }
 
   .updates {

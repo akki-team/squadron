@@ -355,7 +355,7 @@ export default {
   itemPluginsHint: 'Claude Code plugins and their skills',
   itemSettingsHint: 'Projects, agents, tools and interface',
   itemUpdates: 'Check for updates',
-  itemUpdatesHint: 'Looks for a new version of Squadron',
+  itemUpdatesHint: 'Looks for new versions of Squadron, its extensions and Claude Code',
   itemAbout: 'About Squadron',
   slotArtifact: 'Share menu',
   slotArtifactHint: 'The Share menu of the Artifacts panel',
