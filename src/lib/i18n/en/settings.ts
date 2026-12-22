@@ -181,7 +181,6 @@ export default {
   language: 'Language',
   languageSystem: 'System ({language})',
   tabTheme: 'Theme',
-  themeHint: 'Squadron comes with Cuivre and Coral, and extensions you install can add more. The one you pick applies to the whole app; the others stay installed.',
   themeCoral: 'Coral',
   themeNative: 'Squadron',
   themeDefault: 'Default · Squadron',

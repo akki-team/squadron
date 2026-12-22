@@ -183,7 +183,6 @@ export default {
   language: 'Langue',
   languageSystem: 'Système ({language})',
   tabTheme: 'Thème',
-  themeHint: 'Squadron est livré avec Cuivre et Corail, et les extensions que vous installez peuvent en ajouter d’autres. Celui que vous choisissez s’applique à toute l’app ; les autres restent installés.',
   themeCoral: 'Corail',
   themeNative: 'Squadron',
   themeDefault: 'Par défaut · Squadron',

@@ -518,6 +518,17 @@ struct PluginFollow {
     paths: Vec<String>,
 }
 
+#[derive(Clone, Default, Serialize, serde::Deserialize)]
+#[serde(default)]
+struct OwnTheme {
+    id: String,
+    name: String,
+    base: String,
+    keys: std::collections::BTreeMap<String, String>,
+    over: std::collections::BTreeMap<String, String>,
+    vars: std::collections::BTreeMap<String, String>,
+}
+
 #[derive(Clone, Serialize, serde::Deserialize)]
 #[serde(default)]
 struct Config {
@@ -579,6 +590,7 @@ struct Config {
     chips_scope: String,
     ago_style: String,
     theme: String,
+    themes: Vec<OwnTheme>,
     pages_mode: String,
     pages_logos: bool,
     pages_badges: bool,
@@ -661,6 +673,7 @@ impl Default for Config {
             chips_scope: "all".into(),
             ago_style: "days".into(),
             theme: String::new(),
+            themes: Vec::new(),
             pages_mode: "button".into(),
             pages_logos: true,
             pages_badges: true,

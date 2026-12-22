@@ -32,6 +32,7 @@
   const others = $derived(agent.subagents.filter((s) => s.status === 'running' && s !== sub).length)
   const mcp = $derived(ask.tool_name.startsWith('mcp__'))
   const project = $derived(projects.list.find((p) => p.path === agent.project))
+  const place = $derived(project?.name ?? agent.project.split('/').at(-1) ?? '')
   const title = $derived(
     bash ? t('agent.runCommand') : edit ? t('agent.editFile') : t('agent.useTool'),
   )
@@ -45,8 +46,8 @@
     const rule = ruleFor(ask.tool_name, ask.input)
     if (bash) return { code: ruleLabel(rule), exact: ruleLabel(rule) === command.trim() }
     if (rule.startsWith('WebFetch(domain:'))
-      return t('agent.alwaysFetch', { project: project?.name ?? '', domain: rule.slice(16, -1) })
-    return t('agent.alwaysTool', { project: project?.name ?? '', tool: toolLabel(ask.tool_name) })
+      return t('agent.alwaysFetch', { project: place, domain: rule.slice(16, -1) })
+    return t('agent.alwaysTool', { project: place, tool: toolLabel(ask.tool_name) })
   })
 
   let patch = $state<ReturnType<typeof structuredPatch> | null>(null)
@@ -156,10 +157,10 @@
   <div class="note">
     <strong>{t('common.always')}</strong>
     <span
-      >{#if typeof always === 'string'}{always}{:else if always.exact}{t(others ? 'agent.alwaysBashExactOthers' : 'agent.alwaysBashExact', { count: others, project: project?.name ?? '' })}{:else}<Trans
+      >{#if typeof always === 'string'}{always}{:else if always.exact}{t(others ? 'agent.alwaysBashExactOthers' : 'agent.alwaysBashExact', { count: others, project: place })}{:else}<Trans
           k={others ? 'agent.alwaysBashOthers' : 'agent.alwaysBash'}
           count={others}
-          project={project?.name ?? ''}
+          project={place}
           >{#snippet rule()}<code><Marked text={always.code} /></code>{/snippet}</Trans
         >{/if}</span
     >

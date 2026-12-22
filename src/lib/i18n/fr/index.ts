@@ -22,5 +22,6 @@ import tour from './tour'
 import loading from './loading'
 import trouble from './trouble'
 import trust from './trust'
+import theme from './theme'
 
-export default { common, format, settings, board, browser, review, runs, agent, conversation, persona, shell, spotlight, claudeKeys, extensions, plugins, usage, mcp, notify, tour, dictation, loading, trouble, trust } satisfies Catalog
+export default { common, format, settings, board, browser, review, runs, agent, conversation, persona, shell, spotlight, claudeKeys, extensions, plugins, usage, mcp, notify, tour, dictation, loading, trouble, trust, theme } satisfies Catalog
