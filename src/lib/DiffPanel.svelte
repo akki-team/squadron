@@ -22,9 +22,9 @@
   import OpenWith from './OpenWith.svelte'
   import Markdown from './Markdown.svelte'
   import { ask } from './asking.svelte'
-  import { show } from './agents.svelte'
+  import { reopen, show } from './agents.svelte'
   import { hint, is, settings } from './settings.svelte'
-  import { askMerge, behind, closeRound, hostName, inRound, judgementOf, markReviewed, merge, openRound, post, reviewChanges, reviews, setViewed, viewedFiles, type Pull, type Remark } from './pulls.svelte'
+  import { askMerge, behind, closeRound, hostName, inRound, judgementOf, markReviewed, merge, openRound, pastReview, post, reviewChanges, reviews, setViewed, viewedFiles, type Pull, type Remark } from './pulls.svelte'
   import SidePanel from './SidePanel.svelte'
   import PullThreads, { stateOf, type ThreadState } from './PullThreads.svelte'
   import { calls, relative, workdir, type Agent, type Comment } from './stream'
@@ -50,6 +50,7 @@
     onposted,
     reviewer = null,
     handTo = null,
+    past = null,
     onagent,
     since = null,
     own = false,
@@ -71,7 +72,8 @@
     onposted?: () => void
     reviewer?: Agent | null
     handTo?: Agent | 'new' | null
-    onagent?: () => Promise<unknown>
+    past?: ReturnType<typeof pastReview>
+    onagent?: (since?: string) => Promise<unknown>
     since?: string | null
     own?: boolean
     banner?: Snippet
@@ -645,10 +647,10 @@
 
   let starting = $state(false)
 
-  async function askAgent() {
+  async function askAgent(since = '') {
     starting = true
     postError = null
-    await onagent?.().catch((e) => (postError = { text: String(e), done: 0 }))
+    await onagent?.(since).catch((e) => (postError = { text: String(e), done: 0 }))
     starting = false
   }
 
@@ -855,14 +857,24 @@
             { name: reviewer.name },
           )}
         </button>
-      {:else if onagent}
+      {:else if past}
+        <button class="agent-link" title={t('review.reopenReviewerTitle')} onclick={() => reopen(past.id).catch((e) => (postError = { text: String(e), done: 0 }))}>{t('review.agentReviewed')}</button>
+      {/if}
+      {#if !reviewer && onagent && past?.moved}
+        <button
+          class="btn btn-secondary rereview"
+          disabled={starting || !settings.pilot}
+          title={settings.pilot ? t('review.reviewChangesAnewTitle') : t('review.askAgentNeedsPilot')}
+          onclick={() => askAgent(past.head)}><Icon name="persona" size={14} />{starting ? t('review.starting') : t('review.reReviewWithAgent')}</button
+        >
+      {:else if !reviewer && onagent}
         <button
           class="btn btn-secondary"
           disabled={starting || !settings.pilot}
           title={settings.pilot
             ? t('review.askAgentTitle')
             : t('review.askAgentNeedsPilot')}
-          onclick={askAgent}>{starting ? t('review.starting') : t('review.askAgent')}</button
+          onclick={() => askAgent()}>{starting ? t('review.starting') : t('review.askAgent')}</button
         >
       {/if}
       {#if rereadable}

@@ -225,11 +225,14 @@ export const PULL_ACTS: Record<PullAct, { icon: string; words: string[] }> = {
   merge: { icon: 'pull', words: ['merge'] },
 }
 
-export type Allowed = { reviewer: boolean; approve: boolean; changes: boolean; merge: boolean }
+export type Allowed = { reviewer: boolean; agent: boolean; approve: boolean; changes: boolean; merge: boolean }
 
 export function pullActs(query: string, allowed: Allowed, title: (act: PullAct) => string): PullAct[] {
   const tokens = words(query)
-  const acts: PullAct[] = ['review', allowed.reviewer ? 'reviewer' : 'agent', 'host']
+  const acts: PullAct[] = ['review']
+  if (allowed.reviewer) acts.push('reviewer')
+  if (allowed.agent) acts.push('agent')
+  acts.push('host')
   if (allowed.approve) acts.push('approve')
   if (allowed.changes) acts.push('changes')
   if (allowed.merge) acts.push('merge')

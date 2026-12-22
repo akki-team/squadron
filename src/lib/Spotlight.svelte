@@ -5,7 +5,7 @@
   import { message } from './asking.svelte'
   import { invoke } from '@tauri-apps/api/core'
   import { tick } from 'svelte'
-  import { agents, find, ofProject, onDisk, selected, show, unarchive } from './agents.svelte'
+  import { agents, find, ofProject, onDisk, reopen, selected, show, unarchive } from './agents.svelte'
   import { ago } from './format'
   import { errorText, locale, t } from './i18n/index.svelte'
   import { extensions, runItem, spotlightItems } from './extensions.svelte'
@@ -14,7 +14,7 @@
   import Icon from './Icon.svelte'
   import ItemIcon from './ItemIcon.svelte'
   import { projects, scratch, type Project } from './projects.svelte'
-  import { approve, askMerge, hostName, lists, lookUpLists, merge, moved, needsYou, openReview, requestChanges, reviewerOf, reviewWithAgent, standing, waitsFor, type Pull } from './pulls.svelte'
+  import { approve, askMerge, behind, hostName, lists, lookUpLists, merge, moved, needsYou, openReview, pastReview, requestChanges, reviewChanges, reviewerOf, reviewWithAgent, standing, waitsFor, type Pull } from './pulls.svelte'
   import { hint, settings } from './settings.svelte'
   import { offers } from './forges.svelte'
   import {
@@ -206,10 +206,15 @@
 
   const own = (project: Project, pull: Pull) => !!lists[project.path]?.mine.some((p) => p.number === pull.number)
 
+  function rereadable(project: Project, pull: Pull) {
+    const agent = reviewerOf(project.path, pull)
+    return agent ? agent.status !== 'working' && behind(agent, pull) : !!pastReview(project.path, pull)?.moved
+  }
+
   function actTitle(act: PullAct, project: Project, pull: Pull) {
     if (act === 'review') return t('review.review')
-    if (act === 'reviewer') return t('review.openConversationOf', { name: reviewerOf(project.path, pull)?.name ?? '' })
-    if (act === 'agent') return t('review.askAgent')
+    if (act === 'reviewer') return t('review.openConversationOf', { name: reviewerOf(project.path, pull)?.name ?? t('review.agentName', { number: String(pull.number) }) })
+    if (act === 'agent') return rereadable(project, pull) ? t('review.reReviewWithAgent') : t('review.askAgent')
     if (act === 'host') return t('review.openOn', { host: hostName(pull) })
     if (act === 'approve') return t('review.verdictApprove')
     if (act === 'changes') return t('review.verdictRequestChanges')
@@ -219,10 +224,12 @@
   function actsOf(project: Project, pull: Pull) {
     const mine = own(project, pull)
     const again = moved(project.path, pull)
+    const reviewer = reviewerOf(project.path, pull)
     return pullActs(
       query,
       {
-        reviewer: !!reviewerOf(project.path, pull),
+        reviewer: !!reviewer || !!pastReview(project.path, pull),
+        agent: !reviewer || rereadable(project, pull),
         approve: !mine && offers(pull.host, 'approve') && (pull.reviewed !== 'approved' || again),
         changes: !mine && offers(pull.host, 'request_changes') && (pull.reviewed !== 'changes_requested' || again),
         merge: pull.mergeable,
@@ -334,14 +341,19 @@
       if (act === 'host') return await invoke('open_link', { url: pull.url })
       if (act === 'reviewer') {
         const agent = reviewerOf(dir, pull)
-        return agent && show(agent)
+        if (agent) return show(agent)
+        const past = pastReview(dir, pull)
+        return past && (await reopen(past.id))
       }
       if (act === 'agent') {
         if (!settings.pilot) {
           ui.settings = 'agents'
           return
         }
-        await reviewWithAgent(dir, pull)
+        const agent = reviewerOf(dir, pull)
+        const past = pastReview(dir, pull)
+        if (agent) await reviewChanges(agent, pull)
+        else await reviewWithAgent(dir, pull, past?.moved ? past.head : '')
         return showPulls(dir)
       }
       if (act === 'merge') {

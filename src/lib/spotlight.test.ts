@@ -154,9 +154,10 @@ describe('spotlight pull requests', () => {
 
   it('offers only what can be done with a pull request', () => {
     const title = (act: string) => act
-    const all = { reviewer: false, approve: true, changes: true, merge: true }
+    const all = { reviewer: false, agent: true, approve: true, changes: true, merge: true }
     expect(pullActs('', all, title)).toEqual(['review', 'agent', 'host', 'approve', 'changes', 'merge'])
-    expect(pullActs('', { reviewer: true, approve: false, changes: false, merge: false }, title)).toEqual(['review', 'reviewer', 'host'])
+    expect(pullActs('', { reviewer: true, agent: false, approve: false, changes: false, merge: false }, title)).toEqual(['review', 'reviewer', 'host'])
+    expect(pullActs('', { reviewer: true, agent: true, approve: false, changes: false, merge: false }, title)).toEqual(['review', 'reviewer', 'agent', 'host'])
     expect(pullActs('mer', all, title)).toEqual(['merge'])
     expect(pullActs('app', all, title)).toEqual(['approve'])
   })

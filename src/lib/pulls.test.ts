@@ -2,13 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Lists, Pull } from './pulls.svelte'
 import type { Agent } from './stream'
 
-const forge = vi.hoisted(() => ({ lists: {} as Omit<Lists, 'error'>, pull: null as unknown, calls: [] as string[], offline: false, created: null as unknown }))
+const forge = vi.hoisted(() => ({ lists: {} as Omit<Lists, 'error'>, pull: null as unknown, calls: [] as string[], offline: false, created: null as unknown, rewritten: false }))
 
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: vi.fn(async (command: string, args?: unknown) => {
     forge.calls.push(command)
     if (command === 'create_pull') return { ...(forge.pull as object), created: (forge.created = args) }
     if (command === 'pull_lists') return structuredClone(forge.lists)
+    if (command === 'pull_changes' && forge.rewritten) throw new Error('rewritten')
     if (forge.offline) throw new Error('offline')
     if (command === 'numbered_pull') return structuredClone(forge.pull)
     return null
@@ -23,7 +24,7 @@ vi.mock('./forges.svelte', () => ({ forgeName: (host: string) => host, providedL
 const pushed = vi.hoisted(() => ({ ref: null as { branch: string } | { url: string } | null }))
 vi.mock('./pushed', () => ({ pushedTo: () => pushed.ref }))
 
-const { pullOf, openPull, pullToOpen, awaitsChecks, ignore, ignored, ignoredPulls, lists, lookUpLists, lookUpNumbered, numbered, openReview, owned, pullWait, refreshPull, skippedBy, skipRules, tidyMerged, unignore, waitsFor } = await import('./pulls.svelte')
+const { pullOf, openPull, pullToOpen, awaitsChecks, ignore, ignored, ignoredPulls, keepReview, lists, lookUpLists, lookUpNumbered, numbered, openReview, owned, pastReview, pullWait, refreshPull, reviewWithAgent, rounds, skippedBy, skipRules, tidyMerged, unignore, waitsFor } = await import('./pulls.svelte')
 
 const pull = (number: number, more: Partial<Pull> = {}): Pull => ({
   host: 'github',
@@ -253,6 +254,56 @@ describe('reviews started on their own', () => {
     await lookUpLists('/a', true)
     await settle()
     expect(checkouts()).toBe(2)
+  })
+})
+
+describe('the commit an archived agent reviewed', () => {
+  const reviewer = (number: number, head: string, status = 'done') => ({ id: `past${number}`, status, asks: [], review: { project: '/k', number, head } }) as unknown as Agent
+
+  it('stays known once the agent is archived, and tells when the author pushed since', () => {
+    expect(pastReview('/k', pull(60))).toBeNull()
+    keepReview(reviewer(60, 'abc'))
+    expect(pastReview('/k', pull(60))).toEqual({ id: 'past60', head: 'abc', moved: false })
+    expect(pastReview('/k', pull(60, { head: 'def' }))).toEqual({ id: 'past60', head: 'abc', moved: true })
+  })
+
+  it('comes from the review rounds for an agent archived before, but never from a review that did not finish', () => {
+    rounds['/k#61'] = [
+      { n: 1, head: 'abc', started: 0, by: 'old' },
+      { n: 2, head: 'def', started: 0, by: '' },
+    ]
+    expect(pastReview('/k', pull(61))).toMatchObject({ id: 'old', head: 'abc' })
+    keepReview(reviewer(61, 'abc', 'interrupted'))
+    expect(pastReview('/k', pull(61))).toBeNull()
+  })
+
+  it('is where a new agent starts from, unless the branch was rewritten', async () => {
+    const { create } = await import('./agents.svelte')
+    const { projects } = await import('./projects.svelte')
+    projects.list = []
+    const asked = () => vi.mocked(create).mock.lastCall![3]
+    await reviewWithAgent('/k', pull(62, { head: 'def' }), 'abc')
+    expect(asked()).toContain('git diff abc..HEAD')
+    forge.rewritten = true
+    await reviewWithAgent('/k', pull(62, { head: 'def' }), 'abc')
+    forge.rewritten = false
+    expect(asked()).not.toContain('abc..HEAD')
+  })
+
+  it('keeps a review from starting on its own again until the author pushes', async () => {
+    const { projects } = await import('./projects.svelte')
+    const checkouts = () => forge.calls.filter((c) => c === 'review_checkout').length
+    projects.list = [{ path: '/k', auto_review: true }] as typeof projects.list
+    keepReview(reviewer(63, 'abc'))
+    forge.calls = []
+    forge.lists = { review: [pull(63)], mine: [], others: [] }
+    await lookUpLists('/k', true)
+    await settle()
+    expect(checkouts()).toBe(0)
+    forge.lists = { review: [pull(63, { head: 'def' })], mine: [], others: [] }
+    await lookUpLists('/k', true)
+    await settle()
+    expect(checkouts()).toBe(1)
   })
 })
 
