@@ -75,6 +75,25 @@ describe('Markdown while streaming', () => {
     flushSync()
     expect(colored()).not.toBeNull()
   })
+
+  it('shows the Squadron logo while an html block is written, and keeps the same one as it grows', async () => {
+    vi.useRealTimers()
+    const logo = () => target.querySelector('.drawing svg.logo.looping')
+    props.streaming = false
+    flushSync()
+    props.streaming = true
+    props.text = '```html\n<p>one</p>\n'
+    flushSync()
+    await vi.waitFor(() => expect(logo()).not.toBeNull())
+    const first = logo()
+    props.text += '<p>two</p>\n'.repeat(20)
+    flushSync()
+    await new Promise((r) => setTimeout(r, 300))
+    expect(logo()).toBe(first)
+    props.streaming = false
+    flushSync()
+    expect(target.querySelector('svg.logo')).toBeNull()
+  })
 })
 
 describe('Markdown outside streaming', () => {
