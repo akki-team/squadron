@@ -262,7 +262,7 @@
                     aria-checked={p.path === project.path}
                     onclick={() => ((projects.current = p.path), (picking = false))}
                   >
-                    <strong><ProjectMark project={p} size={16}><span class="square" aria-hidden="true" style:background={p.color}></span></ProjectMark>{p.name}</strong>
+                    <strong><ProjectMark project={p} size={16} />{p.name}</strong>
                     <span>{home(p.path)}</span>
                   </button>
                 {/each}
@@ -442,13 +442,6 @@
     border-radius: 3px;
   }
 
-  .menu .square {
-    width: 9px;
-    height: 9px;
-    margin: 0 8px 0 0;
-    border-radius: 2px;
-  }
-
   .back {
     width: 32px;
     height: 32px;
@@ -527,6 +520,7 @@
   .menu strong {
     display: flex;
     align-items: center;
+    gap: 8px;
     font-weight: 600;
   }
 

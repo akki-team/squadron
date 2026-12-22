@@ -459,7 +459,7 @@
 <aside aria-label={t('shell.projectAgents')} style:width="{layout.sidebar}px" style:--project={project.color}>
   <div class="head">
     <div class="who">
-      <ProjectMark {project}><span class="square" aria-hidden="true"></span></ProjectMark>
+      <ProjectMark {project} />
       <strong title={project.name}>{project.name}</strong>
       {#if !project.trusted}<RestrictedChip path={project.path} />{/if}
       <button class="fold bar-pin" aria-pressed={docked} aria-label={t(docked ? 'shell.unpinBar' : 'shell.pinBar')} title={t(docked ? 'shell.unpinBar' : 'shell.pinBar')} onclick={pinBar}>
@@ -833,13 +833,6 @@
 
   .under small.bad {
     color: var(--err-text);
-  }
-
-  .square {
-    width: 12px;
-    height: 12px;
-    border-radius: 3px;
-    background: var(--project);
   }
 
   .new {

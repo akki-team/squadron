@@ -538,7 +538,7 @@
               {@const project = projectOf(hit.agent.project)}
               <button class="hit" onclick={() => choose(i)} onmousemove={() => (active = i)}>
                 <span class="line" style:--project={project?.color}>
-                  {#if project}<ProjectMark {project} size={16}><span class="square" aria-hidden="true"></span></ProjectMark>{:else}<span class="square" aria-hidden="true"></span>{/if}
+                  <ProjectMark project={project ?? { name: '', color: '', icon: '', image: '', backdrop: '' }} size={16} />
                   <strong>{#each parts(hit.agent.name) as part, p (p)}{#if part.hit}<mark>{part.text}</mark>{:else}{part.text}{/if}{/each}</strong>
                   {#if !focus && !group.project}<span class="where">{project?.name ?? ''}</span>{/if}
                   {#if hit.archived}<span class="tag">{t('shell.searchArchivedTag')}</span>{/if}
@@ -1024,14 +1024,6 @@
     align-items: center;
     gap: 8px;
     min-width: 0;
-  }
-
-  .square {
-    flex: none;
-    width: 9px;
-    height: 9px;
-    border-radius: 2px;
-    background: var(--project, var(--text-faint));
   }
 
   strong {

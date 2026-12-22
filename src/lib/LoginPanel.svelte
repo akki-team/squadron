@@ -41,7 +41,7 @@
             onclose()
           }}
         >
-          {#if project}<ProjectMark {project} size={14}><span class="square" aria-hidden="true" style:background={project.color}></span></ProjectMark>{/if}
+          {#if project}<ProjectMark {project} size={14} />{/if}
           <span class="name">{agent.name}</span>
           <span class="state" class:ok={done}>{done ? t('shell.loginAgentResumed') : t('shell.loginAgentStopped')}</span>
         </button>
@@ -121,13 +121,6 @@
 
   .agent:hover {
     background: var(--surface-2);
-  }
-
-  .square {
-    width: 10px;
-    height: 10px;
-    flex: none;
-    border-radius: 3px;
   }
 
   .name {
