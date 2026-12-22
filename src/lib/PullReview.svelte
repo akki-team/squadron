@@ -2,16 +2,17 @@
   import type { Snippet } from 'svelte'
   import { agents, find, reply, send, show } from './agents.svelte'
   import type { Project } from './projects.svelte'
-  import { fixWithAgent, lists, lookUpLists, moved, pullOf, reviewerOf, sinceOf, type Pull } from './pulls.svelte'
+  import { fixWithAgent, lists, lookUpLists, moved, pastReview, pullOf, reviewerOf, sinceOf, type Pull } from './pulls.svelte'
   import DiffPanel from './DiffPanel.svelte'
   import { prompt, type Comment } from './stream'
 
-  let { project, pull, onagent, banner, onclose }: { project: Project; pull: Pull; onagent: () => Promise<unknown>; banner?: Snippet; onclose: () => void } = $props()
+  let { project, pull, onagent, banner, onclose }: { project: Project; pull: Pull; onagent: (since?: string) => Promise<unknown>; banner?: Snippet; onclose: () => void } = $props()
 
   let file = $state('')
   let notes = $state<Comment[]>([])
   let target = $state<Comment | null>(null)
 
+  const reviewer = $derived(reviewerOf(project.path, pull) ?? null)
   const agentOn = $derived(agents.list.find((a) => a.project === project.path && pullOf(a)?.number === pull.number))
 
   async function handOver(summary: string, list: Comment[]) {
@@ -40,7 +41,8 @@
   onreview={handOver}
   handTo={agentOn ?? 'new'}
   onposted={() => (onclose(), lookUpLists(project.path, true))}
-  reviewer={reviewerOf(project.path, pull) ?? null}
+  {reviewer}
+  past={reviewer ? null : pastReview(project.path, pull)}
   {onagent}
   {banner}
   back={onclose}

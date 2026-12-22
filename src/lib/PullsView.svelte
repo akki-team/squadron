@@ -4,7 +4,7 @@
   import { tick, untrack, type Snippet } from 'svelte'
   import { invoke } from '@tauri-apps/api/core'
   import { ask } from './asking.svelte'
-  import { agents, clock, find, show, unarchive } from './agents.svelte'
+  import { agents, clock, find, reopen, show } from './agents.svelte'
   import { ui } from './actions.svelte'
   import { settings, type Config } from './settings.svelte'
   import { editProject, type Project } from './projects.svelte'
@@ -122,15 +122,6 @@
       failure = `#${pull.number}: ${e}`
     } finally {
       busy = null
-    }
-  }
-  async function reopen(id: string, pull: Pull) {
-    failure = ''
-    try {
-      await unarchive(id)
-      show(find(id)!)
-    } catch (e) {
-      failure = `#${pull.number}: ${errorText(e)}`
     }
   }
   const shown = (p: Pull) => !ignored(project.path, p)
@@ -347,7 +338,7 @@
   </div>
 </main>
 {#if opened}
-  <PullReview {project} pull={shownPull!} onagent={() => askAgent(opened!)} banner={flashes} onclose={() => (opened = null)} />
+  <PullReview {project} pull={shownPull!} onagent={(since) => askAgent(shownPull!, since)} banner={flashes} onclose={() => (opened = null)} />
 {/if}
 </div>
 
@@ -421,7 +412,7 @@
         : past?.moved
           ? { ...asking(pull, past.head), label: t('review.agentButtonChanges'), title: settings.pilot ? t('review.reviewChangesAnewTitle') : t('review.askAgentNeedsPilot'), again: true }
           : past
-            ? { label: t('review.agentButtonDone'), title: t('review.reopenReviewerTitle'), always: true, icon: 'persona', status: 'done' as const, run: () => reopen(past.id, pull) }
+            ? { label: t('review.agentButtonDone'), title: t('review.reopenReviewerTitle'), always: true, icon: 'persona', status: 'done' as const, run: () => reopen(past.id).catch((e) => (failure = `#${pull.number}: ${errorText(e)}`)) }
             : asking(pull)}
   {@const more = [...(mergesHere(pull, 'menu') ? [merging(pull)] : []), openOn(pull), ...(reviewer && again ? [{ label: t('review.goToAgent', { name: reviewer.name }), run: () => show(reviewer) }] : []), ...(past ? [asking(pull)] : []), ...ignoring(pull)]}
   <article class:done>

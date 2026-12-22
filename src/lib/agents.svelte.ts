@@ -629,6 +629,11 @@ export async function unarchive(id: string) {
   agents.current[data.project] = data.id
 }
 
+export async function reopen(id: string) {
+  await unarchive(id)
+  show(find(id)!)
+}
+
 export function forget(id: string) {
   return invoke('delete_archived', { id })
 }
