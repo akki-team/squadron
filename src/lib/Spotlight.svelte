@@ -1,5 +1,6 @@
 <script lang="ts">
   import ProjectMark from './ProjectMark.svelte'
+  import PanelBackground from './PanelBackground.svelte'
   import { perform, ui } from './actions.svelte'
   import { tour } from './tour.svelte'
   import { message } from './asking.svelte'
@@ -8,7 +9,7 @@
   import { agents, find, ofProject, onDisk, reopen, selected, show, unarchive } from './agents.svelte'
   import { ago } from './format'
   import { errorText, locale, t } from './i18n/index.svelte'
-  import { extensions, runItem, spotlightItems } from './extensions.svelte'
+  import { currentBackground, extensions, runItem, spotlightItems } from './extensions.svelte'
   import { needsAgent, text, type Item } from './extensions'
   import { showPulls } from './linked.svelte'
   import Icon from './Icon.svelte'
@@ -490,10 +491,12 @@
 <dialog
   bind:this={dialog}
   class="spotlight"
+  class:backed={!!currentBackground('spotlight')}
   aria-label={t('shell.searchTitle')}
   oncancel={(e) => (e.preventDefault(), onclose())}
   onclick={(e) => e.target === dialog && onclose()}
 >
+  <PanelBackground place="spotlight" />
   <div class="box">
     <div class="field">
       {#if focus?.kind === 'project'}

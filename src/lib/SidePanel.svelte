@@ -11,6 +11,8 @@
   import { covers } from './panels'
   import { t } from './i18n/index.svelte'
   import PanelButtons from './PanelButtons.svelte'
+  import PanelBackground from './PanelBackground.svelte'
+  import { currentBackground } from './extensions.svelte'
 
   let {
     kind,
@@ -117,7 +119,8 @@
 <svelte:window onpointerdown={away} />
 
 <section
-  class="panel"
+  class="panel solid"
+  class:backed={!!currentBackground(kind)}
   class:slide={mode === 'slide' || mode === 'side'}
   class:side={mode === 'side'}
   class:full={mode === 'full'}
@@ -133,6 +136,7 @@
   in:arrive|global
   out:depart
 >
+  <PanelBackground place={kind} />
   {#if mode === 'slide' || mode === 'side' || mode === 'bottom'}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
     <div

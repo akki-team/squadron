@@ -234,14 +234,14 @@
 </svg>
 
 {#if folded}
-  <div class="tab">
+  <div class="tab solid">
     {#if notes.length}<span class="count">{notes.length}</span>{/if}
     <button class="icon" aria-label={t('browser.openNotes')} title={t('browser.openNotes')} onclick={() => (folded = false)}>
       <Icon name="prev" />
     </button>
   </div>
 {:else}
-  <aside class="notes" aria-label={t('browser.notesTitle')} style:width="{layout.notesWidth}px">
+  <aside class="notes solid" aria-label={t('browser.notesTitle')} style:width="{layout.notesWidth}px">
     <div class="grab" role="separator" aria-orientation="vertical" aria-label={t('browser.resizeNotes')} onpointerdown={resize}><i></i></div>
     <div class="head">
       <strong>{t('browser.notesTitle')}</strong>

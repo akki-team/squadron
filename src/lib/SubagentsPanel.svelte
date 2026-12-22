@@ -114,12 +114,12 @@
   <div class="list" role="group" aria-label={t('conversation.subagents')}>
     {#each sections as section (section.id)}
       {#if section.id === 'done'}
-        <button class="section {section.id}" aria-expanded={doneOpen || filter === 'done'} onclick={() => (doneOpen = !doneOpen)}>
+        <button class="section solid {section.id}" aria-expanded={doneOpen || filter === 'done'} onclick={() => (doneOpen = !doneOpen)}>
           {section.title} <span class="n">{section.rows.length}</span><span class="grow"></span>
           <span class="toggle">{doneOpen || filter === 'done' ? t('conversation.hide') : t('conversation.showThe', { count: section.rows.length })}</span>
         </button>
       {:else}
-        <div class="section {section.id}">{section.title} <span class="n">{section.rows.length}</span></div>
+        <div class="section solid {section.id}">{section.title} <span class="n">{section.rows.length}</span></div>
       {/if}
       {#if section.id !== 'done' || doneOpen || filter === 'done'}
         {#each section.rows as s (s.id)}

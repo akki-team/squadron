@@ -164,6 +164,7 @@ export default {
   browse: 'Browse →',
   fromFolder: 'A folder on this computer',
   fromSource: 'Another source',
+  badBackgrounds: 'contributes.backgrounds gives each place a color or an .html or .svg file of the extension folder, like { "spotlight": "stars.html", "terminal": "#101418" }. Places: {places}.',
   badTheme: 'The theme maps variable names to colors, like { "accent": "#4fa3e0" }.',
   badCategory: 'The category is an id of lowercase letters, digits and dashes, like "theme".',
   categoryTheme: 'Themes',

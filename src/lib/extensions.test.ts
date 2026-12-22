@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { active, argsOf, catalogOf, categoriesOf, categoryOf, fieldGroups, fits, frameOf, grantsOf, itemsOf, keyedItem, keysOk, load, needsAgent, newer, OFFICIAL, overlayOf, ownerOf, patchBadge, patchShown, type Shown, panelOpening, panelsOf, promptOf, shownOf, skillsOf, spotlightOf, updatesOf, themeOf, themesOf, toolsOf, validate } from './extensions'
+import { active, argsOf, backgroundOf, catalogOf, categoriesOf, categoryOf, fieldGroups, fits, frameOf, grantsOf, itemsOf, keyedItem, keysOk, load, needsAgent, newer, OFFICIAL, overlayOf, ownerOf, patchBadge, patchShown, type Shown, panelOpening, panelsOf, promptOf, shownOf, skillsOf, spotlightOf, updatesOf, themeOf, themesOf, toolsOf, validate } from './extensions'
 
 const lando = {
   id: 'lando',
@@ -127,6 +127,21 @@ describe('extensions', () => {
   it('only lets colors into the theme', () => {
     expect(keys({ ...lando, contributes: { theme: { accent: 'red; } body { display: none' } } })).toEqual(['extensions.badTheme'])
     expect(keys({ ...lando, contributes: { theme: { accent: 'rgb(10, 20, 30)' } } })).toEqual([])
+  })
+
+  it('gives the spotlight and each panel a background of its own', () => {
+    for (const backgrounds of [{ spotlight: '../x.html' }, { spotlight: 'fx.js' }, { spotlight: 'red' }, { spotlight: { page: 'fx.html' } }, { header: '#123456' }, 'fx.html'])
+      expect(keys({ ...lando, contributes: { backgrounds } })).toEqual(['extensions.badBackgrounds'])
+    const stars = { ...lando, id: 'stars', contributes: { backgrounds: { spotlight: 'fx/stars.html', kanban: 'grid.svg', terminal: '#101418' } } }
+    expect(keys(stars)).toEqual([])
+    const list = load([{ dir: '/m/stars', linked: false, manifest: stars, error: null }], [])
+    expect(themesOf(list).map((m) => m.id)).toEqual(['stars'])
+    expect(categoryOf([], undefined, stars.contributes)).toBe('theme')
+    expect(backgroundOf(list, 'stars', 'spotlight')).toEqual({ page: 'fx/stars.html', extension: 'stars' })
+    expect(backgroundOf(list, 'stars', 'kanban')).toEqual({ page: 'grid.svg', extension: 'stars' })
+    expect(backgroundOf(list, 'stars', 'terminal')).toEqual({ color: '#101418' })
+    expect(backgroundOf(list, 'stars', 'diff')).toBeNull()
+    expect(backgroundOf(list, 'coral', 'spotlight')).toBeNull()
   })
 
   it('accepts an overlay page inside the extension, over the window or the header', () => {

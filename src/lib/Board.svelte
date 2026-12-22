@@ -290,7 +290,7 @@
     <div class="columns" style:--count={COLUMNS.length}>
       {#each COLUMNS as [column, title] (column)}
         {@const list = cards.filter((c) => follow(c, agentOf(c)).column === column)}
-        <section data-column={column} class:over={drag?.over === column} aria-labelledby="column-{column}">
+        <section class="solid" data-column={column} class:over={drag?.over === column} aria-labelledby="column-{column}">
           <h2 id="column-{column}"><span class="dot {column}" aria-hidden="true"></span>{t(title)} <span class="count">{list.length}</span></h2>
           <ul>
             {#each list as card (card.id)}

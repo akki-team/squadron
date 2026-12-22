@@ -1,5 +1,7 @@
 <script lang="ts">
   import ProjectMark from './ProjectMark.svelte'
+  import PanelBackground from './PanelBackground.svelte'
+  import { currentBackground } from './extensions.svelte'
   import { cubicOut } from 'svelte/easing'
   import { ui } from './actions.svelte'
   import { failed, ofProject, waiting } from './agents.svelte'
@@ -462,6 +464,7 @@
 
 <aside
   class="panel"
+  class:backed={!!currentBackground('projects')}
   class:dragging={!!drag}
   bind:this={panel}
   style:width="{Math.max(MIN_PROJECTS, layout.projectsWidth)}px"
@@ -469,6 +472,7 @@
   in:appear|global
   out:vanish|global
 >
+  <PanelBackground place="projects" />
   <div class="top">
     <span class="title">{t('shell.projectsPanel')}</span>
     <div class="tools">
