@@ -5229,7 +5229,7 @@ dependencies = [
 
 [[package]]
 name = "squadron"
-version = "0.100.0"
+version = "0.101.0"
 dependencies = [
  "axum",
  "base64 0.22.1",

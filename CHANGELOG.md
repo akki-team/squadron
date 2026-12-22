@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.101.0 · 2026-12-22
+
+### Pull requests
+- A pull request goes by the commit an agent last reviewed, even when you have posted nothing: as soon as the author pushes, the list, the review panel and Spotlight offer to review only what changed.
+- Once the review agent is archived, reopen its conversation from the pull request, or have a new agent review only what changed since. The whole pull request can still be reviewed again from its ▾ menu.
+- Automatic reviews no longer review the same commit twice once their agent is archived.
+- The Pull requests menu shows one roomy card per project, with its logo and color.
+
+### Interface
+- Settings › Theme has a theme editor: make your own themes from six main colors, adjust each component on its preview and go back to the default colors.
+- Pin a project of a group in its own tab, next to the group tab, and put it back from a right-click.
+- The Squadron logo, drawn in a loop, replaces the old triangle while an html preview is being created.
+
+### Fixes
+- Project names line up in every list, whether the project has a logo or a color square.
+
 ## 0.100.0 · 2026-12-22
 
 ### Claude Code
