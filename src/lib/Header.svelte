@@ -578,15 +578,24 @@
           <span class="badge">{pullTotal}</span>
         </button>
         {#if pullsOpen}
-          <div class="menu right" role="menu" aria-label={t('shell.pullsToReview')}>
-            <span class="section">{t('shell.pullsToReview')}</span>
-            {#each pullProjects as { project, count } (project.path)}
-              <button role="menuitem" style:--project={project.color} title={t('shell.pullsOfProject', { name: project.name })} onclick={() => openPulls(project.path)}>
-                <ProjectMark {project} size={16}><span class="dot" aria-hidden="true"></span></ProjectMark><span class="grow">{project.name}</span>
-                <span class="count">{t('shell.pullCount', { count })}</span>
-                <Icon name="next" class="go" size={12} />
-              </button>
-            {/each}
+          <div class="menu right pulls" role="menu" aria-label={t('shell.pullsToReview')}>
+            <div class="phead"><span>{t('shell.pullsToReview')}</span><span class="badge">{pullTotal}</span></div>
+            <div class="plist">
+              {#each pullProjects as { project, count } (project.path)}
+                <button
+                  role="menuitem"
+                  style:--project={project.color}
+                  title={t('shell.pullsOfProject', { name: project.name })}
+                  aria-label="{project.name}, {t('shell.pullCount', { count })}"
+                  onclick={() => openPulls(project.path)}
+                >
+                  <GroupTile group={project} size={28} />
+                  <span class="pname">{project.name}</span>
+                  <span class="pcount"><Icon name="pull" />{count}</span>
+                  <Icon name="next" class="go" />
+                </button>
+              {/each}
+            </div>
           </div>
         {/if}
       </div>
@@ -850,6 +859,70 @@
 
   .menu button:hover {
     background: var(--menu-hover);
+  }
+
+  .menu.pulls {
+    width: 300px;
+    gap: 0;
+    padding: 0;
+  }
+
+  .phead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border-strong);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+  }
+
+  .phead .badge {
+    letter-spacing: 0;
+  }
+
+  .plist {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: calc(100vh - 120px);
+    padding: 10px;
+    overflow-y: auto;
+  }
+
+  .menu.pulls button {
+    --tint: var(--project, var(--text-faint));
+    flex: none;
+    gap: 12px;
+    height: 48px;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--tint) 9%, var(--surface-2));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint) 26%, transparent);
+  }
+
+  .menu.pulls button:hover {
+    background: color-mix(in srgb, var(--tint) 18%, var(--surface-2));
+  }
+
+  .pname {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
+  }
+
+  .pcount {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-2);
   }
 
   .menu kbd {
