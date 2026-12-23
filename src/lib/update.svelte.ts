@@ -4,10 +4,10 @@ import { ask, message } from './asking.svelte'
 import { check, type Update } from '@tauri-apps/plugin-updater'
 import { ui } from './actions.svelte'
 import { agents, closeAll } from './agents.svelte'
-import { checkModel, loadModel } from './dictation.svelte'
+import { checkModel, dictation, loadModel } from './dictation.svelte'
 import { newer } from './extensions'
-import { loadCatalog } from './extensions.svelte'
-import { errorText, t } from './i18n/index.svelte'
+import { catalog, loadCatalog } from './extensions.svelte'
+import { errorText, locale, t } from './i18n/index.svelte'
 import { notify } from './notify.svelte'
 import { settings } from './settings.svelte'
 
@@ -17,6 +17,7 @@ export const update = $state<{
   error: string
   checking: boolean
   pending: { squadron: boolean; catalog: boolean; claude: boolean; speech: boolean }
+  missed: { squadron: boolean; claude: boolean; speech: boolean }
   checked: boolean
 }>({
   found: null,
@@ -24,6 +25,7 @@ export const update = $state<{
   error: '',
   checking: false,
   pending: { squadron: false, catalog: false, claude: false, speech: false },
+  missed: { squadron: false, claude: false, speech: false },
   checked: false,
 })
 
@@ -40,8 +42,9 @@ export async function lookForUpdate() {
   notify('updates', t('notify.squadronUpdate'), t('notify.squadronUpdateBody', { version }), { settings: 'about' })
 }
 
-export const claude = $state<{ current: string; latest: string; status: 'busy' | 'done' | 'error' | null; error: string }>({
+export const claude = $state<{ current: string; from: string; latest: string; status: 'busy' | 'done' | 'error' | null; error: string }>({
   current: '',
+  from: '',
   latest: '',
   status: null,
   error: '',
@@ -54,18 +57,21 @@ async function readClaude() {
 }
 
 export async function checkClaude() {
-  await Promise.all([
+  const [, known] = await Promise.all([
     readClaude().catch(() => (claude.current = '')),
-    invoke<string>('claude_latest')
-      .then((v) => (claude.latest = v))
-      .catch(() => {}),
+    invoke<string>('claude_latest').then(
+      (v) => ((claude.latest = v), true),
+      () => false,
+    ),
   ])
+  return known
 }
 
 export async function updateClaude() {
   if (claude.status === 'busy' || !claudeNewer()) return
   claude.status = 'busy'
   claude.error = ''
+  claude.from = claude.current
   try {
     const said = await invoke<string>('claude_update', { path: settings.claude })
     await readClaude()
@@ -93,6 +99,10 @@ export const releasesIn = (changelog: string): Release[] =>
       return { name: name.trim(), date: date?.trim() ?? '', text: body.join('\n').trim() }
     })
 
+const files = import.meta.glob<string>('../../CHANGELOG*.md', { query: '?raw', import: 'default', eager: true })
+
+export const ownReleases = () => releasesIn(files[`../../CHANGELOG.${locale()}.md`] ?? files['../../CHANGELOG.md'])
+
 export async function showChangelogOnce() {
   if (import.meta.env.DEV) return
   const version = await getVersion()
@@ -115,24 +125,29 @@ export async function checkNow() {
   update.checking = true
   update.checked = false
   update.pending = { squadron: true, catalog: true, claude: true, speech: true }
-  try {
-    await Promise.all([
-      (import.meta.env.DEV ? Promise.resolve() : check().then((found) => (update.found = found))).finally(() => (update.pending.squadron = false)),
-      loadCatalog().finally(() => (update.pending.catalog = false)),
-      checkClaude().finally(() => (update.pending.claude = false)),
-      loadModel()
-        .catch(() => {})
-        .then(checkModel)
-        .finally(() => (update.pending.speech = false)),
-    ])
-    if (ui.updates) await new Promise((done) => setTimeout(done, 500))
-  } catch {
-    ui.updates = false
-    return message(t('settings.updateFailed'), { title: t('settings.updateFailedTitle'), icon: 'github' })
-  } finally {
-    update.checking = false
-  }
+  update.missed = { squadron: false, claude: false, speech: false }
+  if (update.progress === null) update.error = ''
+  if (claude.status !== 'busy') claude.status = null
+  if (dictation.updating !== 'busy') dictation.updating = null
+  await Promise.all([
+    (import.meta.env.DEV ? Promise.resolve() : check().then((found) => (update.found = found)))
+      .catch(() => (update.missed.squadron = true))
+      .finally(() => (update.pending.squadron = false)),
+    loadCatalog().finally(() => (update.pending.catalog = false)),
+    checkClaude()
+      .then((known) => (update.missed.claude = !known))
+      .finally(() => (update.pending.claude = false)),
+    loadModel()
+      .catch(() => {})
+      .then(checkModel)
+      .then((known) => (update.missed.speech = !known))
+      .finally(() => (update.pending.speech = false)),
+  ])
+  if (ui.updates) await new Promise((done) => setTimeout(done, 500))
+  update.checking = false
   if (ui.updates) return
+  if (update.missed.squadron) return message(t('settings.updateFailed'), { title: t('settings.updateFailedTitle'), icon: 'github' })
+  if (update.missed.claude || update.missed.speech || catalog.error) return
   update.checked = true
   setTimeout(() => (update.checked = false), 3000)
 }

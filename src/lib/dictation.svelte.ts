@@ -141,11 +141,14 @@ export function cancelDownload() {
 }
 
 export async function checkModel() {
-  if (dictation.updating === 'busy') return
+  if (dictation.updating === 'busy') return true
   try {
     dictation.newer = await invoke<Newer | null>('dictation_check_update')
     if (dictation.newer) dictation.updating = null
-  } catch {}
+    return true
+  } catch {
+    return false
+  }
 }
 
 export async function updateModel() {

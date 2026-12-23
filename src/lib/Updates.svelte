@@ -1,25 +1,37 @@
 <script lang="ts">
   import { getVersion } from '@tauri-apps/api/app'
   import { invoke } from '@tauri-apps/api/core'
-  import { untrack } from 'svelte'
+  import { tick, untrack } from 'svelte'
   import Dialog from './Dialog.svelte'
   import ExtensionLogo from './ExtensionLogo.svelte'
   import SquadronLogo from './SquadronLogo.svelte'
   import Icon from './Icon.svelte'
   import Markdown from './Markdown.svelte'
-  import UpdateAction from './UpdateAction.svelte'
-  import { ui } from './actions.svelte'
   import { date, errorText, list, locale, number, t } from './i18n/index.svelte'
-  import { newer, ownerOf, releasesOf, updatesOf, type CatalogEntry, type Extension } from './extensions'
+  import { newer, originOf, releasesOf, updatesOf, type CatalogEntry, type Extension, type Release as Notes } from './extensions'
   import { catalog, extensions, install, newAccess } from './extensions.svelte'
-  import { fromOf, nameOf } from './extension-pages.svelte'
-  import { claude, claudeNewer, install as installSquadron, releasesIn, update, updateClaude, type Release } from './update.svelte'
+  import { nameOf } from './extension-pages.svelte'
+  import { checkNow, claude, claudeNewer, install as installSquadron, ownReleases, releasesIn, update, updateClaude, type Release } from './update.svelte'
   import { dictation, updateModel } from './dictation.svelte'
+  import { dragRegion } from './titlebar'
+  import { phaseOf, type State } from './updates'
 
   let { onclose }: { onclose: () => void } = $props()
 
   type Row = { e: Extension; entry: CatalogEntry; from: string; asking: string[] }
-  type Step = { status: 'busy' | 'done' | 'error'; error?: string }
+  type Item = {
+    id: string
+    name: string
+    state: State
+    from: string
+    to?: string
+    percent?: number | null
+    note?: string
+    asks?: boolean
+    extension?: Extension
+    releases: (Release & { of?: Extension })[]
+    run?: () => Promise<unknown>
+  }
 
   const collect = (): Row[] =>
     updatesOf(extensions.list, catalog.entries ?? [], extensions.origins, extensions.hashes).flatMap((entry) => {
@@ -28,436 +40,491 @@
       return [{ e, entry, from: e.manifest.version, asking: newAccess(e, entry) }]
     })
 
-  let rows = $state.raw<Row[]>(untrack(() => (update.checking ? [] : collect())))
-
-  $effect(() => {
-    if (!update.checking) untrack(() => (rows = collect()))
-  })
-
-  const found = $derived(update.pending.catalog ? 0 : updatesOf(extensions.list, catalog.entries ?? [], extensions.origins, extensions.hashes).length)
-
-  let steps = $state<Record<string, Step>>({})
-  let open = $state<string | null>(null)
+  let rows = $state.raw<Row[]>([])
+  let steps = $state<Record<string, { state: 'busy' | 'done' | 'error'; error?: string }>>({})
+  let queue = $state<string[]>([])
+  let running = $state('')
+  let reading = $state('')
   let version = $state('')
+  let squadronLog = $state.raw<Release[]>([])
+  let claudeLog = $state.raw<Release[]>([])
+  let rowsBox = $state<HTMLElement>()
+  let back = $state<HTMLButtonElement>()
 
   getVersion()
     .then((v) => (version = v))
     .catch(() => {})
 
-  const squadron = $derived(update.found)
-  let since = $state<Release[]>([])
+  $effect(() => {
+    if (update.checking) return
+    untrack(() => {
+      rows = collect()
+      if (!running) steps = {}
+    })
+  })
 
   $effect(() => {
-    const found = squadron
+    const found = update.found
     if (!found) return
     invoke<string>('squadron_changelog', { version: found.version, locale: locale() })
-      .then((text) => (since = releasesIn(text).filter((r) => newer(r.name, found.currentVersion) && !newer(r.name, found.version))))
+      .then((text) => (squadronLog = releasesIn(text).filter((r) => newer(r.name, found.currentVersion) && !newer(r.name, found.version))))
       .catch(() => {})
   })
-  const claudeShown = $derived(claudeNewer() || claude.status === 'done')
-  const claudeLeft = $derived(claudeNewer() && claude.status !== 'busy')
-  let claudeNotes = $state<Release[]>([])
 
   $effect(() => {
-    const { current, latest } = claude
-    if (!claudeNewer()) return
+    if (update.checking || !claude.current) return
     invoke<string>('claude_changelog')
-      .then((text) => (claudeNotes = releasesIn(text).filter((r) => newer(r.name, current) && !newer(r.name, latest))))
+      .then((text) => (claudeLog = releasesIn(text)))
       .catch(() => {})
   })
-  const installed = $derived(extensions.list.filter((e) => e.manifest && !e.linked))
-  const model = $derived(dictation.newer)
-  const modelShown = $derived(!!model || dictation.updating === 'done')
-  const modelLeft = $derived(!!dictation.newer && dictation.updating !== 'busy')
-  const checkingModel = $derived(!!dictation.download && dictation.download.total > 0 && dictation.download.done >= dictation.download.total)
-  const day = (at: string) => date(new Date(at), { month: 'short', day: 'numeric' })
-  const done = $derived(!rows.length && !squadron && !claudeShown && !modelShown && !catalog.error)
-  const known = $derived(!import.meta.env.DEV && !!version)
-  const summary = $derived(
-    known && claude.current
-      ? t('extensions.allUpToDateClaude', { version, claude: claude.current, count: installed.length })
-      : known
-        ? t('extensions.allUpToDate', { version, count: installed.length })
-        : t('extensions.noUpdates', { count: installed.length }),
-  )
-  const shown = $derived(installed.slice(0, 7))
-  const hidden = $derived(installed.slice(7))
-  const busy = $derived(update.progress !== null || dictation.updating === 'busy' || claude.status === 'busy' || Object.values(steps).some((s) => s.status === 'busy'))
-  const left = $derived(rows.filter((r) => steps[r.e.id]?.status !== 'done'))
-  const asking = $derived(left.filter((r) => r.asking.length))
 
-  async function one(row: Row) {
-    steps[row.e.id] = { status: 'busy' }
-    try {
-      await install(row.entry)
-      steps[row.e.id] = { status: 'done' }
-    } catch (err) {
-      steps[row.e.id] = { status: 'error', error: errorText(err) }
+  const day = (at: string | null | undefined) => (at ? date(new Date(at), { month: 'short', day: 'numeric' }) : '')
+  const toRelease = (r: Notes): Release => ({ name: r.version, date: r.date, text: (r.notes[locale()] ?? r.notes.en).map((l) => `- ${l}`).join('\n') })
+  const noAnswer = (missed: boolean, text: string) => (missed ? { state: 'missed' as const, note: text } : { state: 'current' as const })
+
+  const installed = $derived(extensions.list.filter((e) => e.manifest && !e.linked))
+
+  const squadronItem = $derived.by((): Item => {
+    const found = update.found
+    const base = { id: 'squadron', name: 'Squadron', from: found?.currentVersion ?? version, to: found?.version, run: installSquadron }
+    const releases = !found ? ownReleases().filter((r) => r.name === version) : squadronLog.length ? squadronLog : found.body ? [{ name: found.version, date: '', text: found.body }] : []
+    if (update.progress !== null || running === 'squadron') return { ...base, releases, state: 'busy', percent: update.progress }
+    if (queue.includes('squadron')) return { ...base, releases, state: 'wait' }
+    if (update.pending.squadron) return { ...base, to: undefined, releases, state: 'checking' }
+    if (found && update.error) return { ...base, releases, state: 'error', note: update.error }
+    if (found) return { ...base, releases, state: 'found' }
+    return { ...base, releases, ...noAnswer(update.missed.squadron, t('settings.updateFailedTitle')) }
+  })
+
+  const claudeItem = $derived.by((): Item => {
+    const done = claude.status === 'done' && !claudeNewer()
+    const from = done ? claude.from : claude.current
+    const since = claudeLog.filter((r) => newer(r.name, from) && !newer(r.name, claude.latest))
+    const releases = done || claudeNewer() ? since : claudeLog.filter((r) => r.name === claude.current)
+    const base = { id: 'claude', name: 'Claude Code', from, to: done ? claude.current : claude.latest, releases, run: updateClaude }
+    if (claude.status === 'busy') return { ...base, state: 'busy' }
+    if (queue.includes('claude')) return { ...base, state: 'wait' }
+    if (update.pending.claude) return { ...base, to: undefined, state: 'checking' }
+    if (claude.status === 'error') return { ...base, state: 'error', note: claude.error }
+    if (done) return { ...base, state: 'done', note: t('extensions.claudeStays', { version: from }) }
+    if (claudeNewer()) return { ...base, state: 'found' }
+    return { ...base, ...noAnswer(update.missed.claude, t('extensions.latestMissed')) }
+  })
+
+  const speechItem = $derived.by((): Item => {
+    const { newer: model, download, updating } = dictation
+    const base = { id: 'speech', name: t('dictation.speechModel'), from: day(model?.from ?? dictation.model?.date), to: day(model?.date ?? dictation.model?.date), releases: [], run: updateModel }
+    const loaded = !!download && download.total > 0 && download.done >= download.total
+    if (updating === 'busy')
+      return { ...base, state: 'busy', percent: loaded || !download?.total ? null : download.done / download.total, note: loaded ? t('dictation.updateTesting') : undefined }
+    if (queue.includes('speech')) return { ...base, state: 'wait' }
+    if (update.pending.speech) return { ...base, to: undefined, state: 'checking' }
+    if (updating === 'error') return { ...base, state: 'error', note: dictation.updateError ? t('dictation.updateError', { error: dictation.updateError }) : t('dictation.updateFailed') }
+    if (updating === 'done') return { ...base, state: 'done' }
+    if (model) return { ...base, state: 'found', note: t('extensions.speechSize', { size: Math.round(model.bytes / 1e6) }) }
+    return { ...base, ...noAnswer(update.missed.speech, t('extensions.latestMissed')) }
+  })
+
+  const rowItem = (row: Row): Item => {
+    const { e, entry, from, asking } = row
+    const step = steps[e.id]
+    const since = releasesOf(entry, from)
+    return {
+      id: e.id,
+      name: nameOf(e),
+      extension: e,
+      from,
+      to: entry.version,
+      releases: (since.length ? since : (entry.changelog ?? []).filter((r) => r.version === entry.version)).map(toRelease),
+      run: () => one(row),
+      state: step?.state ?? (queue.includes(e.id) ? 'wait' : 'found'),
+      note: step ? step.error : asking.length ? t('extensions.willAsk', { list: list(asking) }) : undefined,
+      asks: !step,
     }
   }
 
-  async function all() {
-    for (const row of left) await one(row)
-    if (claudeLeft) await updateClaude()
-    if (modelLeft) await updateModel()
-    if (squadron) await installSquadron()
+  const extensionsItem = $derived.by((): Item => {
+    const found = update.checking && !update.pending.catalog && !catalog.error ? collect().length : 0
+    const latest = installed.flatMap((of) => {
+      const entry = catalog.entries?.find((c) => c.id === of.id && c.source === originOf(extensions.origins, c.id))
+      const notes = entry?.changelog?.find((r) => r.version === of.manifest?.version)
+      return notes ? [{ ...toRelease(notes), of }] : []
+    })
+    const base = { id: 'extensions', name: t('settings.tabExtensions'), from: t('extensions.installedCount', { count: installed.length }), releases: latest }
+    if (update.pending.catalog) return { ...base, state: 'checking' }
+    if (found) return { ...base, from: t('extensions.extensionsFound', { count: found }), state: 'found' }
+    return { ...base, ...noAnswer(!!catalog.error, t('extensions.catalogError', { error: catalog.error })) }
+  })
+
+  const items = $derived.by(() => {
+    const updates = update.checking ? [] : rows.map(rowItem)
+    const all = [
+      squadronItem,
+      ...(claude.current || update.pending.claude ? [claudeItem] : []),
+      ...updates,
+      ...(installed.length && (!updates.length || catalog.error) ? [extensionsItem] : []),
+      ...(dictation.model?.ready ? [speechItem] : []),
+    ]
+    const active = all.filter((i) => i.state !== 'current')
+    return update.checking || !active.length || active.some((i) => i.state === 'missed') ? all : active
+  })
+
+  const phase = $derived(phaseOf(items, update.checking))
+  const busy = $derived(!!running || items.some((i) => i.state === 'busy'))
+  const foundItems = $derived(items.filter((i) => i.state === 'found' && i.run))
+  const open = $derived(items.find((i) => i.id === reading && i.releases.length))
+  const percent = (value: number) => number(value, { style: 'percent', maximumFractionDigits: 0 })
+
+  const look = $derived(phase.kind === 'current' ? 'ok' : phase.kind === 'failed' || phase.kind === 'missed' ? 'bad' : ['checking', 'one', 'many', 'restarting'].includes(phase.kind) ? 'busy' : '')
+
+  const said = $derived.by((): { title: string; sub?: string } => {
+    switch (phase.kind) {
+      case 'checking':
+        return { title: t('extensions.checkingTitle'), sub: t('extensions.checkingGoesOn') }
+      case 'restarting':
+        return { title: t('extensions.restarting'), sub: `Squadron ${squadronItem.to ?? ''}` }
+      case 'downloading':
+        return { title: `Squadron ${squadronItem.to ?? ''}`, sub: t('extensions.restartsOnceDownloaded') }
+      case 'one':
+        return { title: t('extensions.updatingOne', { name: items.find((i) => i.id === phase.id)?.name ?? '' }) }
+      case 'many':
+        return { title: t('extensions.updatingMany', { at: phase.at, count: phase.count }), sub: phase.restarts ? t('extensions.restartsAtEnd') : undefined }
+      case 'failed':
+        return { title: t('extensions.updatesFailed', { count: phase.failed }), sub: phase.done && !phase.found ? t('extensions.othersInstalled', { count: phase.done }) : undefined }
+      case 'found':
+        return { title: t('extensions.updatesFound', { count: phase.found }), sub: t(phase.restarts ? 'extensions.restartsAtEnd' : 'extensions.nothingRestarts') }
+      case 'missed':
+        return { title: t('extensions.checkMissed'), sub: t('extensions.checkConnection') }
+      case 'current':
+        return { title: t('shell.allUpToDate'), sub: phase.done ? t('extensions.updatesInstalled', { count: phase.done }) : t('extensions.checkedNow') }
+    }
+  })
+
+  async function one(row: Row) {
+    steps[row.e.id] = { state: 'busy' }
+    try {
+      await install(row.entry)
+      steps[row.e.id] = { state: 'done' }
+    } catch (err) {
+      steps[row.e.id] = { state: 'error', error: errorText(err) }
+    }
   }
 
-  const notes = (row: Row) => releasesOf(row.entry, row.from)
+  const rank = (i: Item) => ['claude', 'speech', 'squadron'].indexOf(i.id)
 
-  const lines = (notes: Record<string, string[]>) => (notes[locale()] ?? notes.en).map((l) => `- ${l}`).join('\n')
+  async function run(targets: Item[]) {
+    if (busy) return
+    reading = ''
+    const ordered = [...targets].sort((a, b) => rank(a) - rank(b))
+    queue = ordered.map((i) => i.id)
+    try {
+      for (const item of ordered) {
+        running = item.id
+        queue = queue.filter((id) => id !== item.id)
+        await item.run?.()
+      }
+    } finally {
+      running = ''
+      queue = []
+    }
+  }
 
-  function manage() {
-    onclose()
-    ui.settings = 'discover'
+  async function read(id: string) {
+    reading = id
+    await tick()
+    back?.focus()
+  }
+
+  async function leave() {
+    const id = reading
+    reading = ''
+    await tick()
+    rowsBox?.querySelector<HTMLElement>(`[data-open="${CSS.escape(id)}"]`)?.focus()
   }
 </script>
 
-{#snippet withVersion(text: string, version: string)}
-  {@const [before, after] = text.split(version)}
-  {before}<span class="mono">{version}</span>{after}
+{#snippet mark(item: Item)}
+  <span class="mark" aria-hidden="true">
+    {#if item.extension}<ExtensionLogo id={item.id} name={item.name} logo={item.extension.logo} size={20} />
+    {:else if item.id === 'squadron'}<SquadronLogo size={18} />
+    {:else}<Icon name={item.id === 'claude' ? 'terminal' : item.id === 'speech' ? 'mic' : 'grid'} size={18} />{/if}
+  </span>
 {/snippet}
 
-{#snippet withVersions(text: string, versions: string[])}
-  {#each text.split(new RegExp(`(${versions.map((v) => v.replaceAll('.', '\\.')).join('|')})`)) as part, i (i)}{#if i % 2}<span class="mono">{part}</span>{:else}{part}{/if}{/each}
+{#snippet versions(item: Item)}
+  <span class="version">
+    {#if item.state === 'busy' && item.percent != null && item.percent < 1}<b>{percent(item.percent)}</b>
+    {:else if item.state === 'done'}<b>{item.to}</b>
+    {:else if item.to && item.to !== item.from && item.state !== 'current' && item.state !== 'missed'}{item.from}{' → '}<b>{item.to}</b>
+    {:else}{item.from}{/if}
+  </span>
 {/snippet}
 
-{#snippet tick()}<span class="tick"><Icon name="check" size={9} /></span>{/snippet}
+{#snippet close()}<button class="square" aria-label={t('settings.closeDialog')} onclick={onclose}>×</button>{/snippet}
 
-<Dialog title={t('extensions.updatesTitle')} width={600} {onclose}>
-  {#if update.checking}
-    <div class="hero">
-      <span class="radar" aria-hidden="true"><SquadronLogo size={26} busy /></span>
-      <h2>{t('extensions.checkingTitle')}</h2>
-      <p class="summary">
-        {#if version && claude.current}
-          {@render withVersions(t('extensions.checkingSummaryClaude', { version, claude: claude.current, count: installed.length }), [version, claude.current])}
-        {:else if version}
-          {@const text = t('extensions.checkingSummary', { version, count: installed.length })}
-          {@render withVersion(text, version)}
-        {/if}
-      </p>
-      <div class="steps">
-        <div class="step">
-          <span class="name">Squadron</span>
-          {#if update.pending.squadron}
-            <span class="state">{t('extensions.checkingSquadron')}</span><span class="spin" aria-hidden="true"></span>
-          {:else if squadron}
-            <span class="state found">{t('extensions.squadronAvailable', { version: squadron.version })}</span><span class="ok"><Icon name="check" /></span>
-          {:else}
-            <span class="state">{t('extensions.stepUpToDate')}</span><span class="ok"><Icon name="check" /></span>
-          {/if}
-        </div>
-        <div class="step">
-          <span class="name">{t('settings.tabExtensions')}</span>
-          {#if update.pending.catalog}
-            <span class="state">{t('extensions.checkingCatalog')}</span><span class="spin" aria-hidden="true"></span>
-          {:else if catalog.error}
-            <span class="state bad" title={catalog.error}>{catalog.error}</span>
-          {:else if found}
-            <span class="state found">{t('extensions.extensionsFound', { count: found })}</span><span class="ok"><Icon name="check" /></span>
-          {:else}
-            <span class="state">{t('extensions.extensionsUpToDate')}</span><span class="ok"><Icon name="check" /></span>
-          {/if}
-        </div>
-        <div class="step">
-          <span class="name">Claude Code</span>
-          {#if update.pending.claude}
-            <span class="state">{t('extensions.checkingClaude')}</span><span class="spin" aria-hidden="true"></span>
-          {:else if claudeNewer()}
-            <span class="state found">{t('extensions.squadronAvailable', { version: claude.latest })}</span><span class="ok"><Icon name="check" /></span>
-          {:else}
-            <span class="state">{t('extensions.stepUpToDate')}</span><span class="ok"><Icon name="check" /></span>
-          {/if}
-        </div>
-        {#if dictation.model?.ready}
-          <div class="step">
-            <span class="name">{t('dictation.speechModel')}</span>
-            {#if update.pending.speech}
-              <span class="state">{t('extensions.checkingSpeech')}</span><span class="spin" aria-hidden="true"></span>
-            {:else if model}
-              <span class="state found">{t('extensions.speechAvailable')}</span><span class="ok"><Icon name="check" /></span>
-            {:else}
-              <span class="state">{t('extensions.stepUpToDate')}</span><span class="ok"><Icon name="check" /></span>
-            {/if}
-          </div>
-        {/if}
+<Dialog title={t('extensions.updatesTitle')} width={640} bare {onclose}>
+  <div class="window">
+    <div class="side">
+      <span class="ring {look}" aria-hidden="true">
+        {#if look === 'ok'}<Icon name="check" size={30} />
+        {:else if look === 'bad'}<Icon name="warning" size={26} />
+        {:else}<SquadronLogo size={26} busy={look === 'busy'} progress={phase.kind === 'downloading' ? phase.percent : undefined} />{/if}
+      </span>
+      <div class="said" role="status">
+        <h2>{said.title}</h2>
+        {#if said.sub}<p>{said.sub}</p>{/if}
       </div>
+      {#if phase.kind === 'missed'}
+        <button class="btn btn-primary" onclick={checkNow}>{t('extensions.checkAgain')}</button>
+      {:else if (phase.kind === 'found' || phase.kind === 'failed') && foundItems.length}
+        <button class="btn btn-primary" disabled={busy} onclick={() => run(foundItems)}>
+          {t(phase.restarts ? 'extensions.updateAndRestart' : foundItems.length > 1 ? 'extensions.updateAll' : 'extensions.updateNow')}
+        </button>
+      {/if}
     </div>
-  {:else if done}
-    <div class="hero">
-      <span class="seal"><Icon name="check" size={30} /></span>
-      <h2>{t('extensions.upToDate')}</h2>
-      <p class="summary">
-        {#if known}
-          {@render withVersions(summary, claude.current ? [version, claude.current] : [version])}
-        {:else}
-          {summary}
-        {/if}
-      </p>
-      {#if known || claude.current || shown.length}
-        <div class="crew">
-          {#if known}
-            <span style:--i={0} title="Squadron {version}"><span class="brand" aria-hidden="true"><SquadronLogo size={18} /></span>{@render tick()}</span>
+
+    <div class="pane">
+      {#if open}
+        <div class="bar reading" use:dragRegion>
+          <button class="square" bind:this={back} aria-label={t('extensions.backToUpdates')} title={t('extensions.backToUpdates')} onclick={leave}><Icon name="back" size={16} /></button>
+          {@render mark(open)}
+          <strong>{open.name}</strong>
+          {@render versions(open)}
+          <span class="grow"></span>
+          {#if open.state === 'found' && open.run && !update.checking}
+            <button class="btn btn-secondary" disabled={busy} onclick={() => run([open])}>{t('extensions.updateNow')}</button>
           {/if}
-          {#if claude.current}
-            <span style:--i={1} title="Claude Code {claude.current}"><span class="brand" aria-hidden="true"><Icon name="terminal" size={15} /></span>{@render tick()}</span>
-          {/if}
-          {#each shown as e, i (e.id)}
-            <span style:--i={i + 2} title="{nameOf(e)} {e.manifest?.version}"><ExtensionLogo id={e.id} name={nameOf(e)} logo={e.logo} size={30} />{@render tick()}</span>
+          {@render close()}
+        </div>
+        <div class="reader">
+          {#each open.releases as release (`${release.of?.id} ${release.name}`)}
+            <div class="release">
+              <div class="head">
+                {#if release.of}<ExtensionLogo id={release.of.id} name={nameOf(release.of)} logo={release.of.logo} size={16} /><strong>{nameOf(release.of)}</strong>{/if}
+                <span class="number">{release.name}</span><span class="date">{release.date}</span>
+              </div>
+              <Markdown text={release.text} />
+            </div>
           {/each}
-          {#if hidden.length}
-            <span class="more" style:--i={shown.length + 2} title={list(hidden.map(nameOf))}>+{hidden.length}</span>
-          {/if}
         </div>
-      {/if}
-    </div>
-  {:else}
-    <p class="intro">
-      {#if rows.length || squadron || claudeShown || modelShown}
-        {t('extensions.updatesIntro', { count: rows.length + (squadron ? 1 : 0) + (claudeShown ? 1 : 0) + (modelShown ? 1 : 0) })}
       {:else}
-        {t('extensions.catalogError', { error: catalog.error })}
-      {/if}
-    </p>
-    {#if catalog.error && (rows.length || squadron)}<p class="intro bad">{t('extensions.catalogError', { error: catalog.error })}</p>{/if}
-    <div class="list">
-      {#if squadron}
-        {#if rows.length || claudeShown}<span class="group">Squadron</span>{/if}
-        <div class="row">
-          <span class="brand" aria-hidden="true"><SquadronLogo size={20} /></span>
-          <span class="what">
-            <span class="l1">
-              <strong>Squadron</strong>
-              <span class="version">{squadron.currentVersion}{' → '}<b>{squadron.version}</b></span>
-            </span>
-            {#if update.error}
-              <small class="bad">{update.error}</small>
-            {:else}
-              <small>
-                {#if since.length > 1}
-                  {@render withVersion(t('extensions.squadronRestartsSince', { count: since.length, version: squadron.currentVersion }), squadron.currentVersion)}
-                {:else}
-                  {t('extensions.squadronRestarts')}
-                {/if}
-              </small>
-            {/if}
-          </span>
-          {#if update.progress !== null}
-            <UpdateAction kind="busy" label={number(update.progress, { style: 'percent', maximumFractionDigits: 0 })} />
-          {:else if update.error}
-            <UpdateAction kind="retry" label={t('common.retry')} disabled={busy} onclick={installSquadron} />
-          {:else}
-            <UpdateAction kind="go" label={t('extensions.updateNow')} disabled={busy} onclick={installSquadron} />
-          {/if}
+        <div class="bar" use:dragRegion>
+          <strong class="grow">{t('extensions.updatesTitle')}</strong>
+          {@render close()}
         </div>
-        {#if since.length || squadron.body}
-          <span class="group">{@render withVersion(t('extensions.squadronSince', { version: squadron.currentVersion }), squadron.currentVersion)}</span>
-          <div class="since">
-            {#each since as release (release.name)}
-              <div class="release">
-                <div class="head"><span class="mono">{release.name}</span><span class="date">{release.date}</span></div>
-                <Markdown text={release.text} />
-              </div>
-            {:else}
-              <Markdown text={squadron.body ?? ''} />
-            {/each}
-          </div>
-        {/if}
-      {/if}
-      {#if claudeShown}
-        {#if squadron || rows.length || modelShown}<span class="group">Claude Code</span>{/if}
-        <div class="row" class:joined={open === '#claude'}>
-          <span class="brand" aria-hidden="true"><Icon name="terminal" size={16} /></span>
-          <span class="what">
-            <span class="l1">
-              <strong>Claude Code</strong>
-              <span class="version">{#if claude.status === 'done'}<b>{claude.current}</b>{:else}{claude.current}{' → '}<b>{claude.latest}</b>{/if}</span>
-            </span>
-            {#if claude.status === 'error'}
-              <small class="bad">{claude.error}</small>
-            {:else if claude.status === 'done'}
-              <small>{@render withVersions(t('extensions.claudeUpdated', { version: claude.current }), [claude.current])}</small>
-            {:else}
-              <small>{@render withVersions(t('extensions.claudeKeeps', { version: claude.current }), [claude.current])}</small>
-            {/if}
-          </span>
-          {#if claudeNotes.length}
-            <button class="log" aria-expanded={open === '#claude'} onclick={() => (open = open === '#claude' ? null : '#claude')}>{t('extensions.whatsNew')}</button>
-          {/if}
-          {#if claude.status === 'busy'}
-            <UpdateAction kind="busy" label={t('extensions.updating')} />
-          {:else if claude.status === 'done'}
-            <UpdateAction kind="done" label={t('extensions.updated')} />
-          {:else if claude.status === 'error'}
-            <UpdateAction kind="retry" label={t('common.retry')} disabled={busy} onclick={updateClaude} />
-          {:else}
-            <UpdateAction kind="go" label={t('extensions.updateNow')} disabled={busy} onclick={updateClaude} />
-          {/if}
-        </div>
-        {#if open === '#claude'}
-          <div class="notes">
-            {#each claudeNotes as release (release.name)}
-              <div class="release">
-                <div class="head"><span class="mono">{release.name}</span></div>
-                <Markdown text={release.text} />
-              </div>
-            {/each}
-          </div>
-        {/if}
-      {/if}
-      {#if rows.length && (squadron || claudeShown)}<span class="group">{t('settings.tabExtensions')}</span>{/if}
-      {#each rows as row (row.e.id)}
-        {@const step = steps[row.e.id]}
-        {@const releases = notes(row)}
-        <div class="row" class:joined={open === row.e.id}>
-          <ExtensionLogo id={row.e.id} name={nameOf(row.e)} logo={row.e.logo} />
-          <span class="what">
-            <span class="l1">
-              <strong>{nameOf(row.e)}</strong>
-              <span class="version">{#if row.from === row.entry.version}<b>{row.from}</b>{:else}{row.from}{' → '}<b>{row.entry.version}</b>{/if}</span>
-              <span class="pill {fromOf(row.e)}">{fromOf(row.e) === 'official' ? `✓ ${t('extensions.official')}` : `⇄ ${t('extensions.imported', { owner: ownerOf(row.entry.source) })}`}</span>
-            </span>
-            {#if step?.status === 'error'}
-              <small class="bad">{step.error}</small>
-            {:else if row.asking.length && step?.status !== 'done'}
-              <small class="asks">{t('extensions.willAsk', { list: list(row.asking) })}</small>
-            {/if}
-          </span>
-          {#if releases.length}
-            <button class="log" aria-expanded={open === row.e.id} onclick={() => (open = open === row.e.id ? null : row.e.id)}>{t('extensions.whatsNew')}</button>
-          {/if}
-          {#if step?.status === 'busy'}
-            <UpdateAction kind="busy" label={t('extensions.updating')} />
-          {:else if step?.status === 'done'}
-            <UpdateAction kind="done" label={t('extensions.updated')} />
-          {:else if step?.status === 'error'}
-            <UpdateAction kind="retry" label={t('common.retry')} disabled={busy} onclick={() => one(row)} />
-          {:else}
-            <UpdateAction kind="go" label={t('extensions.updateNow')} disabled={busy} onclick={() => one(row)} />
-          {/if}
-        </div>
-        {#if open === row.e.id}
-          <div class="notes">
-            {#each releases as release (release.version)}
-              <div class="release">
-                <div class="head"><span class="mono">{release.version}</span><span class="date">{release.date}</span></div>
-                <Markdown text={lines(release.notes)} />
-              </div>
-            {/each}
-          </div>
-        {/if}
-      {/each}
-      {#if modelShown}
-        {#if rows.length || squadron || claudeShown}<span class="group">{t('dictation.speechModel')}</span>{/if}
-        <div class="row">
-          <span class="brand speech" aria-hidden="true"><Icon name="mic" /></span>
-          <span class="what">
-            <span class="l1">
-              <strong>Parakeet TDT 0.6B v3</strong>
-              {#if model}<span class="version">{day(model.from)}{' → '}<b>{day(model.date)}</b></span>{/if}
-            </span>
-            {#if dictation.updating === 'error'}
-              <small class="bad">{dictation.updateError ? t('dictation.updateError', { error: dictation.updateError }) : t('dictation.updateFailed')}</small>
-            {:else if dictation.updating === 'busy'}
-              <small>{checkingModel ? t('dictation.updateTesting') : t('dictation.updateDownloading')}</small>
-            {:else if dictation.updating === 'done'}
-              <small>{t('dictation.updateDone')}</small>
-            {:else if model}
-              <small>{t('dictation.newerSize', { size: Math.round(model.bytes / 1e6) })}</small>
-            {/if}
-          </span>
-          {#if dictation.updating === 'busy' && dictation.download && !checkingModel}
-            <UpdateAction kind="busy" label={number(dictation.download.total ? dictation.download.done / dictation.download.total : 0, { style: 'percent', maximumFractionDigits: 0 })} />
-          {:else if dictation.updating === 'busy'}
-            <UpdateAction kind="busy" label={t('dictation.updateChecking')} />
-          {:else if dictation.updating === 'done'}
-            <UpdateAction kind="done" label={t('extensions.updated')} />
-          {:else if dictation.updating === 'error'}
-            <UpdateAction kind="retry" label={t('common.retry')} disabled={busy} onclick={updateModel} />
-          {:else}
-            <UpdateAction kind="go" label={t('extensions.updateNow')} disabled={busy} onclick={updateModel} />
-          {/if}
+        <div class="rows" bind:this={rowsBox}>
+          {#each items as item (item.id)}
+            {@const wrong = item.state === 'error' || item.state === 'missed'}
+            <div class="row" class:reads={item.releases.length}>
+              {#if item.releases.length}
+                <button class="open" data-open={item.id} aria-label={t('extensions.notesOf', { name: item.name })} onclick={() => read(item.id)}></button>
+              {/if}
+              {@render mark(item)}
+              <span class="what">
+                <span class="name">{item.name}</span>
+                {#if item.note}<span class="note" class:bad={wrong} class:asks={item.asks} title={wrong ? item.note : undefined}>{item.note}</span>{/if}
+              </span>
+              {#if !wrong}
+                {@render versions(item)}
+                <span class="state">
+                  {#if item.state === 'checking' || item.state === 'busy'}<span class="spin" aria-hidden="true"></span>
+                  {:else if item.state === 'current' || item.state === 'done'}<Icon name="check" size={16} />
+                  {:else if item.state === 'found' && item.run && !update.checking}
+                    <button class="get" disabled={busy} aria-label={t('extensions.updateOne', { name: item.name })} title={t('extensions.updateOne', { name: item.name })} onclick={() => run([item])}><Icon name="download" size={16} /></button>
+                  {/if}
+                </span>
+              {:else if phase.kind !== 'missed'}
+                <button class="btn btn-secondary" disabled={busy || update.checking} onclick={() => (item.state === 'error' ? run([item]) : checkNow())}>{t('common.retry')}</button>
+              {/if}
+              <span class="turn">{#if item.releases.length}<Icon name="chevron" size={12} />{/if}</span>
+            </div>
+          {/each}
         </div>
       {/if}
     </div>
-  {/if}
-  {#if asking.length}
-    <p class="note">{t('extensions.newAccessNote', { count: asking.length, list: list(asking.map((r) => nameOf(r.e))) })}</p>
-  {/if}
-  <footer>
-    {#if update.checking}
-      <span class="hint">{t('extensions.checkingGoesOn')}</span>
-      <span class="grow"></span>
-      <button class="btn btn-secondary" onclick={onclose}>{t('common.close')}</button>
-    {:else}
-      <button class="btn btn-ghost manage" onclick={manage}><Icon name="grid" />{t('extensions.manageTitle')}</button>
-      <span class="grow"></span>
-      <button class="btn btn-secondary" onclick={onclose}>{t('common.close')}</button>
-      {#if left.length || squadron || claudeLeft || modelLeft}
-        <button class="btn btn-primary" disabled={busy} onclick={all}>{squadron ? t('extensions.updateAllRestart') : t('extensions.updateAll')}</button>
-      {/if}
-    {/if}
-  </footer>
+  </div>
 </Dialog>
 
 <style>
-  .intro {
-    margin: 0;
-    padding: 0 22px;
-    color: var(--text-dim);
-    font-size: 13px;
+  .window {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    height: 320px;
+    overflow: hidden;
+    border-radius: 8px;
   }
 
-  .intro.bad {
-    margin-top: 6px;
-    color: var(--err-text);
-  }
-
-  .list {
+  .side {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    max-height: min(520px, calc(100vh - 300px));
-    overflow-y: auto;
-    padding: 14px 22px 18px;
+    align-items: center;
+    justify-content: center;
+    padding: 20px 12px;
+    background: var(--bg-sidebar);
+    text-align: center;
   }
 
-  .group {
-    margin: 10px 0 4px;
-    font-size: 11px;
+  .side .btn {
+    margin-top: 16px;
+    padding: 0 16px;
+  }
+
+  h2 {
+    margin: 0;
+    font-size: 16px;
     font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    line-height: 1.35;
+    color: var(--text-strong);
+    text-wrap: balance;
+  }
+
+  .said p {
+    margin: 2px 0 0;
     color: var(--text-dim);
+    font-size: 12.5px;
+    text-wrap: balance;
   }
 
-  .group:first-child {
-    margin-top: 0;
-  }
-
-  .brand {
+  .ring {
+    position: relative;
     flex: none;
     display: grid;
     place-items: center;
-    width: 34px;
-    height: 34px;
-    border-radius: 7px;
-    background: var(--surface-3);
+    width: 64px;
+    height: 64px;
+    margin-bottom: 14px;
+    border-radius: 50%;
+    background: var(--surface-1);
+    box-shadow: inset 0 0 0 1px var(--border-strong);
+  }
+
+  .ring.busy::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border: 2px solid transparent;
+    border-top-color: var(--ok);
+    border-radius: 50%;
+    animation: spin 1.1s linear infinite;
+  }
+
+  .ring.bad {
+    background: var(--err-bg);
+    box-shadow: inset 0 0 0 1px var(--err-border);
+    color: var(--err);
+  }
+
+  .ring.ok {
+    background: var(--ok-bg);
+    box-shadow: inset 0 0 0 1px var(--ok-line);
+    color: var(--done);
+    animation: seal-in 0.45s cubic-bezier(0.3, 1.5, 0.6, 1) both;
+  }
+
+  .ring.ok :global(path) {
+    stroke-width: 2.4;
+    stroke-dasharray: 22;
+    stroke-dashoffset: 22;
+    animation: draw 0.4s 0.3s ease-out forwards;
+  }
+
+  .ring.ok::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px var(--done);
+    opacity: 0;
+    animation: halo 0.9s 0.55s ease-out;
+  }
+
+  .pane {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .bar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 52px;
+    padding: 0 12px 0 20px;
+  }
+
+  .bar.reading {
+    padding-left: 12px;
+  }
+
+  .bar strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-strong);
+  }
+
+  .grow {
+    flex: 1;
+  }
+
+  .bar .btn {
+    height: 32px;
+    padding: 0 12px;
+  }
+
+  .square {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 4px;
+    background: var(--surface-2);
+    color: var(--text-2);
+  }
+
+  .square:hover {
+    background: var(--surface-4);
+  }
+
+  .rows {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 8px 8px;
   }
 
   .row {
+    position: relative;
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 10px 10px 10px 12px;
-    border-radius: 6px;
-    background: var(--surface-1);
-    box-shadow: inset 0 0 0 1px var(--border);
+    gap: 10px;
+    min-height: 44px;
+    padding: 6px 12px;
+    border-radius: 4px;
   }
 
-  .row.joined {
-    border-radius: 6px 6px 0 0;
+  .row.reads:hover {
+    background: var(--surface-1);
+  }
+
+  .open {
+    position: absolute;
+    inset: 0;
+    border-radius: 4px;
+  }
+
+  .mark {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    color: var(--text-2);
   }
 
   .what {
@@ -465,22 +532,33 @@
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 2px;
   }
 
-  .l1 {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-  }
-
-  .l1 strong {
+  .name {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    color: var(--text-strong);
     font-weight: 600;
+  }
+
+  .note {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--text-dim);
+  }
+
+  .note.asks {
+    color: var(--accent-soft);
+  }
+
+  .note.bad {
+    color: var(--err-text);
   }
 
   .version {
@@ -494,57 +572,13 @@
     color: var(--text);
   }
 
-  .what small {
-    color: var(--text-dim);
-    font-size: 12px;
-  }
-
-  .what small.asks {
-    color: var(--accent-soft);
-  }
-
-  .what small.bad {
-    color: var(--err-text);
-  }
-
-  .pill {
+  .state {
     flex: none;
-    display: inline-flex;
-    align-items: center;
-    height: 20px;
-    padding: 0 8px;
-    border-radius: 4px;
-    font-size: 11px;
-    font-weight: 700;
-    white-space: nowrap;
-  }
-
-  .pill.official {
-    background: var(--ok-bg);
-    box-shadow: inset 0 0 0 1px var(--ok-line);
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
     color: var(--ok);
-  }
-
-  .pill.imported {
-    background: var(--option-off);
-    box-shadow: inset 0 0 0 1px var(--wait-border);
-    color: var(--accent-soft);
-  }
-
-  .log {
-    flex: none;
-    height: 30px;
-    padding: 0 10px;
-    border-radius: 4px;
-    box-shadow: inset 0 0 0 1px var(--border-strong);
-    color: var(--text-2);
-    font-size: 12.5px;
-  }
-
-  .log:hover,
-  .log[aria-expanded='true'] {
-    background: var(--surface-3);
-    color: var(--text);
   }
 
   .spin {
@@ -556,298 +590,90 @@
     animation: spin 1s linear infinite;
   }
 
-  .notes {
-    margin-top: -4px;
-    padding: 12px 14px 4px 58px;
-    border-radius: 0 0 6px 6px;
-    background: var(--surface-1);
-    box-shadow: inset 0 0 0 1px var(--border);
+  .get {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 4px;
+    background: var(--surface-4);
+    color: var(--text);
+  }
+
+  .get:hover:not(:disabled) {
+    background: var(--surface-5);
+  }
+
+  .get:disabled {
+    opacity: 0.5;
+  }
+
+  .row .btn {
+    position: relative;
+    height: 28px;
+    padding: 0 12px;
     font-size: 12.5px;
   }
 
-  .release + .release {
-    margin-top: 10px;
+  .turn {
+    flex: none;
+    display: grid;
+    width: 12px;
+    color: var(--text-dim);
+    transform: rotate(-90deg);
   }
 
-  .group .mono,
-  .what small .mono {
-    text-transform: none;
-    letter-spacing: 0;
-    font-weight: 400;
-    color: var(--text-2);
-  }
-
-  .since {
-    max-height: 360px;
+  .reader {
+    flex: 1;
+    min-height: 0;
     overflow-y: auto;
-    padding: 12px 14px 4px;
-    border-radius: 6px;
-    background: var(--surface-1);
-    box-shadow: inset 0 0 0 1px var(--border);
+    padding: 0 24px 12px 20px;
     font-size: 12.5px;
   }
 
-  .since .release + .release {
-    margin-top: 12px;
-    padding-top: 12px;
-    border-top: 1px solid var(--border);
+  .release {
+    margin-bottom: 14px;
   }
 
-  .since :global(h3) {
+  .head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+  }
+
+  .head strong {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-strong);
+  }
+
+  .number {
+    font: 600 12px var(--mono);
+    color: var(--text);
+  }
+
+  .date {
+    color: var(--text-faint);
+  }
+
+  .release :global(h3) {
     margin: 8px 0 2px;
     font-size: 12px;
     font-weight: 600;
     color: var(--text-dim);
   }
 
-  .since :global(ul) {
-    margin: 2px 0 8px;
+  .release :global(ul) {
+    margin: 4px 0 0;
     padding-left: 16px;
     color: var(--text-muted);
   }
 
-  .since :global(li) {
+  .release :global(li) {
     margin: 0 0 3px;
     line-height: 1.5;
-  }
-
-  .release .head {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-    font-size: 12px;
-  }
-
-  .release .mono {
-    font-family: var(--mono);
-    font-weight: 600;
-    color: var(--text);
-  }
-
-  .release .date {
-    color: var(--text-faint);
-  }
-
-  .release :global(ul) {
-    margin: 4px 0 8px;
-    padding-left: 16px;
-    color: var(--text-muted);
-  }
-
-  .note {
-    margin: 0 22px 20px;
-    padding: 10px 12px;
-    border-radius: 6px;
-    background: var(--wait-note);
-    box-shadow: inset 0 0 0 1px var(--wait-border);
-    color: var(--wait-muted);
-    font-size: 12.5px;
-  }
-
-  footer {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 16px 22px 20px;
-    border-top: 1px solid var(--border);
-  }
-
-  .grow {
-    flex: 1;
-  }
-
-  .manage:hover {
-    background: var(--surface-3);
-    color: var(--text);
-  }
-
-  footer .btn {
-    height: 38px;
-    padding: 0 16px;
-  }
-
-  .radar {
-    position: relative;
-    display: grid;
-    place-items: center;
-    width: 64px;
-    height: 64px;
-    margin-bottom: 16px;
-    border-radius: 50%;
-    background: var(--surface-1);
-    box-shadow: inset 0 0 0 1px var(--border-strong);
-  }
-
-  .radar::before {
-    content: '';
-    position: absolute;
-    inset: -1px;
-    border: 2px solid transparent;
-    border-top-color: var(--ok);
-    border-radius: 50%;
-    animation: spin 1.1s linear infinite;
-  }
-
-  .steps {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    width: 100%;
-    max-width: 420px;
-    margin-top: 18px;
-    text-align: left;
-  }
-
-  .step {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    height: 40px;
-    padding: 0 12px;
-    border-radius: 6px;
-    background: var(--surface-1);
-    box-shadow: inset 0 0 0 1px var(--border);
-    font-size: 12.5px;
-  }
-
-  .step .name {
-    flex: none;
-    font-weight: 600;
-  }
-
-  .step .state {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    color: var(--text-dim);
-  }
-
-  .step .state.found {
-    color: var(--text);
-  }
-
-  .step .state.bad {
-    color: var(--err-text);
-  }
-
-  .step .ok {
-    display: flex;
-    color: var(--ok);
-  }
-
-  .hint {
-    color: var(--text-faint);
-    font-size: 12px;
-  }
-
-  .hero {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding: 18px 22px 26px;
-    text-align: center;
-  }
-
-  .seal {
-    position: relative;
-    display: grid;
-    place-items: center;
-    width: 64px;
-    height: 64px;
-    margin-bottom: 16px;
-    border-radius: 50%;
-    background: var(--ok-bg);
-    box-shadow: inset 0 0 0 1px var(--ok-line);
-    color: var(--done);
-    animation: seal-in 0.45s cubic-bezier(0.3, 1.5, 0.6, 1) both;
-  }
-
-  .seal :global(path) {
-    stroke-width: 2.4;
-    stroke-dasharray: 22;
-    stroke-dashoffset: 22;
-    animation: draw 0.4s 0.3s ease-out forwards;
-  }
-
-  .seal::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: 50%;
-    box-shadow: 0 0 0 1px var(--done);
-    opacity: 0;
-    animation: halo 0.9s 0.55s ease-out;
-  }
-
-  .hero h2 {
-    margin: 0 0 4px;
-    font-size: 16px;
-    font-weight: 700;
-    color: var(--text-strong);
-  }
-
-  .summary {
-    margin: 0;
-    color: var(--text-dim);
-    font-size: 12.5px;
-  }
-
-  .summary .mono {
-    font-size: 12px;
-    color: var(--text-2);
-  }
-
-  .crew {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 8px;
-    margin-top: 18px;
-  }
-
-  .crew > span {
-    position: relative;
-    display: flex;
-    animation: rise 0.35s cubic-bezier(0.3, 1.4, 0.6, 1) both;
-    animation-delay: calc(0.6s + var(--i) * 70ms);
-  }
-
-  .crew .brand {
-    width: 30px;
-    height: 30px;
-    border-radius: 6px;
-  }
-
-  .more {
-    align-items: center;
-    height: 30px;
-    padding: 0 8px;
-    border-radius: 6px;
-    background: var(--surface-3);
-    color: var(--text-2);
-    font: 11.5px var(--mono);
-  }
-
-  .tick {
-    position: absolute;
-    right: -4px;
-    bottom: -4px;
-    display: grid;
-    place-items: center;
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    background: var(--done);
-    box-shadow: 0 0 0 2px var(--bg-main);
-    color: var(--ink);
-    animation: pop 0.3s cubic-bezier(0.3, 1.6, 0.6, 1) both;
-    animation-delay: calc(0.8s + var(--i) * 70ms);
-  }
-
-  .tick :global(path) {
-    stroke-width: 3.4;
   }
 
   @keyframes seal-in {
@@ -874,33 +700,17 @@
     }
   }
 
-  @keyframes rise {
-    from {
-      opacity: 0;
-      transform: translateY(8px);
-    }
-  }
-
-  @keyframes pop {
-    from {
-      opacity: 0;
-      transform: scale(0.4);
-    }
-  }
-
   @media (prefers-reduced-motion: reduce) {
-    .radar::before,
+    .ring.busy::before,
     .spin,
-    .seal,
-    .seal::after,
-    .crew > span,
-    .tick {
+    .ring.ok,
+    .ring.ok::after {
       animation: none;
     }
 
-    .seal :global(path) {
-      animation: none;
+    .ring.ok :global(path) {
       stroke-dashoffset: 0;
+      animation: none;
     }
   }
 </style>
