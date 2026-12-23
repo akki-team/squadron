@@ -1,5 +1,18 @@
 # Nouveautés
 
+## 0.102.0 · 2026-12-23
+
+### Mises à jour
+- La fenêtre Mises à jour garde la même petite taille, de la recherche au redémarrage : son état et un seul bouton à gauche, une ligne par mise à jour à droite, chacune avec ses nouveautés et son propre bouton de mise à jour.
+- Quand Squadron, Claude Code ou le modèle vocal ne répond pas sur sa dernière version, la fenêtre le dit et vous permet de vérifier à nouveau.
+
+### Extensions
+- Une extension de thème peut donner son propre fond à Spotlight, au panneau des projets et à chaque panneau de droite : une couleur, un SVG ou une page animée.
+
+### Interface
+- Ctrl+Maj+C copie la sélection dans le terminal et dans les cartes de commande shell.
+- Chaque description du menu Squadron tient sur une ligne.
+
 ## 0.101.0 · 2026-12-22
 
 ### Pull requests
