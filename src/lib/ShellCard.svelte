@@ -2,6 +2,7 @@
   import { invoke } from '@tauri-apps/api/core'
   import '@xterm/xterm/css/xterm.css'
   import { clock } from './agents.svelte'
+  import { copyKeys } from './clipboard'
   import { duration } from './format'
   import { t } from './i18n/index.svelte'
   import { attach, detach, stop, type Shell } from './shells.svelte'
@@ -37,6 +38,7 @@
       const fit = new FitAddon()
       term.loadAddon(fit)
       term.open(target)
+      copyKeys(term)
       const resize = () => {
         const used = term.buffer.active.baseY + term.buffer.active.cursorY + 1
         const rows = Math.min(ROWS, Math.max(term.rows, used))
