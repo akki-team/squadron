@@ -5,7 +5,7 @@
   import { currentTheme, extensions } from './extensions.svelte'
   import { on } from 'svelte/events'
 
-  let { overlay }: { overlay: Overlay } = $props()
+  let { overlay, panel = false }: { overlay: Overlay; panel?: boolean } = $props()
 
   // WebKit sends the wheel to this full-window iframe despite pointer-events: none, unless the page listens for wheel.
   $effect(() => on(window, 'wheel', () => {}, { passive: true }))
@@ -46,6 +46,7 @@
     class:header={overlay.area === 'header'}
     class:behind={overlay.layer === 'behind'}
     class:backdrop={overlay.layer === 'backdrop'}
+    class:panel
     onload={() => (theme(), options(), (loaded = true))}
   ></iframe>
 {/key}
@@ -79,6 +80,12 @@
 
   iframe.backdrop {
     z-index: -1;
+  }
+
+  iframe.panel {
+    position: absolute;
+    z-index: -1;
+    border-radius: inherit;
   }
 
   :global(:root:has(iframe.behind) .app > header),

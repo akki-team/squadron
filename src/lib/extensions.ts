@@ -65,6 +65,12 @@ export type ManifestOverlay = { page: string; area?: (typeof OVERLAY_AREAS)[numb
 
 export type Overlay = ManifestOverlay & { extension: string }
 
+export const BACKGROUND_PLACES = ['spotlight', 'projects', 'diff', 'editor', 'terminal', 'subagents', 'artifacts', 'kanban', 'pulls', 'browser'] as const
+
+export type Backgrounds = Partial<Record<(typeof BACKGROUND_PLACES)[number], string>>
+
+export type Background = { color: string } | { page: string; extension: string }
+
 export const PAGE_THEME = ['bg-main', 'surface-1', 'surface-2', 'surface-3', 'border', 'border-focus', 'text', 'text-strong', 'text-muted', 'text-dim', 'ink', 'accent', 'accent-link', 'ok-text', 'err-text', 'sans', 'mono']
 
 export const OPTION_KINDS = ['toggle', 'select', 'text', 'number'] as const
@@ -98,7 +104,7 @@ export type Manifest = {
   category?: string
   wasm?: string
   permissions?: Permissions
-  contributes?: { args?: string[]; skills?: string[]; items?: ExtensionItem[]; tools?: ExtensionTool[]; secrets?: ExtensionSecret[]; accounts?: Accounts; panels?: ManifestPanel[]; settings?: Settings; theme?: Record<string, string>; overlay?: ManifestOverlay; forge?: Forge }
+  contributes?: { args?: string[]; skills?: string[]; items?: ExtensionItem[]; tools?: ExtensionTool[]; secrets?: ExtensionSecret[]; accounts?: Accounts; panels?: ManifestPanel[]; settings?: Settings; theme?: Record<string, string>; overlay?: ManifestOverlay; backgrounds?: Backgrounds; forge?: Forge }
 }
 
 export type Found = { dir: string; linked: boolean; manifest: unknown; error: string | null; logo?: string | null }
@@ -141,6 +147,8 @@ export const promptOf = (value: string, agent: { id: string; dir: string }) => v
 
 const inside = (path: unknown, extension: string) =>
   typeof path === 'string' && path.endsWith(extension) && !path.startsWith('/') && !path.split(/[\\/]/).some((p) => !p || p === '..')
+
+const backgroundOk = (v: unknown) => (typeof v === 'string' && COLOR.test(v)) || inside(v, '.html') || inside(v, '.svg')
 
 const stepOk = (step: unknown, wasm: boolean) => (typeof step === 'string' ? !!step.trim() : isObject(step) && typeof step.tool === 'string' && TOOL.test(step.tool) && wasm)
 
@@ -359,6 +367,9 @@ export function validate(raw: unknown, taken: string[] = []): { manifest?: Manif
     const overlay = contributes.overlay
     if (overlay !== undefined && !(isObject(overlay) && Object.keys(overlay).every((k) => k === 'page' || k === 'area' || k === 'layer') && inside(overlay.page, '.html') && (overlay.area === undefined || (OVERLAY_AREAS as readonly unknown[]).includes(overlay.area)) && (overlay.layer === undefined || (OVERLAY_LAYERS as readonly unknown[]).includes(overlay.layer))))
       problems.push(['extensions.badOverlay'])
+    const backgrounds = contributes.backgrounds ?? {}
+    if (!isObject(backgrounds) || Object.entries(backgrounds).some(([place, v]) => !(BACKGROUND_PLACES as readonly string[]).includes(place) || !backgroundOk(v)))
+      problems.push(['extensions.badBackgrounds', { places: BACKGROUND_PLACES.join(', ') }])
   }
   return problems.length ? { problems } : { manifest: raw as Manifest, problems }
 }
@@ -526,10 +537,10 @@ const categoryEntryOf = (c: unknown): c is Required<Category> => isObject(c) && 
 
 export const categoriesOf = (listed: Category[]): Category[] => [...listed, ...CATEGORIES.filter((id) => !listed.some((c) => c.id === id)).map((id) => ({ id }))]
 
-export const categoryOf = (known: string[], declared: unknown, contributes?: { theme?: unknown; overlay?: unknown; forge?: unknown }) =>
+export const categoryOf = (known: string[], declared: unknown, contributes?: { theme?: unknown; overlay?: unknown; backgrounds?: unknown; forge?: unknown }) =>
   typeof declared === 'string' && known.includes(declared)
     ? declared
-    : (isObject(contributes?.theme) && Object.keys(contributes.theme).length) || contributes?.overlay
+    : (isObject(contributes?.theme) && Object.keys(contributes.theme).length) || contributes?.overlay || (isObject(contributes?.backgrounds) && Object.keys(contributes.backgrounds).length)
       ? 'theme'
       : contributes?.forge
         ? 'forge'
@@ -585,13 +596,18 @@ export const updatesOf = (list: Extension[], entries: CatalogEntry[], origins: R
     return !!here && originOf(origins, c.id) === c.source && (newer(c.version, here.version) || (c.version === here.version && !!hashes[c.id] && ![c.sha256, c.releaseSha256].some((sha) => sha?.toLowerCase() === hashes[c.id])))
   })
 
-export const themesOf = (extensions: Extension[]) => active(extensions).filter((m) => Object.keys(m.manifest.contributes?.theme ?? {}).length || m.manifest.contributes?.overlay)
+export const themesOf = (extensions: Extension[]) => active(extensions).filter((m) => Object.keys(m.manifest.contributes?.theme ?? {}).length || m.manifest.contributes?.overlay || Object.keys(m.manifest.contributes?.backgrounds ?? {}).length)
 
 export const themeOf = (extensions: Extension[], id: string) => (id === 'coral' ? CORAL : (themesOf(extensions).find((m) => m.id === id)?.manifest.contributes?.theme ?? {}))
 
 export const overlayOf = (extensions: Extension[], id: string): Overlay | null => {
   const overlay = themesOf(extensions).find((m) => m.id === id)?.manifest.contributes?.overlay
   return overlay ? { ...overlay, extension: id } : null
+}
+
+export const backgroundOf = (extensions: Extension[], id: string, place: string): Background | null => {
+  const value = themesOf(extensions).find((m) => m.id === id)?.manifest.contributes?.backgrounds?.[place as keyof Backgrounds]
+  return !value ? null : COLOR.test(value) ? { color: value } : { page: value, extension: id }
 }
 
 export type Waiting = { count: number; detail: string; project: string | null }

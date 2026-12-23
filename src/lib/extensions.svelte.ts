@@ -16,7 +16,7 @@ import { ask, message } from './asking.svelte'
 import { notify, type Target } from './notify.svelte'
 import { errorText, locale, t } from './i18n/index.svelte'
 import { layout, setPanel } from './layout.svelte'
-import { accountHostsOf, ACCOUNT_HOST, active, AGENTS, EXTENSION_SLOTS, EXEC_SECRETS, execOf, argsOf, PROJECTS, USAGE, ARGS, catalogOf, EXEC, SKILLS, skillsOf, type Source, grantsOf, itemsOf, keyedItem, spotlightOf, load, NET, panelsOf, promptOf, text, themeOf, overlayOf, toolsOf, updatesOf, type Account, type CatalogEntry, type Category, type OptionValue, type Found, type Item, type Extension, type Panel, type Text, patchBadge, patchShown, type Shown, type Waiting } from './extensions'
+import { accountHostsOf, ACCOUNT_HOST, active, AGENTS, EXTENSION_SLOTS, EXEC_SECRETS, execOf, argsOf, PROJECTS, USAGE, ARGS, catalogOf, EXEC, SKILLS, skillsOf, type Source, grantsOf, itemsOf, keyedItem, spotlightOf, load, NET, panelsOf, promptOf, text, themeOf, overlayOf, backgroundOf, toolsOf, updatesOf, type Account, type CatalogEntry, type Category, type OptionValue, type Found, type Item, type Extension, type Panel, type Text, patchBadge, patchShown, type Shown, type Waiting } from './extensions'
 import type { Slot } from './slots'
 import { MAC } from './shortcuts'
 import { note } from './slowness'
@@ -633,6 +633,11 @@ export const currentTheme = () => ownTheme(settings.themes, settings.theme)?.var
 const reduced = new MediaQuery('(prefers-reduced-motion: reduce)')
 
 export const currentOverlay = () => (reduced.current ? null : overlayOf(extensions.list, settings.theme))
+
+export const currentBackground = (place: string) => {
+  const background = backgroundOf(extensions.list, settings.theme, place)
+  return background && 'page' in background && reduced.current ? null : background
+}
 
 let themed: string[] = []
 

@@ -65,7 +65,7 @@
   }
 </script>
 
-<div class="sheet" class:fill>
+<div class="sheet solid" class:fill>
   {#if rows.length}
     <div class="bar">
       <input class="filter" type="search" placeholder={t('conversation.csvFilter')} aria-label={t('conversation.csvFilter')} bind:value={filter} />

@@ -782,3 +782,25 @@ pre,
 .option-row .tone-auto {
   color: var(--mode-auto);
 }
+
+:root {
+  --solid-app: var(--bg-app);
+  --solid-sidebar: var(--bg-sidebar);
+  --solid-main: var(--bg-main);
+  --solid-rail: var(--bg-rail);
+}
+
+.backed > * {
+  --bg-app: transparent;
+  --bg-sidebar: transparent;
+  --bg-main: transparent;
+  --bg-rail: transparent;
+  --terminal: transparent;
+}
+
+.backed :is(dialog, .solid, .cm-gutters, .cm-find) {
+  --bg-app: var(--solid-app);
+  --bg-sidebar: var(--solid-sidebar);
+  --bg-main: var(--solid-main);
+  --bg-rail: var(--solid-rail);
+}

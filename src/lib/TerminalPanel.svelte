@@ -218,7 +218,7 @@
     flex: 1;
     min-height: 0;
     padding: 14px 6px 6px 18px;
-    background: #110e0d;
+    background: var(--terminal, #110e0d);
   }
 
   .host {
@@ -226,8 +226,9 @@
     height: 100%;
   }
 
-  .host :global(.xterm-viewport) {
-    background: #110e0d !important;
+  .host :global(.xterm-viewport),
+  .host :global(.xterm-scrollable-element) {
+    background: var(--terminal, #110e0d) !important;
   }
 
   .foot {

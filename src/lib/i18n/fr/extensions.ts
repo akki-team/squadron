@@ -165,6 +165,7 @@ export default {
   browse: 'Parcourir →',
   fromFolder: 'Un dossier sur cet ordinateur',
   fromSource: 'Une autre source',
+  badBackgrounds: 'contributes.backgrounds donne à chaque emplacement une couleur ou un fichier .html ou .svg du dossier de l’extension, comme { "spotlight": "stars.html", "terminal": "#101418" }. Emplacements : {places}.',
   badTheme: 'Le thème associe des noms de variables à des couleurs, comme { "accent": "#4fa3e0" }.',
   badCategory: 'La catégorie est un identifiant en minuscules, chiffres et tirets, comme "theme".',
   categoryTheme: 'Thèmes',
