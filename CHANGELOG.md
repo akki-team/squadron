@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.102.0 · 2026-12-23
+
+### Updates
+- The Updates window keeps one small size from the check to the restart: its state and a single button on the left, one line per update on the right, each with its release notes and its own update button.
+- When Squadron, Claude Code or the speech model gives no answer about its latest version, the window says so and lets you check again.
+
+### Extensions
+- A theme extension can give Spotlight, the projects panel and each right panel its own background: a color, an SVG or an animated page.
+
+### Interface
+- Ctrl+Shift+C copies the selection in the terminal and in shell command cards.
+- Every description in the Squadron menu fits on one line.
+
 ## 0.101.0 · 2026-12-22
 
 ### Pull requests
