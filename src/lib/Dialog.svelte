@@ -11,12 +11,13 @@
     full = false,
     tall = false,
     dismiss = false,
+    bare = false,
     onclose,
     badge,
     icon,
     actions,
     children,
-  }: { title: string; sub?: string; width?: number; full?: boolean; tall?: boolean; dismiss?: boolean; onclose: () => void; badge?: Snippet; icon?: Snippet; actions?: Snippet; children: Snippet } =
+  }: { title: string; sub?: string; width?: number; full?: boolean; tall?: boolean; dismiss?: boolean; bare?: boolean; onclose: () => void; badge?: Snippet; icon?: Snippet; actions?: Snippet; children: Snippet } =
     $props()
 
   let dialog: HTMLDialogElement
@@ -38,7 +39,8 @@
   class:full
   class:tall
   style:width={full ? null : `${width}px`}
-  aria-labelledby="dialog-title"
+  aria-labelledby={bare ? undefined : 'dialog-title'}
+  aria-label={bare ? title : undefined}
   oncancel={(e) => {
     e.preventDefault()
     close()
@@ -46,15 +48,17 @@
   onclose={close}
   onclick={(e) => dismiss && e.target === dialog && close()}
 >
-  <div class="head" use:dragRegion>
-    <div class="title">
-      {@render icon?.()}
-      {#if sub}<span class="titles"><h1 id="dialog-title" {title}>{title}</h1><span class="sub">{sub}</span></span>{:else}<h1 id="dialog-title" {title}>{title}</h1>{/if}
-      {@render badge?.()}
+  {#if !bare}
+    <div class="head" use:dragRegion>
+      <div class="title">
+        {@render icon?.()}
+        {#if sub}<span class="titles"><h1 id="dialog-title" {title}>{title}</h1><span class="sub">{sub}</span></span>{:else}<h1 id="dialog-title" {title}>{title}</h1>{/if}
+        {@render badge?.()}
+      </div>
+      {@render actions?.()}
+      <button class="close" aria-label={t('settings.closeDialog')} onclick={close}>×</button>
     </div>
-    {@render actions?.()}
-    <button class="close" aria-label={t('settings.closeDialog')} onclick={close}>×</button>
-  </div>
+  {/if}
   {@render children()}
 </dialog>
 

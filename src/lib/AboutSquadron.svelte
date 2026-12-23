@@ -5,15 +5,14 @@
   import Icon from './Icon.svelte'
   import SquadronLogo from './SquadronLogo.svelte'
   import Markdown from './Markdown.svelte'
-  import { checkNow, install, releasesIn, update, UPDATED_FROM } from './update.svelte'
+  import { checkNow, install, ownReleases, update, UPDATED_FROM } from './update.svelte'
   import { newer } from './extensions'
-  import { locale, t } from './i18n/index.svelte'
+  import { t } from './i18n/index.svelte'
 
   let version = $state('')
   getVersion().then((v) => (version = v)).catch(() => {})
 
-  const files = import.meta.glob<string>('../../CHANGELOG*.md', { query: '?raw', import: 'default', eager: true })
-  const releases = $derived(releasesIn(files[`../../CHANGELOG.${locale()}.md`] ?? files['../../CHANGELOG.md']))
+  const releases = $derived(ownReleases())
   const from = localStorage.getItem(UPDATED_FROM)
   const fresh = (name: string) => !!from && !!version && newer(name, from) && !newer(name, version)
 
