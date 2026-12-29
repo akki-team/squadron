@@ -537,6 +537,7 @@ impl Browser {
             WebviewUrl::External("about:blank".parse().map_err(|e| format!("{e}"))?),
         )
         .data_directory(self.0.dir.clone())
+        .focused(false)
         .on_navigation(move |url| {
             let ok = safe(url.as_str(), &blocked);
             if !ok {
